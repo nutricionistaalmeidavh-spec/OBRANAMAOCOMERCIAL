@@ -1,9 +1,11 @@
 /** Painel de cliques na Central ArtiSys existente, reutilizando a sessão owner. */
 type Daily = { date: string; views: number; clicks: number };
 type LinkCount = { id: string; label: string; clicks: number };
+type SourceCount = { source: string; views: number; clicks: number; mercadoLivre: number };
 type Payload = {
   days: number; timezone: string; views: number; clicks: number;
-  interactionRate: number; links: LinkCount[]; daily: Daily[]; note?: string
+  interactionRate: number; links: LinkCount[]; daily: Daily[];
+  sources?: SourceCount[]; note?: string
 };
 type OwnerApi = { get: <T = any>(path: string, query?: Record<string, unknown>) => Promise<{ data: T }> };
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char =>
@@ -52,6 +54,21 @@ function chart(daily: Daily[]) {
     <div class="owner-links-legend"><span><i class="owner-links-key-views"></i>Aberturas</span><span><i class="owner-links-key-clicks"></i>Cliques</span></div>
   </div>`;
 }
+function sourcesBlock(sources: SourceCount[]) {
+  if (!sources.length) {
+    return `<div class="owner-links-detail">
+      <h3>Origem da visita</h3>
+      <p>Nenhuma visita com rótulo de origem ainda. Divulgue o link com <code>?s=tt-0142</code>,
+      trocando o número a cada publicação, para saber qual post trouxe o clique.</p>
+    </div>`;
+  }
+  return `<div class="owner-links-detail">
+      <h3>Origem da visita</h3>
+      <div class="owner-links-table-scroll"><table><thead><tr><th scope="col">Rótulo</th><th scope="col">Aberturas</th><th scope="col">Cliques</th><th scope="col">Cliques no Mercado Livre</th></tr></thead>
+        <tbody>${sources.map(item => `<tr><td>${escapeHtml(item.source)}</td><td>${number(item.views)}</td><td>${number(item.clicks)}</td><td>${number(item.mercadoLivre)}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>`;
+}
 function details(data: Payload) {
   const top = data.links.find(link => link.clicks > 0);
   const sorted = Array.isArray(data.links) ? data.links : [];
@@ -77,6 +94,7 @@ function details(data: Payload) {
         <tbody>${sorted.map(link => `<tr><td>${escapeHtml(link.label)}</td><td>${number(link.clicks)}</td><td>${data.clicks ? number(Math.round(link.clicks / data.clicks * 1000) / 10) + '%' : '—'}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>
+    ${sourcesBlock(Array.isArray(data.sources) ? data.sources : [])}
     <p class="owner-links-footnote">Medição iniciada na publicação deste recurso; visitas anteriores permanecem disponíveis no Cloudflare Web Analytics. Os valores representam aberturas e cliques, não pessoas únicas. Horário: Brasília. Não são armazenados IP, cookies, identificadores ou dados pessoais.</p>`;
 }
 
