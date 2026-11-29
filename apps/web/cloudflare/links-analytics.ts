@@ -10,6 +10,15 @@ const LINK_LABELS: Record<string, string> = {
   'tiktok': 'TikTok',
   'whatsapp-social': 'WhatsApp'
 };
+/**
+ * Origem de campanha: rótulo curto escolhido pela ArtiSys para cada publicação
+ * (ex.: tt-0142 para um post do TikTok). Não identifica visitante, não aceita UTM
+ * livre e tem alfabeto e tamanho limitados para manter a chave agregada previsível.
+ */
+const SOURCE_PREFIXES = ['tt', 'ig', 'yt', 'bio', 'ads', 'mail'] as const;
+const SOURCE_PATTERN = new RegExp('^(' + SOURCE_PREFIXES.join('|') + ')-[a-z0-9]{1,12}$');
+export const isCampaignSource = (value: unknown): value is string =>
+  typeof value === 'string' && SOURCE_PATTERN.test(value);
 type Db = { prepare: (sql: string) => {
   bind: (...args: unknown[]) => { run: () => Promise<unknown>; all: () => Promise<{ results?: CountRow[] }> }
 } };
@@ -17,6 +26,7 @@ type Env = { DB: Db };
 type CountRow = { id: string; count: number | string };
 type Authorize = () => Promise<Response>;
 type Day = { date: string; views: number; clicks: number };
+type Source = { source: string; views: number; clicks: number; mercadoLivre: number };
 const own = (object: object, key: string) => Object.prototype.hasOwnProperty.call(object, key);
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: {
@@ -46,9 +56,26 @@ export function summarizeLinksAnalytics(rows: CountRow[], days: number, now: Dat
   }));
   const indexed = new Map(daily.map(item => [item.date, item]));
   const counts = new Map(Object.keys(LINK_LABELS).map(id => [id, 0]));
+  const sources = new Map<string, Source>();
   for (const row of rows) {
     const count = Math.max(0, Math.floor(Number(row.count) || 0));
     if (!count) continue;
+    const tagged = /^(\d{4}-\d{2}-\d{2}):src:([a-z0-9-]+):(view|click:[a-z0-9-]+)$/.exec(row.id);
+    if (tagged) {
+      if (!indexed.has(tagged[1]) || !isCampaignSource(tagged[2])) continue;
+      const entry = sources.get(tagged[2]) ??
+        { source: tagged[2], views: 0, clicks: 0, mercadoLivre: 0 };
+      if (tagged[3] === 'view') {
+        entry.views += count;
+      } else {
+        const id = tagged[3].slice('click:'.length);
+        if (!own(LINK_LABELS, id)) continue;
+        entry.clicks += count;
+        if (id === 'mercado-livre') entry.mercadoLivre += count;
+      }
+      sources.set(tagged[2], entry);
+      continue;
+    }
     const match = /^(\d{4}-\d{2}-\d{2}):(view|click:[a-z0-9-]+)$/.exec(row.id);
     if (!match) continue;
     const day = indexed.get(match[1]);
@@ -70,7 +97,10 @@ export function summarizeLinksAnalytics(rows: CountRow[], days: number, now: Dat
   return {
     days, timezone: 'America/Sao_Paulo', views, clicks,
     interactionRate: views ? Math.round((clicks / views) * 1000) / 10 : 0,
-    links, daily
+    links, daily,
+    sources: [...sources.values()].sort((a, b) =>
+      b.mercadoLivre - a.mercadoLivre || b.clicks - a.clicks ||
+      b.views - a.views || a.source.localeCompare(b.source))
   };
 }
 export async function handlePublicLinksEvent(
@@ -84,13 +114,13 @@ export async function handlePublicLinksEvent(
   if ((origin && origin !== requestOrigin) || fetchSite === 'cross-site') {
     return response({ error: 'Origem não permitida.' }, 403);
   }
-  if (Number(request.headers.get('content-length') || 0) > 256) {
+  if (Number(request.headers.get('content-length') || 0) > 320) {
     return response({ error: 'Evento inválido.' }, 400);
   }
   let data: Record<string, unknown>;
   try {
     const raw = await request.text();
-    if (raw.length > 256) return response({ error: 'Evento inválido.' }, 400);
+    if (raw.length > 320) return response({ error: 'Evento inválido.' }, 400);
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return response({ error: 'Evento inválido.' }, 400);
@@ -101,22 +131,33 @@ export async function handlePublicLinksEvent(
   }
   const type = data.type;
   const linkId = data.linkId;
-  const validView = type === 'view' && Object.keys(data).length === 1;
+  const hasSource = own(data, 'source');
+  // A origem é opcional; quando enviada precisa ser um rótulo de campanha válido.
+  if (hasSource && !isCampaignSource(data.source)) {
+    return response({ error: 'Evento inválido.' }, 400);
+  }
+  const fields = Object.keys(data).length - (hasSource ? 1 : 0);
+  const validView = type === 'view' && fields === 1;
   const validClick = type === 'click' && typeof linkId === 'string' &&
-    own(LINK_LABELS, linkId) && Object.keys(data).length === 2;
+    own(LINK_LABELS, linkId) && fields === 2;
   if (!validView && !validClick) return response({ error: 'Evento inválido.' }, 400);
-  const key = brazilDay(now) + ':' + (validView ? 'view' : 'click:' + linkId);
+  const day = brazilDay(now);
+  const suffix = validView ? 'view' : 'click:' + linkId;
+  // Linha canônica (total do dia) e, quando houver, a linha por origem de campanha.
+  const keys = [day + ':' + suffix];
+  if (hasSource) keys.push(day + ':src:' + String(data.source) + ':' + suffix);
   const stamp = now.toISOString();
   try {
     // UPSERT com incremento atômico; só agregados. Nenhum dado pessoal persistido.
-    await env.DB.prepare(
+    const statement = env.DB.prepare(
       "INSERT INTO kv_records(collection,id,record_json,created_at,updated_at) " +
       "VALUES(?,?,'{\"count\":1}',?,?) " +
       "ON CONFLICT(collection,id) DO UPDATE SET " +
       "record_json=json_set(kv_records.record_json,'$.count', " +
       "COALESCE(CAST(json_extract(kv_records.record_json,'$.count') AS INTEGER),0)+1), " +
       "updated_at=excluded.updated_at"
-    ).bind(COLLECTION, key, stamp, stamp).run();
+    );
+    for (const key of keys) await statement.bind(COLLECTION, key, stamp, stamp).run();
     return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
   } catch {
     return response({ error: 'Métrica temporariamente indisponível.' }, 503);

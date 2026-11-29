@@ -151,6 +151,14 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect(script).not.toMatch(/google-analytics|facebook\.com\/tr|hotjar|localStorage|sessionStorage|document\.cookie/);
   });
 
+  it('envia o rótulo da publicação de origem lido da URL, sem armazenar nada no navegador', () => {
+    const script = read('../public/links/links-analytics.js');
+    expect(script).toContain('campaignSource');
+    expect(script).toContain('(tt|ig|yt|bio|ads|mail)-[a-z0-9]{1,12}');
+    expect(script).toContain("params.get('s')");
+    expect(script).not.toMatch(/sessionStorage|localStorage|document\.cookie/);
+  });
+
   it('não substitui a landing, checkout nem interfere na roteirização da API', () => {
     const landing = read('../index.html');
     const workerConfig = read('../wrangler.jsonc');

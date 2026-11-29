@@ -5,8 +5,24 @@
   const ids = new Set([
     'site-logo', 'site-principal', 'diagnostico', 'sistemas', 'mercado-livre', 'tiktok', 'whatsapp-social'
   ]);
+  // Rótulo curto da publicação que trouxe a visita (ex.: artisys.dev/links/?s=tt-0142).
+  // Não identifica a pessoa: é só o nome da campanha, com alfabeto e tamanho limitados.
+  const sourcePattern = /^(tt|ig|yt|bio|ads|mail)-[a-z0-9]{1,12}$/;
+  // Lido da própria URL a cada evento: sem cookies, sem armazenamento local.
+  function campaignSource() {
+    try {
+      const params = new URLSearchParams(location.search);
+      const value = (params.get('s') || params.get('utm_content') || params.get('utm_source') || '')
+        .trim().toLowerCase();
+      return sourcePattern.test(value) ? value : '';
+    } catch {
+      return '';
+    }
+  }
 
   function record(payload) {
+    const source = campaignSource();
+    if (source) payload.source = source;
     const message = JSON.stringify(payload);
     try {
       // O Beacon mantém o envio na navegação para outros sites.

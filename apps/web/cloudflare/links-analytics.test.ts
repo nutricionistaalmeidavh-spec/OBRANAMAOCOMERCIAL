@@ -102,6 +102,47 @@ describe('Analytics da Central /links sem rastreamento pessoal', () => {
     expect(response?.status).toBe(400);
     expect(env.DB.prepare).not.toHaveBeenCalled();
   });
+  it('separa a visita por rótulo de publicação sem perder o total do dia', async () => {
+    const env = fakeEnv();
+    for (const payload of [
+      { type: 'view', source: 'tt-0142' },
+      { type: 'click', linkId: 'mercado-livre', source: 'tt-0142' },
+      { type: 'click', linkId: 'mercado-livre', source: 'tt-0143' },
+      { type: 'click', linkId: 'mercado-livre' }
+    ]) {
+      expect((await handlePublicLinksEvent(event(payload), env as never, fixedNow))?.status).toBe(204);
+    }
+    // O total do dia continua único: a linha por origem é adicional, não substitui.
+    expect(env.counts.get('2026-11-07:click:mercado-livre')).toBe(3);
+    expect(env.counts.get('2026-11-07:src:tt-0142:view')).toBe(1);
+    const reply = await handleOwnerLinksAnalytics(new Request(dashboardUrl), env as never, owner, fixedNow);
+    const data = await reply!.json() as any;
+    expect(data.views).toBe(1);
+    expect(data.links.find((x: any) => x.id === 'mercado-livre').clicks).toBe(3);
+    expect(data.sources).toEqual([
+      { source: 'tt-0142', views: 1, clicks: 1, mercadoLivre: 1 },
+      { source: 'tt-0143', views: 0, clicks: 1, mercadoLivre: 1 }
+    ]);
+  });
+  it('recusa origem fora do padrão de campanha e não grava texto livre', async () => {
+    const env = fakeEnv();
+    for (const source of ['instagram-stories-promo-grande', 'tt_0142', 'teste@example.test', 'TT-0142', '']) {
+      const rejected = await handlePublicLinksEvent(event({ type: 'view', source }), env as never, fixedNow);
+      expect(rejected?.status).toBe(400);
+    }
+    expect(env.DB.prepare).not.toHaveBeenCalled();
+    const long = await handlePublicLinksEvent(event({ type: 'view', source: 'tt-' + 'a'.repeat(200) }), env as never, fixedNow);
+    expect(long?.status).toBe(400);
+  });
+  it('ignora linhas de origem inválidas guardadas no passado', () => {
+    const data = summarizeLinksAnalytics([
+      { id: '2026-11-07:src:tt-0142:click:mercado-livre', count: 2 },
+      { id: '2026-11-07:src:promo-livre-demais:click:mercado-livre', count: 9 },
+      { id: '2026-11-07:src:tt-0142:click:rota-desconhecida', count: 4 }
+    ], 7, fixedNow);
+    expect(data.sources).toEqual([{ source: 'tt-0142', views: 0, clicks: 2, mercadoLivre: 2 }]);
+    expect(data.clicks).toBe(0);
+  });
   it('mantém a série temporal correta inclusive em mudança de mês', () => {
     const data = summarizeLinksAnalytics([
       { id: '2026-10-31:view', count: 5 },
