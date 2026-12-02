@@ -15,7 +15,7 @@ class UpdaterService {
     }
 
     autoUpdater.autoDownload = false
-    autoUpdater.autoInstallOnAppQuit = true
+    autoUpdater.autoInstallOnAppQuit = false
     autoUpdater.allowPrerelease = false
 
     autoUpdater.on('checking-for-update', () => this.patch({ status: 'checking', error: null }))
@@ -64,9 +64,9 @@ class UpdaterService {
     return true
   }
 
-  start() {
+  start(checkAtStartup = () => this.check()) {
     if (!this.stateValue.supported) return this.patch({ status: 'unsupported' })
-    const timer = setTimeout(() => this.check().catch((error) => this.logger.error('Automatic update check failed', error)), 8000)
+    const timer = setTimeout(() => Promise.resolve().then(checkAtStartup).catch((error) => this.logger.error('Automatic update check failed', error)), 8000)
     if (typeof timer.unref === 'function') timer.unref()
     return this.snapshot()
   }
