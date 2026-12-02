@@ -302,6 +302,10 @@ class LanDataClient {
     return this.request('POST', '/api/v1/rh/payroll/remove-variable', { body: { id: Number(id) } })
   }
 
+  async payrollConfirmReceiptCredits(payload) {
+    return this.request('POST', '/api/v1/rh/payroll/confirm-receipt-credits', { body: payload })
+  }
+
   async payrollConfirm(payload) {
     return this.request('POST', '/api/v1/rh/payroll/confirm', { body: payload })
   }

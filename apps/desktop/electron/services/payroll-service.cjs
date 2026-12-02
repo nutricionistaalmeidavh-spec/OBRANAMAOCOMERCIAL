@@ -1,4 +1,4 @@
-const { payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus } = require('./domain-core.cjs')
+const { payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = require('./domain-core.cjs')
 
 
 class PayrollService {
@@ -14,7 +14,7 @@ class PayrollService {
 
   ensureSheet(employeeId, competencia) {
     const employee = this.db.get('funcionarios', Number(employeeId))
-    if (!employee || employee.status !== 'ativo') throw new Error('Funcionário ativo não encontrado.')
+    if (!isActiveEmployee(employee)) throw new Error('Funcionário ativo não encontrado.')
     const cargo = employee.cargo_id ? this.db.get('cargos', employee.cargo_id) : null
     let sheet = this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(employee.empresa_id || null, competencia)
     if (!sheet) sheet = this.db.save('folhas_pagamento', { empresa_id: employee.empresa_id || null, competencia, status: 'aberta' })
@@ -63,11 +63,11 @@ class PayrollService {
     return this.db.get('folhas_pagamento', sheet.id)
   }
 
-  recordPayrollAccountPayment(sheet, payment) {
+  recordPayrollAccountPayment(sheet, payment, benefitCredit = false) {
     if (!sheet?.conta_id || Number(payment?.valor_centavos || 0) <= 0) return
     const account = this.db.get('contas', sheet.conta_id)
     if (!account) return
-    const marker = `RH pagamento funcionário #${payment.id}`
+    const marker = benefitCredit ? `RH crédito de benefício #${payment.id}` : `RH pagamento funcionário #${payment.id}`
     const exists = this.db.db.prepare('SELECT id FROM pagamentos_conta WHERE conta_id=? AND observacoes=?').get(account.id, marker)
     if (!exists) {
       this.db.db.prepare('INSERT INTO pagamentos_conta(conta_id,valor_centavos,data,forma_pagamento,observacoes) VALUES (?,?,?,?,?)')
@@ -151,13 +151,29 @@ class PayrollService {
     return true
   }
 
+  confirmReceiptCredits(payload) {
+    return this.db.db.transaction(() => {
+      const employee = this.db.get('funcionarios', Number(payload.funcionario_id))
+      const company = employee?.empresa_id ? this.db.get('empresas', employee.empresa_id) : null
+      const current = employee && this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(employee.empresa_id || null, payload.competencia)
+      const sheet = current && this.syncPayrollAccount(current)
+      return settleReceiptCredits({
+        db: this.db.db, employee, sheet, company, payload,
+        recordPayment: payment => {
+          if (!sheet.conta_id || !this.db.get('contas', sheet.conta_id)) throw new Error('Conta da folha não encontrada.')
+          this.recordPayrollAccountPayment(sheet, payment, true)
+        }
+      })
+    }).immediate()
+  }
+
   confirm(payload) {
     const { employee, sheet } = this.ensureSheet(payload.funcionario_id, payload.competencia)
     const quinzena = Number(payload.quinzena)
-    const existing = this.db.db.prepare("SELECT id FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND quinzena=? AND status='pago'").get(employee.id, payload.competencia, quinzena)
-    if (existing) throw new Error('Esta quinzena já foi confirmada.')
-    const rows = this.db.db.prepare("SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").all(sheet.id, employee.id, quinzena)
     return this.db.db.transaction(() => {
+      const existing = this.db.db.prepare("SELECT id FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND quinzena=? AND status='pago'").get(employee.id, payload.competencia, quinzena)
+      if (existing) throw new Error('Esta quinzena já foi confirmada.')
+      const rows = this.db.db.prepare("SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").all(sheet.id, employee.id, quinzena)
       const amount = payrollAmount(rows)
       if (payload.expectedAmount !== undefined && payload.expectedAmount !== amount) {
         throw new Error('O valor mudou. Revise a folha antes de confirmar.')
@@ -166,7 +182,7 @@ class PayrollService {
       this.db.db.prepare("UPDATE folha_lancamentos SET status='pago',updated_at=CURRENT_TIMESTAMP WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").run(sheet.id, employee.id, quinzena)
       this.recordPayrollAccountPayment(sheet, payment)
       return payment
-    })()
+    }).immediate()
   }
 
   overview(payload = {}) {

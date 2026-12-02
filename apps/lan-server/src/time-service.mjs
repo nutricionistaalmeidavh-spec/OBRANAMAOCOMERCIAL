@@ -1,6 +1,8 @@
+import domainCore from './domain-core.cjs'
 import crypto from 'node:crypto'
 import { ConcurrencyService } from './concurrency-service.mjs'
 
+const { isActiveEmployee, receiptBenefitCredits } = domainCore
 const ALLOWED_TYPES = new Set(['trabalho','falta','ferias','feriado','folga','afastado','sabado','domingo'])
 
 function validCompetence(value) {
@@ -47,7 +49,7 @@ export class TimeService {
 
   ensure(employeeId, competence) {
     const employee = this.repository.get('funcionarios', Number(employeeId))
-    if (!employee || employee.deleted_at || employee.status !== 'ativo') throw new Error('Funcionário ativo não encontrado.')
+    if (!isActiveEmployee(employee)) throw new Error('Funcionário ativo não encontrado.')
     const normalized = validCompetence(competence)
     let point = this.db.prepare('SELECT * FROM pontos_mensais WHERE empresa_id=? AND funcionario_id=? AND competencia=?').get(employee.empresa_id, employee.id, normalized)
     const created = !point
@@ -153,36 +155,11 @@ export class TimeService {
     if (!company || company.deleted_at) throw new Error('Empresa do funcionário não encontrada.')
     const cargo = data.employee.cargo_id ? this.repository.get('cargos', data.employee.cargo_id) : null
 
-    const benefitMap = new Map()
-    if (cargo) {
-      const rows = this.db.prepare(`
-        SELECT cb.beneficio_id,b.nome AS descricao,cb.valor_centavos,cb.quinzena,cb.natureza
-        FROM cargo_beneficios cb JOIN beneficios b ON b.id=cb.beneficio_id
-        WHERE cb.empresa_id=? AND cb.cargo_id=? AND cb.ativo=1 AND b.empresa_id=? AND b.ativo=1
-      `).all(data.employee.empresa_id, cargo.id, data.employee.empresa_id)
-      for (const row of rows) benefitMap.set(row.beneficio_id, row)
-    }
-
-    const overrides = this.db.prepare(`
-      SELECT fb.beneficio_id,b.nome AS descricao,fb.valor_centavos,1 AS quinzena,'credito' AS natureza
-      FROM funcionario_beneficios fb JOIN beneficios b ON b.id=fb.beneficio_id
-      WHERE fb.empresa_id=? AND fb.funcionario_id=? AND b.empresa_id=? AND b.ativo=1
-        AND (fb.inicio IS NULL OR substr(fb.inicio,1,7)<=?)
-        AND (fb.fim IS NULL OR substr(fb.fim,1,7)>=?)
-      ORDER BY fb.beneficio_id,fb.inicio DESC
-    `).all(data.employee.empresa_id, data.employee.id, data.employee.empresa_id, data.point.competencia, data.point.competencia)
-    const seen = new Set()
-    for (const row of overrides) {
-      if (seen.has(row.beneficio_id)) continue
-      seen.add(row.beneficio_id)
-      benefitMap.set(row.beneficio_id, row)
-    }
-
     return {
       employee: data.employee,
       company,
       cargo,
-      benefits: Array.from(benefitMap.values()),
+      benefits: receiptBenefitCredits(this.db, data.employee, data.point.competencia, { companyScopedCatalog: true }),
       point: data.point,
       marks: data.marks,
       documentStorage: 'local-derived'

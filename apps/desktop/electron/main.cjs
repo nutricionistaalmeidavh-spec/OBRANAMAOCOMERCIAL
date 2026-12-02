@@ -534,6 +534,7 @@ function registerIpc() {
   ipcMain.handle('payroll:save-variable', envelope((payload) => services.payroll.saveVariable(payload)))
   ipcMain.handle('payroll:remove-variable', envelope(({ id }) => services.payroll.removeVariable(id)))
   ipcMain.handle('payroll:confirm', envelope(async (payload) => {
+    if (payload.receiptCredits !== undefined) return services.payroll.confirmReceiptCredits(payload)
     const payment = await services.payroll.confirm(payload)
     let documents = null, documentError = null
     if (Number(payload.quinzena) === 1 && payload.generateDocuments !== false) {

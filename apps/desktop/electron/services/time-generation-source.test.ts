@@ -117,10 +117,27 @@ describe('RH document generation source',()=>{
     expect(f.rh.timeDocumentContext).not.toHaveBeenCalled()
   })
 
+  it('consulta os créditos pendentes do lote sem preencher ponto nem gerar PDF', async()=>{
+    const f=centralFixture()
+    f.context.marks = []
+    f.context.benefits = [
+      {id:10,descricao:'Café',valor_centavos:18000,status:'pendente',quinzena:1},
+      {id:11,descricao:'Café',valor_centavos:9000,status:'pago',quinzena:1},
+      {id:12,descricao:'Transporte',valor_centavos:9000,status:'pendente',quinzena:1}
+    ] as any
+    expect(await f.service.generateForAll({competencia:'2026-10',previewCredits:true})).toEqual([
+      {funcionario_id:77,nome:'Funcionário Central',credits:[{id:10,descricao:'Café',valor_centavos:18000}]}
+    ])
+    expect(f.rh.timeAutoFill).not.toHaveBeenCalled()
+    expect(f.localTime.printHtml).not.toHaveBeenCalled()
+  })
+
   it('gera lote central a partir da lista central de funcionários', async()=>{
     const f=centralFixture()
+    f.context.employee.status = ' Ativo '
+    f.dataAccess.list.mockResolvedValue([f.context.employee, {...f.context.employee,id:78,status:'afastado'}])
     const result=await f.service.generateForAll({competencia:'2026-10',point:true,receipts:false})
-    expect(f.dataAccess.list).toHaveBeenCalledWith('funcionarios',{status:'ativo'})
+    expect(f.dataAccess.list).toHaveBeenCalledWith('funcionarios')
     expect(result).toHaveLength(1)
     expect(result[0]).toMatchObject({funcionario_id:77,ok:true,documents:{source:'central-rh',storage:'central',registeredInCentralDatabase:true}})
   })

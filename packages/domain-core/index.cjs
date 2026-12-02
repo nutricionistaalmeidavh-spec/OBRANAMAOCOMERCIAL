@@ -256,14 +256,14 @@ function payrollPendingRows({ employee, cargo, competencia, launches = [], payme
   for (const quinzena of [1, 2]) {
     if (paid.has(quinzena)) continue
     const rows = launches.filter(item => Number(item.quinzena) === quinzena)
-    if (quinzena === 2 && !rows.length) continue
+    if ((quinzena === 2 && !rows.length) || (rows.length && rows.every(row => row.status === 'pago'))) continue
     result.push({
       funcionario_id: employee.id,
       funcionario_nome: employee.nome,
       cargo_nome: cargo?.nome || 'Sem cargo',
       competencia,
       quinzena,
-      valor_centavos: payrollAmount(rows),
+      valor_centavos: payrollAmount(rows.filter(row => row.status === 'pendente')),
       status: 'pendente'
     })
   }
@@ -854,7 +854,89 @@ function createPayrollImportEngine(adapter) {
   return { preview, commit, history, undo }
 }
 
+function policyKey(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function readReceiptPolicy(value){
+  const text=String(value||'').trim()
+  if(text.startsWith('{')){let policy;try{policy=JSON.parse(text)}catch{throw new Error('Preferência de recibos inválida. Revise a seleção da empresa.')}
+    if(policy.version!==1||!Array.isArray(policy.benefitIds)||policy.benefitIds.some(id=>!Number.isSafeInteger(id)||id<=0))throw new Error('Preferência de recibos inválida.')
+    return {benefitIds:[...new Set(policy.benefitIds)],point:policy.point!==false,receipts:policy.receipts!==false}
+  }
+  return {legacy:text,point:true,receipts:true}
+}
+function filterBenefitsByPolicy(benefits,policy){
+  const selected=readReceiptPolicy(policy)
+  if(selected.benefitIds){const ids=new Set(selected.benefitIds);return (benefits||[]).filter(item=>ids.has(Number(item.beneficio_id??item.id)))}
+  const configured=selected.legacy.split(',').map(policyKey).filter(Boolean)
+  if(!configured.length)return benefits||[]
+  return(benefits||[]).filter(item=>configured.some(key=>policyKey(item.descricao).includes(key)||key.includes(policyKey(item.descricao))))
+}
+function receiptDocumentSelection(payload,policy){const saved=readReceiptPolicy(policy);return {point:payload?.point===undefined?saved.point:payload.point!==false,receipts:payload?.receipts===undefined?saved.receipts:payload.receipts!==false}}
+
+function isActiveEmployee(employee) {
+  return Boolean(employee && !employee.deleted_at && String(employee.status || '').trim().toLowerCase() === 'ativo')
+}
+
+function receiptBenefitCredits(db, employee, competencia, { companyScopedCatalog = false } = {}) {
+  const catalogScope = companyScopedCatalog ? 'AND b.empresa_id=f.empresa_id' : ''
+  return db.prepare(`
+    SELECT l.id, l.descricao, l.valor_centavos, l.natureza, l.quinzena,
+      CASE WHEN EXISTS (
+        SELECT 1 FROM pagamentos_funcionario p WHERE p.funcionario_id=l.funcionario_id
+          AND p.competencia=f.competencia AND p.quinzena=l.quinzena AND p.status='pago'
+      ) THEN 'pago' ELSE l.status END AS status,
+      COALESCE(
+        (SELECT b.id FROM beneficios b WHERE l.tipo='beneficio_'||b.id ${catalogScope}),
+        (SELECT b.id FROM beneficios b
+          WHERE lower(l.descricao)=lower(b.nome) ${catalogScope}
+          ORDER BY b.id LIMIT 1)
+      ) AS beneficio_id
+    FROM folha_lancamentos l JOIN folhas_pagamento f ON f.id=l.folha_id
+    WHERE f.empresa_id IS ? AND f.competencia=? AND l.funcionario_id=? AND l.natureza='credito'
+      AND (l.tipo LIKE 'beneficio_%' OR lower(l.descricao) LIKE '%café%' OR lower(l.descricao) LIKE '%cafe%'
+        OR lower(l.descricao) LIKE '%aliment%' OR lower(l.descricao) LIKE '%transporte%')
+    ORDER BY l.descricao COLLATE NOCASE, l.id
+  `).all(employee.empresa_id || null, competencia, employee.id)
+}
+
+function pendingReceiptCredits(benefits) {
+  return benefits.filter(row => row.status === 'pendente' && row.valor_centavos > 0 && [1,2].includes(row.quinzena))
+    .map(({ id, descricao, valor_centavos }) => ({ id, descricao, valor_centavos }))
+}
+
+function settleReceiptCredits({ db, employee, sheet, company, payload, recordPayment, companyScopedCatalog }) {
+  if (!isActiveEmployee(employee) || !sheet || !company) throw new Error('Folha ou funcionário ativo não encontrado.')
+  const date = String(payload.data || '')
+  const utc = new Date(date + 'T00:00:00Z')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(+utc) || utc.toISOString().slice(0,10) !== date || date > new Date().toISOString().slice(0,10)) {
+    throw new Error('Data do pagamento inválida.')
+  }
+  if (!['PIX', 'Transferência', 'Dinheiro', 'Boleto', 'Cartão'].includes(payload.forma_pagamento)) {
+    throw new Error('Forma de pagamento inválida.')
+  }
+  const selected = payload.receiptCredits
+  if (!Array.isArray(selected) || !selected.length || selected.some(row => !Number.isSafeInteger(row?.id) || row.id <= 0 || !Number.isSafeInteger(row.valor_centavos) || row.valor_centavos <= 0) || new Set(selected.map(row => row.id)).size !== selected.length) {
+    throw new Error('Créditos de benefícios inválidos.')
+  }
+  const policy = company.politica_recibos
+  if (!receiptDocumentSelection({}, policy).receipts) throw new Error('A seleção de recibos mudou.')
+  const eligible = filterBenefitsByPolicy(receiptBenefitCredits(db, employee, sheet.competencia, { companyScopedCatalog }), policy)
+  let confirmed = 0
+  for (const item of selected) {
+    const row = eligible.find(credit => credit.id === item.id)
+    if (!row || row.valor_centavos !== item.valor_centavos || !['pendente','pago'].includes(row.status) || ![1,2].includes(row.quinzena)) {
+      throw new Error('Um crédito mudou. Reabra a conferência antes de registrar a baixa.')
+    }
+    if (row.status === 'pago') continue
+    recordPayment({ id: row.id, valor_centavos: row.valor_centavos, data: date, forma_pagamento: payload.forma_pagamento })
+    db.prepare("UPDATE folha_lancamentos SET status='pago',updated_at=CURRENT_TIMESTAMP WHERE id=?").run(row.id)
+    confirmed++
+  }
+  return { confirmed }
+}
+
 module.exports = {
+  readReceiptPolicy, filterBenefitsByPolicy, receiptDocumentSelection,
+  isActiveEmployee, receiptBenefitCredits, pendingReceiptCredits, settleReceiptCredits,
   ...require('./received-notes.cjs'),
   PAYROLL_OVERVIEW_COLUMNS,
   PAYROLL_IMPORT_DEFINITIONS,

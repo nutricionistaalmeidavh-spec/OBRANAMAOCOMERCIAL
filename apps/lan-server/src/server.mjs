@@ -1074,6 +1074,13 @@ export function createLanServer({ serverVersion = LAN_SERVER_VERSION, repository
         return sendJson(response, 200, { ok: payroll.removeVariable(body.id) })
       }
 
+      if (url.pathname === '/api/v1/rh/payroll/confirm-receipt-credits') {
+        if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+        if (!payroll?.confirmReceiptCredits) return sendJson(response, 503, { error: 'rh_unavailable', message: 'Folha central indisponível.' })
+        await authorizeRh(request, security, 'approve')
+        return sendJson(response, 200, payroll.confirmReceiptCredits(await readJson(request)))
+      }
+
       if (url.pathname === '/api/v1/rh/payroll/confirm') {
         if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
         if (!payroll?.confirm) return sendJson(response, 503, { error: 'rh_unavailable', message: 'Folha central indisponível.' })

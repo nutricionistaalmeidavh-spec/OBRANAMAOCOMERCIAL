@@ -56,6 +56,13 @@ class RhSourceService {
     )
   }
 
+  async confirmReceiptCredits(payload) {
+    return this.localOrCentral(
+      () => this.localPayroll.confirmReceiptCredits(payload),
+      () => this.lanClient.payrollConfirmReceiptCredits(payload)
+    )
+  }
+
   async confirm(payload) {
     return this.localOrCentral(
       () => this.localPayroll.confirm(payload),
