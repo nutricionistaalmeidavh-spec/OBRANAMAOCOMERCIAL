@@ -1,3 +1,4 @@
+import HelpTip from './HelpTip'
 import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Button, Card, Empty, Field, Loading } from './ui'
@@ -95,8 +96,7 @@ export default function ReceivedCostsReport({obraId,revision=0}:{obraId:number|n
             <td>{alertText(item.alerta)}</td>
           </tr>)}</tbody>
         </table></div>:<Empty title="Nenhuma etapa com dados" description="Cadastre itens orçamentários ou notas recebidas para obter o comparativo."/>}
-        <h3 style={{marginTop:18}}>Valores documentados por subetapa</h3>
-        <p style={{fontSize:12,color:'#64748b'}}>O orçamento da subetapa aparece somente quando há itens orçamentários vinculados diretamente a ela. Orçamentos antigos sem subetapa permanecem na etapa.</p>
+        <div className="help-heading"><h3>Valores documentados por subetapa</h3><HelpTip label="Quando o orçamento aparece na subetapa" text="A subetapa só mostra orçamento quando há itens vinculados diretamente a ela. Itens antigos sem subetapa continuam na etapa."/></div>
         {result.subetapas.length?<div className="table-wrap"><table className="data-table">
           <thead><tr><th>Etapa</th><th>Subetapa</th><th>Itens</th><th>Orçado</th><th>Acumulado</th><th>No período</th><th>Diferença</th><th>Leitura</th></tr></thead>
           <tbody>{result.subetapas.map((item:any)=><tr key={String(item.frente_id??'geral')+':'+String(item.subfrente_id??'geral')}>

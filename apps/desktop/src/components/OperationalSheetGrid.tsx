@@ -1,3 +1,4 @@
+import HelpTip from './HelpTip'
 import { useMemo, useState, type ClipboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Download, FileSpreadsheet, RotateCcw, UploadCloud } from 'lucide-react'
@@ -132,7 +133,7 @@ export default function OperationalSheetGrid({
   const params=new URLSearchParams({area:importArea||area,...(companyId?{empresa:String(companyId)}:{})}).toString()
   return <section className="operational-sheet" aria-label={title} style={{marginTop:14}}>
     <div className="card-header" style={{gap:10,flexWrap:'wrap'}}>
-      <div><h2>{title}</h2><p>Planilha conectada aos registros do sistema · {rows.length} linha(s).</p></div>
+      <div><div className="help-heading"><h2>{title}</h2>{onCommit&&<HelpTip label="Como editar a planilha" text="Células com * são editáveis. Campos calculados ficam protegidos. Para preencher várias linhas, cole um trecho do Excel em uma célula."/>}</div><p>{rows.length} linha(s)</p></div>
       <div className="row-actions" style={{flexWrap:'wrap'}}>
         {showImport&&!disabledReason&&<Link className="button button-secondary" to={'/importacao?'+params}><UploadCloud size={14}/> Importar</Link>}
         {allowTemplate&&<Button type="button" variant="secondary" disabled={busy} onClick={downloadTemplate}><FileSpreadsheet size={14}/> Modelo</Button>}
@@ -176,6 +177,5 @@ export default function OperationalSheetGrid({
       {rows.length>0&&filtered.length===0&&<p style={{padding:16}}>Nenhuma linha corresponde ao filtro.</p>}
     </div>
     {pages>1&&<div className="row-actions" style={{alignItems:'center',justifyContent:'flex-end',padding:10,gap:10}}><span>Linhas {((currentPage-1)*pageSize)+1}–{Math.min(currentPage*pageSize,filtered.length)} de {filtered.length}</span><Button type="button" variant="secondary" disabled={currentPage===1} onClick={()=>setPage(v=>Math.max(1,v-1))}>Anterior</Button><Button type="button" variant="secondary" disabled={currentPage===pages} onClick={()=>setPage(v=>Math.min(pages,v+1))}>Próxima</Button></div>}
-    {onCommit&&<p className="card-body" style={{fontSize:12,paddingTop:8}}>Células marcadas com * podem ser editadas. Alterações são conferidas antes de gravar; campos derivados permanecem protegidos. Cole linhas do Excel em uma célula para preencher várias posições.</p>}
   </section>
 }

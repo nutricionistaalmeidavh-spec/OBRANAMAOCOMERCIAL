@@ -157,8 +157,11 @@ class PayrollService {
     const existing = this.db.db.prepare("SELECT id FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND quinzena=? AND status='pago'").get(employee.id, payload.competencia, quinzena)
     if (existing) throw new Error('Esta quinzena já foi confirmada.')
     const rows = this.db.db.prepare("SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").all(sheet.id, employee.id, quinzena)
-    const amount = payrollAmount(rows)
     return this.db.db.transaction(() => {
+      const amount = payrollAmount(rows)
+      if (payload.expectedAmount !== undefined && payload.expectedAmount !== amount) {
+        throw new Error('O valor mudou. Revise a folha antes de confirmar.')
+      }
       const payment = this.db.save('pagamentos_funcionario', { funcionario_id: employee.id, folha_id: sheet.id, competencia: payload.competencia, quinzena, valor_centavos: amount, data: payload.data, status: 'pago', observacoes: payload.observacoes || null, forma_pagamento: payload.forma_pagamento || 'PIX', confirmado_em: new Date().toISOString() })
       this.db.db.prepare("UPDATE folha_lancamentos SET status='pago',updated_at=CURRENT_TIMESTAMP WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").run(sheet.id, employee.id, quinzena)
       this.recordPayrollAccountPayment(sheet, payment)

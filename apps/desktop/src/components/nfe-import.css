@@ -1,0 +1,5 @@
+.nfe-inline-form, .nfe-review { border:1px solid var(--border); border-radius:8px; padding:16px; margin:12px 0; }
+.nfe-inline-form .form-grid { grid-template-columns:minmax(0,1fr); padding-inline:0; }
+.nfe-review h4 { margin:0; }
+.nfe-review .row-actions { justify-content:space-between; }
+.nfe-review li { margin-block:8px; }

@@ -22,7 +22,7 @@ class RhDocumentService {
 
   async centralContext(payload, { autoFill = true } = {}) {
     let context = await this.rh.timeDocumentContext(payload)
-    if (autoFill && !context?.marks?.length) {
+    if (autoFill && context?.company && receiptDocumentSelection(payload, context.company.politica_recibos).point && !context.marks?.length) {
       await this.rh.timeAutoFill({ funcionario_id: payload.funcionario_id, competencia: payload.competencia, overwrite: false, expectedRevision: context?.point?.revision })
       context = await this.rh.timeDocumentContext(payload)
     }
@@ -32,12 +32,12 @@ class RhDocumentService {
     if (issues.length) throw new Error(`Complete o cadastro de ${String(context.employee.nome || 'funcionário')} antes de gerar documentos mensais: ${issues.join(', ')}.`)
     return {
       ...context,
-      benefits: filterBenefitsByPolicy(context.benefits || [], context.company?.politica_recibos)
+      benefits: filterBenefitsByPolicy((context.benefits || []).filter(item => !item.natureza || item.natureza === 'credito'), context.company?.politica_recibos)
     }
   }
 
   async printableCentralEntry(employeeId, competencia, paymentDate, payload = {}) {
-    const context = await this.centralContext({ funcionario_id: employeeId, competencia })
+    const context = await this.centralContext({ ...payload, funcionario_id: employeeId, competencia })
     const data = { employee: context.employee, point: context.point, marks: context.marks || [] }
     return {
       funcionario_id: context.employee.id,
@@ -92,6 +92,9 @@ class RhDocumentService {
       })
       result.receipt = { ...registered, localPath:receiptPath }
     }
+    if (receiptsSelected && !result.receipt) {
+      result.receiptWarning = 'Sem lançamentos de crédito para os benefícios selecionados nesta competência.'
+    }
     return result
   }
 
@@ -119,25 +122,12 @@ class RhDocumentService {
   }
 
   async generateForAll(payload) {
+    if (payload.latestBatch) return this.localTime.latestBatch(payload.competencia)
     const result = await this.generateBatch(payload)
-    if (!result?.printed || result.canceled || !payload?.print || payload.reprint) return result
-    const payments = []
-    for (const entry of result.results || []) {
-      if (!entry.ok) continue
-      try {
-        const key = { funcionario_id: entry.funcionario_id, competencia: payload.competencia }
-        const current = await this.rh.getEmployee(key)
-        const paid = new Set((current.payments || []).filter(item => item.status === 'pago').map(item => Number(item.quinzena)))
-        const installments = [...new Set((current.launches || []).filter(item => item.status === 'pendente').map(item => Number(item.quinzena)))].filter(item => (item === 1 || item === 2) && !paid.has(item))
-        for (const quinzena of installments) {
-          await this.rh.confirm({ ...key, quinzena, data: payload.paymentDate, observacoes: 'Baixa automática após geração e envio do lote mensal para impressão.' })
-        }
-        payments.push({ funcionario_id: entry.funcionario_id, nome: entry.nome, ok: true, installments })
-      } catch (error) {
-        payments.push({ funcionario_id: entry.funcionario_id, nome: entry.nome, ok: false, error: error instanceof Error ? error.message : String(error) })
-      }
+    if (payload.preview && Array.isArray(result)) {
+      return this.localTime.previewGeneratedBatch(result, payload.competencia)
     }
-    return { ...result, payments }
+    return result
   }
 
   async generateBatch(payload) {

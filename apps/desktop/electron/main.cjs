@@ -536,7 +536,7 @@ function registerIpc() {
   ipcMain.handle('payroll:confirm', envelope(async (payload) => {
     const payment = await services.payroll.confirm(payload)
     let documents = null, documentError = null
-    if (Number(payload.quinzena) === 1) {
+    if (Number(payload.quinzena) === 1 && payload.generateDocuments !== false) {
       try { documents = await services.time.generateDocuments({ funcionario_id: payload.funcionario_id, competencia: payload.competencia, paymentDate: payload.data }) }
       catch (error) { documentError = error instanceof Error ? error.message : String(error) }
     }

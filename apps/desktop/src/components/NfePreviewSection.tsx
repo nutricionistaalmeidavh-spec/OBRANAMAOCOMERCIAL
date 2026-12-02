@@ -1,6 +1,8 @@
+import HelpTip from './HelpTip'
+import './nfe-import.css'
 import { useRef, useState } from 'react'
 import { FilePlus } from 'lucide-react'
-import { Button, Card } from './ui'
+import { Button, Card, Field } from './ui'
 import OperationalSheetGrid, { type SheetColumn } from './OperationalSheetGrid'
 import { MAX_NFE_BYTES, parseNfePreview, type NfePreview } from '../utils/nfe-preview'
 import NfeCommitPanel from './NfeCommitPanel'
@@ -28,6 +30,7 @@ export default function NfePreviewSection({obraId,onImported}:{obraId:number|nul
   const [review,setReview]=useState<{numero:string;candidate:Candidate;num:string;den:string;confirmed:boolean}|null>(null)
   const [page,setPage]=useState(0)
   const lock=useRef(false)
+  const [draft,setDraft]=useState<{ numero:string; descricao:string; unidade:string }|null>(null)
   const [batchOk,setBatchOk]=useState(false)
   const supplierMissing=recognitionError.startsWith('Cadastre o fornecedor')
   const registerSupplier=async()=>{
@@ -66,13 +69,26 @@ export default function NfePreviewSection({obraId,onImported}:{obraId:number|nul
     :supplierMissing?'Falta cadastrar o fornecedor da nota. Use o botão abaixo: ele cadastra com o nome e o CNPJ do XML.'
     :!recognition?'Aguardando o reconhecimento da nota. Toque em "Atualizar reconhecimento".'
     :!recognition.elegivel_compra?'Esta nota não pode ser integrada automaticamente. Revise os avisos acima.'
-    :!allConfirmed?'Confirme o vínculo de cada material ('+confirmedCount+'/'+recognition.itens.length+'). Itens sem correspondência precisam existir no catálogo de Estoque.'
+    :!allConfirmed?'Confirme o vínculo de cada material ('+confirmedCount+'/'+recognition.itens.length+'). Cadastre materiais sem correspondência na própria lista.'
     :'Tudo conferido. Toque em "Preparar importação integrada" abaixo para escolher destinos e parcelas e confirmar.'
-  const recognize=async(source:string)=>{
+  const recognize=async(source:string,resetPage=true)=>{
     if(!obraId)return
-    setRecognition(null);setRecognitionError('');setReview(null);setPage(0)
+    setRecognition(null);setRecognitionError('');setReview(null);if(resetPage)setPage(0)
     try{setRecognition(await window.fluxoDre.compras.nfeRecognize({obra_id:obraId,xml_base64:source}))}
     catch(e){setRecognitionError(e instanceof Error?e.message:'Não foi possível consultar o catálogo.')}
+  }
+  const createMaterial=async(event:React.FormEvent)=>{
+    event.preventDefault()
+    if(!draft||!recognition||lock.current)return
+    const descricao=draft.descricao.trim(),unidade=draft.unidade.trim()
+    if(!descricao||!unidade)return
+    lock.current=true;setBusy(true);setRecognitionError('')
+    try{
+      await window.fluxoDre.compras.catalogSave({empresa_id:recognition.empresa_id,descricao,unidade})
+      setDraft(null)
+      await recognize(xmlBase64,false)
+    }catch(e){setRecognitionError(e instanceof Error?e.message:'Não foi possível cadastrar o material.')}
+    finally{lock.current=false;setBusy(false)}
   }
   const confirm=async()=>{
     if(!review?.confirmed||!recognition||!preview||lock.current)return
@@ -91,7 +107,7 @@ export default function NfePreviewSection({obraId,onImported}:{obraId:number|nul
     if(!file||busy||lock.current)return
     lock.current=true;setBusy(true);setError('')
     // A new file invalidates the entire previous authorization/draft, even when parsing fails.
-    setPreview(null);setXmlBase64('');setFileName('');setRecognition(null);setRecognitionError('');setReview(null);setPage(0)
+    setDraft(null);setPreview(null);setXmlBase64('');setFileName('');setRecognition(null);setRecognitionError('');setReview(null);setPage(0)
     try{
       if(!/\.xml$/i.test(file.name)||!file.size||file.size>MAX_NFE_BYTES)throw new Error('Selecione um XML de NF-e de até 8 MB.')
       const bytes=new Uint8Array(await file.arrayBuffer())
@@ -103,12 +119,12 @@ export default function NfePreviewSection({obraId,onImported}:{obraId:number|nul
     finally{lock.current=false;setBusy(false);if(input.current)input.current.value=''}
   }
   return <Card style={{marginTop:14}}>
-    <div className="card-header"><div><h2>Importar nota fiscal (XML)</h2><p>Leia o XML, confira os materiais, escolha obra, etapa e subetapa e confirme para lançar no estoque e no financeiro. Nada é gravado antes da sua confirmação.</p></div><Button type="button" variant="secondary" icon={<FilePlus size={16}/>} disabled={!obraId||busy} onClick={()=>input.current?.click()}>{busy?'Lendo XML...':'Selecionar XML'}</Button></div>
+    <div className="card-header"><div><div className="help-heading"><h2>Importar nota fiscal (XML)</h2><HelpTip label="Sobre a importação de XML" text="Confira a nota e os vínculos do catálogo antes de escolher os destinos e revisar o lançamento."/></div><p>Leia o XML, confira os materiais, escolha obra, etapa e subetapa e confirme para lançar no estoque e no financeiro. Nada é gravado antes da sua confirmação.</p></div><Button type="button" variant="secondary" icon={<FilePlus size={16}/>} disabled={!obraId||busy} onClick={()=>input.current?.click()}>{busy?'Lendo XML...':'Selecionar XML'}</Button></div>
     <input ref={input} type="file" accept=".xml,application/xml,text/xml" hidden onChange={e=>void read(e.target.files?.[0])}/>
     <div className="card-body">
       <p>{!obraId?'Escolha a obra antes de importar o XML.':'Arquivo XML de NF-e modelo 55, até 8 MB. A leitura não consulta a SEFAZ.'}</p>
       {error&&<div className="notice" role="alert">{error} Selecione um XML válido para continuar.</div>}
-      {preview&&<><div className="row-actions"><strong>{fileName}</strong><Button variant="secondary" disabled={busy} onClick={()=>{setPreview(null);setXmlBase64('');setFileName('');setError('');setRecognition(null);setRecognitionError('');setReview(null)}}>Limpar prévia</Button></div>
+      {preview&&<><div className="row-actions"><strong>{fileName}</strong><Button variant="secondary" disabled={busy} onClick={()=>{setDraft(null);setPreview(null);setXmlBase64('');setFileName('');setError('');setRecognition(null);setRecognitionError('');setReview(null)}}>Limpar prévia</Button></div>
         <dl><dt>Fornecedor</dt><dd>{preview.fornecedor} — {preview.documento}</dd><dt>Nota e série</dt><dd>{preview.numero} / {preview.serie}</dd><dt>Chave de acesso</dt><dd style={{overflowWrap:'anywhere'}}>{preview.chave}</dd><dt>Emissão</dt><dd>{brDate(preview.emissao)}</dd><dt>Total fiscal</dt><dd>{money(preview.total)}</dd><dt>Protocolo</dt><dd>{preview.protocolo||'Não consta no XML'} {preview.status?'(status informado no arquivo '+preview.status+')':''}</dd></dl>
         <OperationalSheetGrid area="compras" title="Itens do XML — somente conferência" rows={preview.itens.map(i=>({...i,id:i.numero}))} columns={columns} showImport={false} filename={'nfe-'+preview.numero}/>
         <ol className="row-actions" aria-label="Etapas da importação" style={{listStyle:'none',padding:0}}>{steps.map((st,i)=><li key={st.label}><strong>{i+1}. {st.label}</strong> {st.done?'✓':''}</li>)}</ol>
@@ -128,7 +144,15 @@ export default function NfePreviewSection({obraId,onImported}:{obraId:number|nul
             const item=preview.itens.find(i=>i.numero===row.numero)
             return <section key={row.numero} style={{padding:'12px 0',borderBottom:'1px solid var(--border)'}}>
               <strong>Item {row.numero} — {item?.descricao}</strong>
-              <p>{row.status==='confirmado'?'Equivalência confirmada: '+row.descricao+' · '+row.fator_num+'/'+row.fator_den+' '+row.unidade:row.status==='conflito'?'Vínculo existente em conflito: '+row.conflitos.join(', '):row.status==='sem_correspondencia'?'Nenhuma correspondência. Cadastre o material no catálogo e atualize.':'Revise as sugestões abaixo.'}</p>
+              <p>{row.status==='confirmado'?'Equivalência confirmada: '+row.descricao+' · '+row.fator_num+'/'+row.fator_den+' '+row.unidade:row.status==='conflito'?'Vínculo existente em conflito: '+row.conflitos.join(', '):row.status==='sem_correspondencia'?'Nenhuma correspondência no catálogo.':'Revise as sugestões abaixo.'}</p>
+              {row.status==='sem_correspondencia'&&item&&draft?.numero!==row.numero&&<Button disabled={busy} variant="secondary" onClick={()=>setDraft({numero:row.numero,descricao:item.descricao,unidade:item.unidade})}>Cadastrar material</Button>}
+              {draft?.numero===row.numero&&<form className="nfe-inline-form" onSubmit={createMaterial}>
+                <div className="form-grid">
+                  <Field label="Descrição"><input required value={draft.descricao} disabled={busy} onChange={e=>setDraft({...draft,descricao:e.target.value})}/></Field>
+                  <Field label="Unidade"><input required value={draft.unidade} disabled={busy} onChange={e=>setDraft({...draft,unidade:e.target.value})}/></Field>
+                </div>
+                <div className="row-actions"><Button type="button" variant="secondary" disabled={busy} onClick={()=>setDraft(null)}>Cancelar</Button><Button type="submit" disabled={busy}>Salvar material</Button></div>
+              </form>}
               {row.candidatos.map(candidate=><div key={candidate.material_id} className="row-actions">
                 <span>{candidate.descricao} — {candidate.unidade} · {candidate.pontuacao}/100 {candidate.conflitos.length?' · Divergência: '+candidate.conflitos.join(', '):''}{candidate.conversao_necessaria?' · Conversão necessária':''}</span>
                 <Button variant="secondary" disabled={busy||!!candidate.conflitos.length} onClick={()=>{setRecognitionError('');setReview({numero:row.numero,candidate,num:candidate.conversao_necessaria?'':'1',den:candidate.conversao_necessaria?'':'1',confirmed:false})}}>Revisar vínculo</Button>

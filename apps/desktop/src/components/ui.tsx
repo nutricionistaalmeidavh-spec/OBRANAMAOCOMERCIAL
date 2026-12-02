@@ -2,8 +2,8 @@ import { statusTone } from '../utils/ux'
 import { AlertTriangle, Check, ChevronDown, FileQuestion, LoaderCircle, Search, X } from 'lucide-react'
 import { FormEvent, ReactNode, useEffect, useRef } from 'react'
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
-  return <header className="page-header"><div><h1>{title}</h1>{description && <p>{description}</p>}</div><div className="header-actions">{actions}</div></header>
+export function PageHeader({ title, description, actions, help }: { title: string; description?: string; actions?: ReactNode; help?:ReactNode }) {
+  return <header className="page-header"><div>{help?<div className="help-heading"><h1>{title}</h1>{help}</div>:<h1>{title}</h1>}{description && <p>{description}</p>}</div><div className="header-actions">{actions}</div></header>
 }
 
 export function Card({ children, className = '', ...props }: React.HTMLAttributes<HTMLElement>) {
@@ -42,6 +42,7 @@ export function Modal({ open, title, children, onClose, size = 'md' }: { open: b
     const topmost = () => Array.from(document.querySelectorAll('[aria-modal="true"]')).at(-1) === dialog
     const keydown = (event: KeyboardEvent) => {
       if (!topmost()) return
+      if (event.key === 'Escape' && event.target instanceof HTMLElement && event.target.closest('[data-help-open=true]')) return
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRef.current(); return }
       if (event.key !== 'Tab') return
       const items = focusable(), first = items[0], last = items.at(-1)

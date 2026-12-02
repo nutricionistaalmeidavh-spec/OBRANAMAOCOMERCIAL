@@ -1,3 +1,4 @@
+import HelpTip from '../components/HelpTip'
 import { useEffect, useState } from 'react'
 import { Button, Card, ErrorState, Field, Loading } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
@@ -61,8 +62,7 @@ export default function CashAdvancedPanel({empresaId,asOf,horizonDays,contaBanca
  }
  return <div className="bank-advanced">
   <Card className="bank-import-card bank-p2-report">
-   <h2>Relatório — previsto × realizado</h2>
-   <p>O previsto atual é recalculado com obrigações cadastradas. Para comparar alterações do planejamento ao longo do tempo, guarde uma fotografia imutável antes de modificar as obrigações.</p>
+   <div className="help-heading"><h2>Relatório — previsto × realizado</h2><HelpTip label="Como guardar uma previsão para comparar" text="O previsto atual é recalculado com as obrigações cadastradas. Para comparar mudanças no planejamento, use Guardar previsão atual antes de alterar as obrigações."/></div>
    <div className="bank-snapshot-controls">
     <Field label="Base da previsão"><select value={snapshotId} onChange={e=>setSnapshotId(e.target.value)} disabled={snapshots.loading}><option value="">Previsão atual (recalculada)</option>{snapshots.data?.map(item=><option key={item.id} value={item.id}>#{item.id} · {item.createdAt} · {item.createdBy}</option>)}</select></Field>
     <Button disabled={captureBusy||snapshots.loading} onClick={()=>void capture()}>{captureBusy?'Guardando...':'Guardar previsão atual'}</Button>

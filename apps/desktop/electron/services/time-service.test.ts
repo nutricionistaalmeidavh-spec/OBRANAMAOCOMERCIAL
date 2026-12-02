@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 const require=createRequire(import.meta.url)
 const {DatabaseService}=require('./database.cjs')
 const {TimeService,buildPrintBatchHtml,filterBenefitsByPolicy}=require('./time-service.cjs')
+const {PDFDocument}=require('pdf-lib')
 const {parseEmployeeIdentity}=require('./import-service.cjs')
 const created:Array<{dir:string,db:any}>=[]
 
@@ -18,7 +19,7 @@ function setup(){
   const cargo=db.save('cargos',{nome:'Cargo Teste Mensal',salario_base_centavos:250000,ativo:1})
   const employee=db.save('funcionarios',{empresa_id:company.id,cargo_id:cargo.id,nome:'Pessoa Teste Completa',cpf:'123.456.789-01',status:'ativo',jornada_inicio:'07:00',intervalo_inicio:'11:00',intervalo_fim:'12:00',jornada_fim:'17:00'})
   const base=path.join(dir,'docs','Pessoa Teste Completa - 12345678901')
-  const fileService={employeeFolders:()=>({base})}
+  const fileService={employeeFolders:()=>({base}),documentsDir:path.join(dir,'docs')}
   const time=new TimeService({db,fileService})
   return {dir,db,company,cargo,employee,base,time}
 }
@@ -104,6 +105,28 @@ describe('folha de ponto mensal comercial',()=>{
     expect(result.unsignedFolder).toContain(path.join('08 - agosto','Não assinados'))
     expect(result.signedFolder).toContain(path.join('08 - agosto','Assinados'))
     expect(result.receipt).toBeUndefined()
+  })
+
+  it('consolida os PDFs reais em ordem e recupera o último lote da competência',async()=>{
+    const {time,dir}=setup()
+    const widths=[800,410,810,420]
+    const files=await Promise.all(widths.map(async(width,index)=>{
+      const pdf=await PDFDocument.create()
+      pdf.addPage([width,600])
+      const file=path.join(dir,index+'.pdf')
+      fs.writeFileSync(file,await pdf.save())
+      return file
+    }))
+    const entries=[
+      {ok:true,documents:{point:{path:files[0]},receipt:{localPath:files[1]}}},
+      {ok:true,documents:{point:{path:files[2]},receipt:{localPath:files[3]}}},
+    ]
+    const result=await time.previewGeneratedBatch(entries,'2026-10')
+    const merged=await PDFDocument.load(fs.readFileSync(result.batchPdfPath))
+    expect(merged.getPages().map((page:any)=>page.getWidth())).toEqual(widths)
+    expect(result.documents).toBe(4)
+    expect(time.latestBatch('2026-10')?.pdf).toBe(result.batchPdfPath)
+    expect(time.latestBatch('2026-11')).toBeNull()
   })
 
   it('monta HTML imprimível real em vez de imprimir visualizador PDF oculto',()=>{

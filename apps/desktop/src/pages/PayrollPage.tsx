@@ -4,10 +4,34 @@ import { Link } from 'react-router-dom'
 import { useWorkContext } from '../hooks/useWorkContext'
 import { CheckCircle2, Clock3, Download, Edit3, FileText, Info, Plus, Trash2, UploadCloud, UserRound } from 'lucide-react'
 import { FormEvent, useState } from 'react'
-import { brl, competenceLabel, toCents, today } from '../utils/format'
+import { brDate, brl, competenceLabel, toCents, today } from '../utils/format'
 import { useAsync } from '../hooks/useAsync'
 import { Button, Card, Empty, Field, FormActions, Loading, Modal, PageHeader, Segmented, Status } from '../components/ui'
 import PayrollImportModal from '../components/PayrollImportModal'
+import './payroll-review.css'
+
+type PendingPayment = {
+  funcionario_id: number
+  funcionario_nome: string
+  cargo_nome: string
+  competencia: string
+  quinzena: number
+  valor_centavos: number
+}
+
+type CompanyExpense = {
+  id: number
+  descricao: string
+  categoria_nome: string | null
+  vencimento: string | null
+  status: string | null
+  valor_centavos: number
+}
+
+const paymentKey = (row: PendingPayment) => `${row.funcionario_id}-${row.quinzena}`
+const paymentTotal = (rows: PendingPayment[]) => rows.reduce((sum, row) => sum + row.valor_centavos, 0)
+const paymentMethods = ['PIX', 'Transferência', 'Dinheiro', 'Boleto', 'Cartão']
+
 
 const variables=[
   {tipo:'diaria',descricao:'Diária',natureza:'credito'},
@@ -56,6 +80,14 @@ const overviewMoney=(value:number,group?:string)=>value===0?'—':brl(group==='d
 
 export default function PayrollPage(){
   const [tab,setTab]=useState('overview')
+  const [pendingCompany, setPendingCompany] = useState('')
+  const [pendingPeriod, setPendingPeriod] = useState('')
+  const [selection, setSelection] = useState<{ scope: string; keys: string[] }>({ scope: '', keys: [] })
+  const [review, setReview] = useState<{ competencia: string; rows: PendingPayment[] } | null>(null)
+  const [paymentDate, setPaymentDate] = useState(today)
+  const [paymentMethod, setPaymentMethod] = useState('')
+  const [confirming, setConfirming] = useState(false)
+  const [batchResult, setBatchResult] = useState<{ competencia: string; confirmed: string[]; failures: string[] } | null>(null)
   const [tableZoom,setTableZoom]=useState(100)
   const { competencia, empresaId, obraId, update, setCompetencia } = useWorkContext()
   const [employee,setEmployee]=useState('')
@@ -72,6 +104,66 @@ export default function PayrollPage(){
   const works=useAsync(()=>window.fluxoDre.obras.list(empresaId?{empresa_id:Number(empresaId)}:{}),[empresaId])
   const overview=useAsync(()=>['overview','empresa'].includes(tab)?window.fluxoDre.folha.overview({competencia,empresa_id:empresaId?Number(empresaId):null,obra_id:obraId?Number(obraId):null}):Promise.resolve(null),[tab,competencia,empresaId,obraId,version])
   const pending=useAsync(()=>tab==='pendentes'?window.fluxoDre.folha.pending(competencia):Promise.resolve([]),[tab,competencia,version])
+  const pendingRows: PendingPayment[] = (pending.data || []).filter(row => row.competencia === competencia)
+  const pendingScope = `${competencia}:${pendingCompany}:${pendingPeriod}`
+  const companyByEmployee = new Map<number, string>((employees.data || []).map(item => [Number(item.id), String(item.empresa_id || '')]))
+  const visiblePending = pendingRows.filter(row =>
+    (!pendingPeriod || String(row.quinzena) === pendingPeriod) &&
+    (!pendingCompany || companyByEmployee.get(row.funcionario_id) === pendingCompany)
+  )
+  const selectablePending = visiblePending.filter(row => row.valor_centavos > 0)
+  const selectedKeys = selection.scope === pendingScope ? selection.keys : []
+  const selectedPending = selectablePending.filter(row => selectedKeys.includes(paymentKey(row)))
+  const allPendingSelected = selectablePending.length > 0 && selectedPending.length === selectablePending.length
+  const selectPending = (keys: string[]) => setSelection({ scope: pendingScope, keys })
+
+  const openPaymentReview = () => {
+    setPaymentDate(today())
+    setPaymentMethod('')
+    setReview({ competencia, rows: selectedPending })
+  }
+
+  const confirmBatch = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!review || review.competencia !== competencia || confirming || !paymentDate || paymentDate > today() || !paymentMethods.includes(paymentMethod)) return
+    setConfirming(true)
+    const confirmed: string[] = []
+    const failures: string[] = []
+    try {
+      const latest = await window.fluxoDre.folha.pending(review.competencia)
+      for (const row of review.rows) {
+        const label = `${row.funcionario_nome} · ${row.quinzena}ª quinzena`
+        try {
+          const current = latest.find(item => paymentKey(item) === paymentKey(row))
+          if (!current) throw new Error('O pagamento já foi confirmado ou deixou de estar pendente.')
+          if (current.valor_centavos !== row.valor_centavos) throw new Error('O valor mudou. Revise a folha.')
+          const employee = await window.fluxoDre.folha.employee({ funcionario_id: row.funcionario_id, competencia: review.competencia })
+          await window.fluxoDre.folha.confirm({
+            funcionario_id: row.funcionario_id,
+            competencia: review.competencia,
+            quinzena: row.quinzena,
+            data: paymentDate,
+            forma_pagamento: paymentMethod,
+            expectedAmount: row.valor_centavos,
+            expectedRevision: employee.sheet?.revision,
+            generateDocuments: false
+          })
+          confirmed.push(label)
+        } catch (error) {
+          failures.push(`${label} · ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+    } catch (error) {
+      failures.push(`Falha ao consultar as pendências. ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      setBatchResult({ competencia: review.competencia, confirmed, failures })
+      setSelection({ scope: '', keys: [] })
+      setReview(null)
+      setVersion(value => value + 1)
+      setConfirming(false)
+    }
+  }
+
   const payroll=useAsync(()=>tab==='funcionarios'&&employee?window.fluxoDre.folha.employee({funcionario_id:Number(employee),competencia}):Promise.resolve(null),[tab,employee,competencia,version])
   const rows=payroll.data?.launches||[]
   const first=rows.filter((row:any)=>row.quinzena===1)
@@ -157,17 +249,86 @@ export default function PayrollPage(){
   const confirm=async(quinzena:number)=>{setMessage('');try{const result:any=await window.fluxoDre.folha.confirm({funcionario_id:Number(employee),competencia,quinzena,data:today(),forma_pagamento:'PIX'});setVersion(v=>v+1);if(quinzena===1)setMessage(result?.documentError?'Pagamento confirmado, mas os documentos mensais não foram gerados: '+result.documentError:'Pagamento confirmado. A ficha de ponto e os recibos mensais foram gerados juntos na pasta do mês.');else setMessage(`${quinzena}ª quinzena confirmada e registrada.`)}catch(error:any){setMessage(error?.message||String(error))}}
   const VariableRows=({items}:{items:any[]})=><div className="variable-list">{items.filter(row=>row.editavel).map((row:any)=><div className="variable-row" key={row.id}><div><strong>{row.descricao}</strong><small>{row.natureza==='desconto'?'Desconto variável':'Crédito variável'}</small></div><span className={row.natureza==='desconto'?'amount-negative':'amount-positive'}>{brl(row.valor_centavos)}</span>{row.status!=='pago'&&<div className="row-actions"><button className="icon-button" onClick={()=>{openVariable(row);setModal(true)}}><Edit3 size={14}/></button><button className="icon-button danger-icon" onClick={async()=>{await window.fluxoDre.folha.removeVariable(row.id);setVersion(v=>v+1)}}><Trash2 size={14}/></button></div>}</div>)}</div>
 
-  const CompanyExpenses=()=>{
-    if(overview.loading)return <Card><Loading label="Consolidando despesas da competência..."/></Card>
-    const data=overview.data
-    if(!data)return <Card><Empty title="Não foi possível carregar as despesas" description="Revise a competência e tente novamente."/></Card>
-    const expenses:any[]=Array.isArray(data.company_expenses)?data.company_expenses:[]
-    const grouped=new Map<string,number>()
-    for(const row of expenses){const key=String(row.categoria_nome||'Outras despesas');grouped.set(key,(grouped.get(key)||0)+Number(row.valor_centavos||0))}
-    const groups:Array<[string,number]>=Array.from(grouped.entries())
-    const total=groups.reduce((sum,[,value])=>sum+value,0)
-    const financeHref='/financeiro?'+new URLSearchParams({tipo:'pagar',competencia,empresa:empresaId,obra:obraId}).toString()
-    return <Card className="company-expenses-card"><div className="section-heading"><div><h2>Despesas e encargos da competência</h2><p>{competenceLabel(competencia)} · valores vindos das contas a pagar, sem duplicar a própria folha.</p></div><strong>{brl(total)}</strong></div>{groups.length?<div className="company-expense-summary">{groups.map(([label,value])=><div key={label}><span>{label}</span><strong>{brl(value)}</strong></div>)}</div>:<Empty title="Sem outras despesas nesta competência" description="As contas a pagar da empresa aparecerão aqui quando forem lançadas."/>}<div className="header-actions" style={{marginTop:12}}><Link className="button button-secondary" to={financeHref}>Abrir contas a pagar</Link><Link className="button button-secondary" to="/dre">Abrir DRE</Link></div></Card>
+  const companyExpenses = () => {
+    if (overview.loading) return <Card><Loading label="Consolidando despesas da competência..."/></Card>
+    if (overview.error) return <Card className="payroll-review-card"><Empty title="Não foi possível carregar as despesas" description={overview.error.message}
+      action={<Button variant="secondary" onClick={() => void overview.reload()}>Tentar novamente</Button>}/></Card>
+    const data = overview.data
+    if (!data || data.competencia !== competencia) return null
+    const expenses: CompanyExpense[] = data.company_expenses || []
+    const groups = new Map<string, CompanyExpense[]>()
+    for (const row of expenses) {
+      const category = row.categoria_nome || 'Outras despesas'
+      const group = groups.get(category) || []
+      group.push(row)
+      groups.set(category, group)
+    }
+    const total = expenses.reduce((sum, row) => sum + row.valor_centavos, 0)
+    const financeHref = '/financeiro?' + new URLSearchParams({ tipo: 'pagar', competencia, empresa: empresaId, obra: obraId })
+    const financeLink = <Link className="button button-secondary" to={financeHref}>Abrir contas a pagar</Link>
+    return <Card className="company-expenses-card payroll-review-card">
+      <div className="section-heading">
+        <div><h2>Despesas e encargos da competência</h2><p>{competenceLabel(competencia)} · valores de contas a pagar, excluída a própria folha.</p></div>
+        <strong>{brl(total)}</strong>
+      </div>
+      {groups.size > 0 ? <div className="payroll-expense-groups">
+        {Array.from(groups, ([category, rows]) => <details key={category}>
+          <summary><strong>{category}</strong><span>{rows.length} lançamento(s) · {brl(rows.reduce((sum, row) => sum + row.valor_centavos, 0))}</span></summary>
+          <div className="table-wrap"><table className="data-table">
+            <thead><tr><th>Lançamento</th><th>Vencimento</th><th>Situação</th><th className="number">Valor</th><th>Ações</th></tr></thead>
+            <tbody>{rows.map(row => <tr key={row.id}>
+              <td>{row.descricao}</td><td>{row.vencimento ? brDate(row.vencimento) : '—'}</td>
+              <td>{row.status ? <Status value={row.status}/> : '—'}</td>
+              <td className="number">{brl(row.valor_centavos)}</td>
+              <td><Button variant="secondary" onClick={() => openCompanyExpenseDetail(row)}>Ver origem</Button></td>
+            </tr>)}</tbody>
+          </table></div>
+        </details>)}
+      </div> : <Empty title="Nenhuma despesa ou encargo neste período" description="As contas a pagar aparecem aqui conforme a competência, a empresa e a obra." action={financeLink}/>}
+      <div className="header-actions payroll-expense-links">{groups.size > 0 && financeLink}<Link className="button button-secondary" to="/dre">Abrir DRE</Link></div>
+    </Card>
+  }
+
+  const pendingPayments = () => {
+    const lookupError = pending.error || (pendingCompany && (employees.error || companies.error))
+    const loading = pending.loading || (pendingCompany && (employees.loading || companies.loading))
+    const result = batchResult?.competencia === competencia ? batchResult : null
+    return <Card className="pending-card payroll-review-card">
+      <div className="section-heading">
+        <div><h2>Pagamentos pendentes</h2><p>Quinzenas aguardando confirmação em {competenceLabel(competencia)}.</p></div>
+      </div>
+      {result && <div className="payroll-batch-result" role="status">
+        <strong>{result.confirmed.length} baixa(s) registrada(s){result.failures.length > 0 && ` · ${result.failures.length} ocorrência(s) para revisar`}</strong>
+        {result.confirmed.length > 0 && <details><summary>Ver pagamentos confirmados</summary><ul>{result.confirmed.map(label => <li key={label}>{label}</li>)}</ul></details>}
+        {result.failures.length > 0 && <ul>{result.failures.map((text, index) => <li key={index}>{text}</li>)}</ul>}
+      </div>}
+      {loading ? <Loading label="Carregando pagamentos..."/> : lookupError ? <Empty title="Não foi possível carregar os pagamentos" description={lookupError.message}
+        action={<Button variant="secondary" onClick={() => { void pending.reload(); if (employees.error) void employees.reload(); if (companies.error) void companies.reload() }}>Tentar novamente</Button>}/>
+      : visiblePending.length > 0 ? <>
+        <div className="payroll-batch-actions">
+          <strong>{selectedPending.length} selecionado(s) · {brl(paymentTotal(selectedPending))}</strong>
+          <Button disabled={!selectedPending.length || confirming} onClick={openPaymentReview}>Revisar baixa</Button>
+        </div>
+        <div className="table-wrap"><table className="data-table payroll-pending-table">
+          <thead><tr><th><input type="checkbox" aria-label="Selecionar todos os pagamentos com valor positivo visíveis"
+            checked={allPendingSelected} disabled={!selectablePending.length || confirming}
+            onChange={event => selectPending(event.target.checked ? selectablePending.map(paymentKey) : [])}/></th>
+            <th>Funcionário</th><th>Cargo</th><th>Quinzena</th><th>Valor previsto</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>{visiblePending.map(row => {
+            const key = paymentKey(row)
+            return <tr key={key}><td><input type="checkbox" aria-label={`Selecionar ${row.funcionario_nome}, ${row.quinzena}ª quinzena`}
+              checked={selectedKeys.includes(key)} disabled={row.valor_centavos <= 0 || confirming}
+              onChange={event => selectPending(event.target.checked ? [...selectedKeys, key] : selectedKeys.filter(item => item !== key))}/></td>
+              <td><strong>{row.funcionario_nome}</strong></td><td>{row.cargo_nome || 'Sem cargo'}</td><td>{row.quinzena}ª quinzena</td>
+              <td className="money-cell">{brl(row.valor_centavos)}</td><td><Status value="pendente"/></td>
+              <td><Button variant="secondary" disabled={confirming} onClick={() => openEmployeePayroll(row)}>Revisar</Button></td>
+            </tr>
+          })}</tbody>
+        </table></div>
+      </> : pendingRows.length > 0 ? <Empty title="Nenhum pagamento para estes filtros" description="Altere a empresa ou a quinzena para consultar outros pagamentos."
+        action={<Button variant="secondary" onClick={() => { setPendingCompany(''); setPendingPeriod(''); selectPending([]) }}>Limpar filtros</Button>}/>
+      : <div className="state payroll-review-success"><CheckCircle2/><strong>Tudo confirmado</strong><p>Não há pagamentos pendentes em {competenceLabel(competencia)}.</p></div>}
+    </Card>
   }
 
   const OverviewMatrix=()=>{
@@ -196,9 +357,17 @@ export default function PayrollPage(){
     <RhMigrationNotice/>
     <PageHeader title="Controle de pagamento" description="Folha, benefícios, descontos, encargos e despesas da empresa por competência." actions={tab==='overview'?<div className="header-actions payroll-overview-actions"><Button variant="secondary" icon={<Download size={15}/>} disabled={!!exporting} onClick={()=>exportOverview('xlsx')}>{exporting==='xlsx'?'Exportando...':'Excel'}</Button><Button variant="secondary" icon={<FileText size={15}/>} disabled={!!exporting} onClick={()=>exportOverview('pdf')}>{exporting==='pdf'?'Exportando...':'PDF'}</Button><Button icon={<UploadCloud size={16}/>} onClick={()=>setImportModal(true)}>Importar planilha</Button></div>:tab==='funcionarios'&&employee?<Button icon={<Plus size={16}/>} onClick={()=>{openVariable();setModal(true)}}>Novo variável</Button>:null}/>
     <div className="toolbar payroll-tabs"><Segmented value={tab} onChange={setTab} options={[{value:'overview',label:'Visão geral'},{value:'funcionarios',label:'Funcionários'},{value:'empresa',label:'Encargos da empresa'},{value:'pendentes',label:'Pendentes'}]}/>{tab==='overview'&&<label className="payroll-zoom-control">Planilha <select aria-label="Tamanho da planilha" value={tableZoom} onChange={event=>setTableZoom(Number(event.target.value))}>{[100,125,150,175,200].map(value=><option key={value} value={value}>{value}%</option>)}</select></label>}</div>
-    {['overview','empresa'].includes(tab)?<Card className="payroll-overview-filter"><Field label="Competência"><input type="month" value={competencia} onChange={event=>setCompetencia(event.target.value)}/></Field><Field label="Empresa"><select value={empresaId} onChange={event=>update({empresaId:event.target.value})}><option value="">Todas</option>{companies.data?.map((item:any)=><option key={item.id} value={item.id}>{item.nome_fantasia||item.razao_social}</option>)}</select></Field><Field label="Obra"><select value={obraId} onChange={event=>update({obraId:event.target.value})}><option value="">Todas as obras</option>{works.data?.map((item:any)=><option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field></Card>:tab==='pendentes'?<Card className="payroll-pending-filter"><Field label="Competência"><input type="month" value={competencia} onChange={event=>setCompetencia(event.target.value)}/></Field></Card>:<Card className="payroll-filter"><Field label="Funcionário" wide><select value={employee} onChange={event=>setEmployee(event.target.value)}><option value="">Selecione um funcionário...</option>{employees.data?.map((item:any)=><option key={item.id} value={item.id}>{item.nome} · CPF {item.cpf||'não informado'} · {cargos.data?.find((cargo:any)=>cargo.id===item.cargo_id)?.nome||'Sem cargo'}</option>)}</select></Field><Field label="Competência"><div className="readonly-person">{competenceLabel(competencia)}</div></Field></Card>}
+    {['overview','empresa'].includes(tab)?<Card className="payroll-overview-filter"><Field label="Competência"><input type="month" value={competencia} onChange={event=>setCompetencia(event.target.value)}/></Field><Field label="Empresa"><select value={empresaId} onChange={event=>update({empresaId:event.target.value})}><option value="">Todas</option>{companies.data?.map((item:any)=><option key={item.id} value={item.id}>{item.nome_fantasia||item.razao_social}</option>)}</select></Field><Field label="Obra"><select value={obraId} onChange={event=>update({obraId:event.target.value})}><option value="">Todas as obras</option>{works.data?.map((item:any)=><option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field></Card>:tab==='pendentes'?<Card className="payroll-pending-filter payroll-review-filters">
+      <Field label="Competência"><input type="month" value={competencia} disabled={confirming} onChange={event => { selectPending([]); setCompetencia(event.target.value) }}/></Field>
+      <Field label="Empresa"><select value={pendingCompany} disabled={confirming || !!companies.error} onChange={event => { selectPending([]); setPendingCompany(event.target.value) }}>
+        <option value="">Todas</option>{companies.data?.map(item => <option key={item.id} value={item.id}>{item.nome_fantasia || item.razao_social}</option>)}
+      </select></Field>
+      <Field label="Quinzena"><select value={pendingPeriod} disabled={confirming} onChange={event => { selectPending([]); setPendingPeriod(event.target.value) }}>
+        <option value="">Todas</option><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option>
+      </select></Field>
+    </Card>:<Card className="payroll-filter"><Field label="Funcionário" wide><select value={employee} onChange={event=>setEmployee(event.target.value)}><option value="">Selecione um funcionário...</option>{employees.data?.map((item:any)=><option key={item.id} value={item.id}>{item.nome} · CPF {item.cpf||'não informado'} · {cargos.data?.find((cargo:any)=>cargo.id===item.cargo_id)?.nome||'Sem cargo'}</option>)}</select></Field><Field label="Competência"><div className="readonly-person">{competenceLabel(competencia)}</div></Field></Card>}
 
-    {tab==='overview'?<OverviewMatrix/>:tab==='empresa'?<CompanyExpenses/>:tab==='pendentes'?<Card className="pending-card"><div className="section-heading"><div><h2>Pagamentos pendentes</h2><p>Quinzenas aguardando confirmação em {competenceLabel(competencia)}.</p></div><Status value="pendente"/></div>{pending.loading?<Loading label="Preparando pagamentos fixos..."/>:pending.data?.length?<div className="table-wrap"><table className="data-table payroll-pending-table"><thead><tr><th>Funcionário</th><th>Cargo</th><th>Quinzena</th><th>Valor previsto</th><th>Status</th><th>Ações</th></tr></thead><tbody>{pending.data.map((item:any)=><tr key={`${item.funcionario_id}-${item.quinzena}`}><td><strong>{item.funcionario_nome}</strong></td><td>{item.cargo_nome||'Sem cargo'}</td><td>{item.quinzena}ª quinzena</td><td className="money-cell">{brl(item.valor_centavos)}</td><td><Status value="pendente"/></td><td><Button variant="secondary" onClick={()=>{setEmployee(String(item.funcionario_id));setTab('funcionarios')}}>Revisar</Button></td></tr>)}</tbody></table></div>:<Empty title="Tudo confirmado" description="Não há pagamentos pendentes nesta competência."/>}</Card>:!employee?<Card><Empty title={employees.data&&!employees.data.length?"Nenhum funcionário ativo cadastrado":"Selecione um funcionário"} description={employees.data&&!employees.data.length?"Cadastre ou ative um funcionário em RH para que ele apareça aqui.":"Os valores fixos do cargo serão preparados automaticamente para a competência escolhida."} action={employees.data&&!employees.data.length?<Link className="button button-secondary" to={ROUTES.rhEmployees}>Ir para Funcionários</Link>:undefined}/></Card>:payroll.loading?<Card><Loading label="Preparando valores fixos e pagamentos..."/></Card>:payroll.data&&<>
+    {tab==='overview'?<OverviewMatrix/>:tab==='empresa'?companyExpenses():tab==='pendentes'?pendingPayments():!employee?<Card><Empty title={employees.data&&!employees.data.length?"Nenhum funcionário ativo cadastrado":"Selecione um funcionário"} description={employees.data&&!employees.data.length?"Cadastre ou ative um funcionário em RH para que ele apareça aqui.":"Os valores fixos do cargo serão preparados automaticamente para a competência escolhida."} action={employees.data&&!employees.data.length?<Link className="button button-secondary" to={ROUTES.rhEmployees}>Ir para Funcionários</Link>:undefined}/></Card>:payroll.loading?<Card><Loading label="Preparando valores fixos e pagamentos..."/></Card>:payroll.data&&<>
       <div className="employee-payroll-banner"><span className="employee-banner-avatar">{selectedEmployee?.nome?.slice(0,1).toUpperCase()}</span><div><strong>{selectedEmployee?.nome}</strong><span>{selectedCargo?.nome||'Sem cargo'} · {competenceLabel(competencia)}</span></div><div className="banner-total"><small>Total previsto</small><b>{brl(totalAll.credito-totalAll.desconto)}</b></div></div>
       <div className="payroll-summary-grid"><Card><span>Proventos</span><strong className="amount-positive">{brl(totalAll.credito)}</strong></Card><Card><span>Descontos</span><strong className="amount-negative">{brl(totalAll.desconto)}</strong></Card><Card><span>Líquido</span><strong>{brl(totalAll.credito-totalAll.desconto)}</strong></Card></div>
 
@@ -217,7 +386,31 @@ export default function PayrollPage(){
     </>}
     {message&&<div className="success-box" style={{marginTop:14}}>{message}</div>}
     <PayrollImportModal open={importModal} onClose={()=>setImportModal(false)} competencia={competencia} empresaId={importCompanyId} obraId={obraId} onImported={()=>setVersion(value=>value+1)}/>
-    <Modal open={!!cellDetail} title="Origem do valor" onClose={()=>setCellDetail(null)} size="sm">{cellDetail&&<div className="modal-body payroll-source-detail"><div className="payroll-source-heading"><span className="payroll-source-icon"><Info size={18}/></span><div><strong>{cellDetail.title}</strong><small>{cellDetail.subtitle}</small></div><b>{brl(cellDetail.group==='descontos'?-Math.abs(cellDetail.value):cellDetail.value)}</b></div><div className="payroll-source-list">{cellDetail.sources?.length?cellDetail.sources.map((source:any,index:number)=><div className="payroll-source-row" key={(source.kind||'source')+'-'+(source.id||index)}><div><strong>{source.kind==='conta'?'Conta a pagar':'Lançamento da folha'} #{source.id||'—'}</strong><small>{source.origem?('Origem: '+source.origem):'Origem registrada no dado canônico'}{source.importacao_linha_id?(' · linha importada #'+source.importacao_linha_id):''}</small></div>{source.kind==='folha_lancamento'&&source.origem==='variavel'&&<Button variant="secondary" onClick={()=>void editMatrixSource(source)}>Editar variável</Button>}</div>):<div className="notice">Nenhuma referência de origem foi encontrada para este valor.</div>}</div><div className="payroll-source-actions">{cellDetail.kind==='employee'?<Button variant="secondary" onClick={()=>{setEmployee(String(cellDetail.employeeId));setTab('funcionarios');setCellDetail(null)}}>Abrir funcionário</Button>:<Link className="button button-secondary" to="/financeiro?tipo=pagar" onClick={()=>setCellDetail(null)}>Abrir contas a pagar</Link>}</div></div>}</Modal>
+    <Modal open={!!cellDetail} title="Origem do valor" onClose={()=>setCellDetail(null)} size="sm">{cellDetail&&<div className="modal-body payroll-source-detail"><div className="payroll-source-heading"><span className="payroll-source-icon"><Info size={18}/></span><div><strong>{cellDetail.title}</strong><small>{cellDetail.subtitle}</small></div><b>{brl(cellDetail.group==='descontos'?-Math.abs(cellDetail.value):cellDetail.value)}</b></div><div className="payroll-source-list">{cellDetail.sources?.length?cellDetail.sources.map((source:any,index:number)=><div className="payroll-source-row" key={(source.kind||'source')+'-'+(source.id||index)}><div><strong>{source.kind==='conta'?'Conta a pagar':'Lançamento da folha'} #{source.id||'—'}</strong><small>{source.origem?('Origem: '+source.origem):'Origem registrada no dado canônico'}{source.importacao_linha_id?(' · linha importada #'+source.importacao_linha_id):''}</small></div>{source.kind==='folha_lancamento'&&source.origem==='variavel'&&<Button variant="secondary" onClick={()=>void editMatrixSource(source)}>Editar variável</Button>}</div>):<div className="notice">Nenhuma referência de origem foi encontrada para este valor.</div>}</div><div className="payroll-source-actions">{cellDetail.kind==='employee'?<Button variant="secondary" onClick={()=>{setEmployee(String(cellDetail.employeeId));setTab('funcionarios');setCellDetail(null)}}>Abrir funcionário</Button>:<Link className="button button-secondary" to={'/financeiro?' + new URLSearchParams({ tipo: 'pagar', competencia, empresa: empresaId, obra: obraId })} onClick={()=>setCellDetail(null)}>Abrir contas a pagar</Link>}</div></div>}</Modal>
+    <Modal open={!!review} title="Revisar baixa em lote" size="lg" onClose={() => { if (!confirming) setReview(null) }}>
+      {review && <form onSubmit={confirmBatch}>
+        <div className="modal-body">
+          <p>Confirme os pagamentos já realizados em {competenceLabel(review.competencia)}. A data e a forma serão aplicadas a todas as linhas.</p>
+          <strong>{review.rows.length} pagamento(s) · {brl(paymentTotal(review.rows))}</strong>
+          <div className="table-wrap payroll-review-table"><table className="data-table">
+            <thead><tr><th>Funcionário</th><th>Quinzena</th><th className="number">Valor</th></tr></thead>
+            <tbody>{review.rows.map(row => <tr key={paymentKey(row)}><td>{row.funcionario_nome}</td><td>{row.quinzena}ª quinzena</td><td className="number">{brl(row.valor_centavos)}</td></tr>)}</tbody>
+          </table></div>
+          <div className="form-grid">
+            <Field label="Data do pagamento" required><input type="date" required max={today()} value={paymentDate} disabled={confirming} onChange={event => setPaymentDate(event.target.value)}/></Field>
+            <Field label="Forma de pagamento" required><select required value={paymentMethod} disabled={confirming} onChange={event => setPaymentMethod(event.target.value)}>
+              <option value="">Selecione a forma</option>{paymentMethods.map(method => <option key={method}>{method}</option>)}
+            </select></Field>
+          </div>
+          {review.competencia !== competencia && <p role="alert">A competência mudou. Feche esta revisão e selecione os pagamentos novamente.</p>}
+        </div>
+        <div className="modal-footer">
+          <Button variant="secondary" disabled={confirming} onClick={() => setReview(null)}>Cancelar</Button>
+          <Button type="submit" disabled={confirming || !paymentDate || !paymentMethod || review.competencia !== competencia}>{confirming ? 'Registrando baixas…' : 'Confirmar pagamentos realizados'}</Button>
+        </div>
+      </form>}
+    </Modal>
+
     <Modal open={modal} title={form.id?'Editar lançamento variável':'Novo lançamento variável'} onClose={()=>setModal(false)}><form onSubmit={submit}><div className="modal-body form-grid"><Field label="Funcionário" wide><div className="readonly-person"><UserRound size={17}/>{selectedEmployee?.nome} · CPF {selectedEmployee?.cpf||'não informado'}</div></Field><Field label="Rubrica" required><select value={form.tipo} onChange={selectType}>{variables.map(item=><option value={item.tipo} key={item.tipo}>{item.descricao}</option>)}</select></Field><Field label="Natureza"><select value={form.natureza} onChange={event=>setForm({...form,natureza:event.target.value})}><option value="credito">Crédito</option><option value="desconto">Desconto</option></select></Field><Field label="Quinzena"><select value={form.quinzena} onChange={event=>setForm({...form,quinzena:Number(event.target.value)})}><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option></select></Field><Field label="Valor" required><input required value={form.valor} onChange={event=>setForm({...form,valor:event.target.value})} placeholder="0,00"/></Field><Field label="Data"><input type="date" value={form.data||today()} onChange={event=>setForm({...form,data:event.target.value})}/></Field></div><FormActions onCancel={()=>setModal(false)} submitLabel="Salvar lançamento"/></form></Modal>
   </>
 }

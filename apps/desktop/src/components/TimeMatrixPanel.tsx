@@ -1,3 +1,4 @@
+import HelpTip from './HelpTip'
 import {useState} from 'react'
 import OperationalSheetGrid,{type SheetColumn,type SheetRow} from './OperationalSheetGrid'
 import {Card,Field,Loading} from './ui'
@@ -60,8 +61,7 @@ export default function TimeMatrixPanel({competencia,refresh}:{competencia:strin
     setRevision(n=>n+1);refresh()
   }
   return <Card style={{marginTop:14}}>
-    <div className="card-header"><div><h2>Matriz mensal de ponto e equipe</h2>
-      <p>Uma linha por funcionário e dia. Horas são derivadas das quatro marcações; faltas e exceções não recebem horas inventadas.</p></div></div>
+    <div className="card-header"><div className="help-heading"><h2>Matriz mensal de ponto e equipe</h2><HelpTip label="Como as horas são calculadas" text="Cada linha corresponde a um funcionário e um dia. As horas vêm das quatro batidas registradas. Faltas e exceções ficam sem horas calculadas."/></div></div>
     <div className="card-body form-grid">
       <Field label="Empresa"><select value={empresaId} onChange={e=>{setEmpresaId(e.target.value);setObraId('')}}><option value="">Todas</option>{companies.data?.map((c:any)=><option key={c.id} value={c.id}>{c.nome_fantasia||c.razao_social}</option>)}</select></Field>
       <Field label="Obra"><select value={obraId} onChange={e=>setObraId(e.target.value)}><option value="">Todas as obras</option>{works.data?.map((w:any)=><option key={w.id} value={w.id}>{w.nome}</option>)}</select></Field>

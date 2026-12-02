@@ -1,0 +1,19 @@
+.help-field { display:flex; align-items:flex-start; gap:8px; min-width:0; }
+.help-field > .field { flex:1; min-width:0; }
+.help-field > .help-tip .help-tip-panel { inset-inline-start:auto; inset-inline-end:0; }
+.help-heading { display:flex; align-items:center; gap:8px; min-width:0; }
+.help-heading > :is(h1,h2,h3) { margin-block:0; }
+.help-tip { position:relative; display:inline-flex; flex:none; line-height:1; }
+.help-tip-trigger { display:grid; place-items:center; min-width:26px; min-height:26px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--text,#14233c); font:inherit; cursor:help; }
+.help-tip-icon { display:grid; place-items:center; box-sizing:border-box; width:16px; height:16px; border:1px solid #8393ad; border-radius:50%; background:var(--panel,#fff); font-size:10px; font-weight:700; line-height:1; }
+.help-tip-trigger:hover .help-tip-icon,.help-tip-trigger:focus-visible .help-tip-icon { border-color:#2357cf; }
+.help-tip-trigger:focus-visible { outline:2px solid #2357cf; outline-offset:1px; }
+.help-tip-panel { position:absolute; inset-block-start:100%; inset-inline-start:0; z-index:20; width:min(290px,70vw); margin:0; padding:12px 14px; border:1px solid #455772; border-radius:8px; background:#15253e; color:#fff; box-shadow:0 6px 20px #0d183b33; font-size:14px; font-weight:400; line-height:1.45; white-space:normal; text-transform:none; }
+.help-tip-panel[hidden] { display:none !important; }
+.supply-page .card-header h2,.nfe-wizard .card-header h2 { color:var(--text,#14233c); font-size:17px; font-weight:750; line-height:1.25; letter-spacing:0; text-transform:none; }
+.supply-page .card-header h3,.nfe-wizard h3 { color:var(--text,#14233c); font-size:16px; font-weight:700; }
+.supply-page .data-table thead th { color:var(--text,#14233c); font-weight:700; }
+.supply-page .stock-quantity { font-size:16px; font-weight:750; font-variant-numeric:tabular-nums; }
+.supply-page .stock-expected { border-inline-start:3px solid #a8600c; }
+.supply-page .stock-available { border-inline-start:3px solid #17754f; }
+.nfe-wizard .nfe-note-total { color:var(--text,#14233c); font-size:20px; font-variant-numeric:tabular-nums; }

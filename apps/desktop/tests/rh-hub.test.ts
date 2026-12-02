@@ -39,6 +39,7 @@ describe('commercial RH navigation contract',()=>{
     const timeSheet=read('../src/pages/TimeSheetPage.tsx')
     expect(timeSheet).toContain('Documentos da competência')
     expect(timeSheet).toContain('Editar marcações do mês')
-    expect(timeSheet).toContain('Reimprimir')
+    expect(timeSheet).toContain('Reimprimir último lote')
+    expect(timeSheet).toContain('Abrir pasta de destino')
   })
 })
