@@ -215,6 +215,9 @@ export class PayrollService {
 
       const rows = this.db.prepare("SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").all(sheet.id, employee.id, quinzena)
       const amount = payrollAmount(rows)
+      if (payload.expectedAmount !== undefined && payload.expectedAmount !== amount) {
+        throw new Error('O valor mudou. Revise a folha antes de confirmar.')
+      }
 
       const payment = this.repository.save('pagamentos_funcionario', {
         empresa_id: employee.empresa_id,

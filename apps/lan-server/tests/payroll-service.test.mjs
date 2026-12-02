@@ -34,7 +34,10 @@ test('folha central confirma quinzena atomicamente e rejeita confirmação dupli
   const f = fixture()
   try {
     const initial = f.payroll.getEmployee({ funcionario_id: f.employee.id, competencia: '2026-10' })
-    const payment = f.payroll.confirm({ funcionario_id: f.employee.id, competencia: '2026-10', quinzena: 1, data: '2026-10-15', forma_pagamento: 'PIX', expectedRevision: initial.sheet.revision })
+    const payload = { funcionario_id: f.employee.id, competencia: '2026-10', quinzena: 1, data: '2026-10-15', forma_pagamento: 'PIX', expectedRevision: initial.sheet.revision }
+    const reviewedAmount = f.payroll.pending(payload.competencia).find(row => row.funcionario_id === f.employee.id && row.quinzena === 1).valor_centavos
+    assert.throws(() => f.payroll.confirm({ ...payload, expectedAmount: reviewedAmount + 1 }), /valor mudou/i)
+    const payment = f.payroll.confirm({ ...payload, expectedAmount: reviewedAmount })
     assert.equal(payment.status, 'pago')
     assert.equal(payment.valor_centavos, 268000)
     assert.equal(payment.sheetRevision, initial.sheet.revision + 1)

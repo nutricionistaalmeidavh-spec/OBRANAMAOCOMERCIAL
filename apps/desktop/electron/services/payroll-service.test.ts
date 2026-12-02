@@ -46,7 +46,10 @@ describe('folha automática por cargo',()=>{
   it('confirma a quinzena e bloqueia alteração do histórico pago',()=>{
     const {payroll,employee}=setup()
     payroll.getEmployee({funcionario_id:employee.id,competencia:'2026-08'})
-    const payment=payroll.confirm({funcionario_id:employee.id,competencia:'2026-08',quinzena:1,data:'2026-08-15',forma_pagamento:'PIX'})
+    const payload = { funcionario_id: employee.id, competencia: '2026-08', quinzena: 1, data: '2026-08-15', forma_pagamento: 'PIX' }
+    const reviewedAmount = payroll.pending(payload.competencia).find(row => row.funcionario_id === employee.id && row.quinzena === 1).valor_centavos
+    expect(() => payroll.confirm({ ...payload, expectedAmount: reviewedAmount + 1 })).toThrow(/valor mudou/i)
+    const payment = payroll.confirm({ ...payload, expectedAmount: reviewedAmount })
     expect(payment.status).toBe('pago')
     expect(payment.valor_centavos).toBe(268000)
     expect(()=>payroll.confirm({funcionario_id:employee.id,competencia:'2026-08',quinzena:1,data:'2026-08-15'})).toThrow(/confirmada/i)

@@ -1,0 +1,28 @@
+.payroll-review-card .state {
+  margin: 12px;
+  padding: 22px 16px;
+  min-height: 104px;
+  border: 1px solid #b8c5d8;
+  border-radius: 8px;
+  background: #f5f8fd;
+}
+.payroll-review-card .state strong { color: #182840; font-size: 14px; }
+.payroll-review-card .state p { color: #425471; font-size: 12px; }
+.payroll-review-card .state svg { color: #47638d; }
+.payroll-review-card .payroll-review-success { border-color: #96baa9; background: #edf8f2; }
+.payroll-review-card .payroll-review-success svg { color: #176242; }
+.payroll-review-filters, .payroll-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.payroll-batch-actions { justify-content: space-between; padding: 10px 14px; }
+.payroll-batch-result { margin: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.payroll-batch-result details { margin-top: 6px; }
+.payroll-expense-groups { display: grid; gap: 8px; padding: 12px 0; }
+.payroll-expense-groups details { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.payroll-expense-groups summary { cursor: pointer; padding: 12px; }
+.payroll-expense-groups summary span { margin-left: 12px; }
+.payroll-expense-links { margin-top: 12px; }
+.payroll-review-table { margin: 12px 0; max-height: 42vh; overflow: auto; }
