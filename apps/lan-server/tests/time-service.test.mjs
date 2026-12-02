@@ -3,6 +3,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { LanRepository } from '../src/repository.mjs'
 import { TimeService } from '../src/time-service.mjs'
+import { PayrollService } from '../src/payroll-service.mjs'
 
 const migrationsDir = path.resolve(import.meta.dirname, '../migrations')
 
@@ -73,7 +74,20 @@ test('document-context retorna somente contexto RH central necessário à geraç
   const f = fixture()
   try {
     f.time.save({ funcionario_id: f.employee.id, competencia: '2026-10', marks: [{ data: '2026-10-01', tipo: 'trabalho', entrada: '07:00', saida: '17:00' }] })
-    const context = f.time.documentContext({ funcionario_id: f.employee.id, competencia: '2026-10' })
+    const scope = { funcionario_id: f.employee.id, competencia: '2026-10' }
+    assert.deepEqual(f.time.documentContext(scope).benefits, [])
+    const payroll = new PayrollService({ repository: f.repository })
+    const { launches } = payroll.getEmployee(scope)
+    const benefit = launches.find(row => row.tipo === 'beneficio_' + f.benefit.id)
+    f.repository.connection().prepare('UPDATE folha_lancamentos SET valor_centavos=? WHERE id=?').run(31000, benefit.id)
+    const context = f.time.documentContext(scope)
+    assert.equal(context.benefits[0].valor_centavos, 31000)
+    assert.equal(context.benefits[0].id, benefit.id)
+    assert.deepEqual(payroll.confirmReceiptCredits({
+      ...scope, receiptCredits: [{ id: benefit.id, valor_centavos: 31000 }], data: '2026-10-05', forma_pagamento: 'PIX'
+    }), { confirmed: 1 })
+    assert.equal(f.time.documentContext(scope).benefits[0].status, 'pago')
+    assert.equal(payroll.pending(scope.competencia)[0].valor_centavos, 300000)
     assert.equal(context.employee.nome, 'Funcionário Ponto')
     assert.equal(context.company.razao_social, 'Empresa Ponto')
     assert.equal(context.cargo.nome, 'Encanador')

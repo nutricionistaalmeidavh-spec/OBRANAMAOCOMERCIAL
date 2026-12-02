@@ -43,6 +43,26 @@ describe('folha automática por cargo',()=>{
     expect(()=>payroll.saveVariable({funcionario_id:employee.id,competencia:'2026-08',tipo:'diaria',descricao:'Diária',natureza:'credito',quinzena:1,valor_centavos:5000})).toThrow(/paga|confirmada|bloqueada/i)
   })
 
+  it('baixa somente os créditos de recibo selecionados e cobra o restante uma única vez',()=>{
+    const {db,payroll,employee}=setup()
+    const scope = { funcionario_id: employee.id, competencia: '2026-08' }
+    const {sheet,launches}=payroll.getEmployee(scope)
+    const credit=launches.find((row:any)=>row.tipo.startsWith('beneficio_'))
+    const salary=launches.find((row:any)=>row.tipo==='salario')
+    const payload={...scope,data:'2026-08-05',forma_pagamento:'PIX'}
+    expect(()=>payroll.confirmReceiptCredits({
+      ...payload, receiptCredits: [{id:credit.id,valor_centavos:18000},{id:salary.id,valor_centavos:250000}]
+    })).toThrow(/crédito mudou/i)
+    expect(db.get('folha_lancamentos',credit.id).status).toBe('pendente')
+    const reviewed={...payload,receiptCredits:[{id:credit.id,valor_centavos:18000}]}
+    expect(payroll.confirmReceiptCredits(reviewed)).toEqual({confirmed:1})
+    expect(payroll.confirmReceiptCredits(reviewed)).toEqual({confirmed:0})
+    expect(db.get('folha_lancamentos',salary.id).status).toBe('pendente')
+    expect(payroll.pending(scope.competencia)[0].valor_centavos).toBe(250000)
+    expect(payroll.confirm({...payload,quinzena:1}).valor_centavos).toBe(250000)
+    expect(db.db.prepare('SELECT SUM(valor_centavos) AS total FROM pagamentos_conta WHERE conta_id=?').get(sheet.conta_id).total).toBe(268000)
+  })
+
   it('confirma a quinzena e bloqueia alteração do histórico pago',()=>{
     const {payroll,employee}=setup()
     payroll.getEmployee({funcionario_id:employee.id,competencia:'2026-08'})

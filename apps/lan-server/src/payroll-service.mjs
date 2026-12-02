@@ -1,5 +1,5 @@
 import domainCore from './domain-core.cjs'
-const { payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus } = domainCore
+const { payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = domainCore
 import { ConcurrencyService } from './concurrency-service.mjs'
 
 
@@ -21,12 +21,12 @@ export class PayrollService {
 
   ensureSheet(employeeId, competencia) {
     const employee = this.repository.get('funcionarios', Number(employeeId))
-    if (!employee || employee.deleted_at || employee.status !== 'ativo') throw new Error('Funcionário ativo não encontrado.')
+    if (!isActiveEmployee(employee)) throw new Error('Funcionário ativo não encontrado.')
     const cargo = employee.cargo_id ? this.repository.get('cargos', employee.cargo_id) : null
     let sheet = this.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id=? AND competencia=?').get(employee.empresa_id, competencia)
     const created = !sheet
     if (!sheet) sheet = this.repository.save('folhas_pagamento', { empresa_id: employee.empresa_id, competencia, status: 'aberta' })
-    const companyEmployees = this.db.prepare("SELECT * FROM funcionarios WHERE empresa_id=? AND deleted_at IS NULL AND status='ativo' ORDER BY id").all(employee.empresa_id)
+    const companyEmployees = this.db.prepare("SELECT * FROM funcionarios WHERE empresa_id=? AND deleted_at IS NULL AND LOWER(TRIM(status))='ativo' ORDER BY id").all(employee.empresa_id)
     for (const person of companyEmployees) {
       const paid = Number(this.db.prepare("SELECT COUNT(*) total FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND status='pago'").get(person.id, competencia)?.total || 0)
       if (!paid) this.syncFixed(sheet, person, person.cargo_id ? this.repository.get('cargos', person.cargo_id) : null)
@@ -72,18 +72,18 @@ export class PayrollService {
     return this.repository.get('folhas_pagamento', sheet.id)
   }
 
-  recordPayrollAccountPayment(sheet, payment) {
+  recordPayrollAccountPayment(sheet, payment, benefitCredit = false) {
     if (!sheet?.conta_id || Number(payment?.valor_centavos || 0) <= 0) return
     const account = this.repository.get('contas', sheet.conta_id)
     if (!account) return
-    const requestId = `rh-payroll-payment:${payment.id}`
+    const requestId = benefitCredit ? `rh-benefit-credit:${payment.id}` : `rh-payroll-payment:${payment.id}`
     const existing = this.db.prepare('SELECT id FROM pagamentos_conta WHERE request_id=?').get(requestId)
     if (!existing) this.repository.save('pagamentos_conta', {
       conta_id:account.id,
       valor_centavos:payment.valor_centavos,
       data:payment.data,
       forma_pagamento:payment.forma_pagamento || 'PIX',
-      observacoes:`RH pagamento funcionário #${payment.id}`,
+      observacoes:benefitCredit ? `RH crédito de benefício #${payment.id}` : `RH pagamento funcionário #${payment.id}`,
       request_id:requestId
     })
     const paid = Number(this.db.prepare('SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos_conta WHERE conta_id=?').get(account.id)?.total || 0)
@@ -201,6 +201,29 @@ export class PayrollService {
     return true
   }
 
+  confirmReceiptCredits(payload) {
+    this.db.exec('BEGIN IMMEDIATE;')
+    try {
+      const employee = this.repository.get('funcionarios', Number(payload.funcionario_id))
+      const company = employee?.empresa_id ? this.repository.get('empresas', employee.empresa_id) : null
+      const current = employee && this.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(employee.empresa_id || null, payload.competencia)
+      const sheet = current && this.syncPayrollAccount(current)
+      const result = settleReceiptCredits({
+        db: this.db, employee, sheet, company, payload, companyScopedCatalog: true,
+        recordPayment: payment => {
+          if (!sheet.conta_id || !this.repository.get('contas', sheet.conta_id)) throw new Error('Conta da folha não encontrada.')
+          this.recordPayrollAccountPayment(sheet, payment, true)
+        }
+      })
+      if (result.confirmed) this.concurrency.bump('folhas_pagamento', sheet.id)
+      this.db.exec('COMMIT;')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK;')
+      throw error
+    }
+  }
+
   confirm(payload) {
     this.db.exec('BEGIN IMMEDIATE;')
     try {
@@ -292,7 +315,7 @@ export class PayrollService {
   importUndo(importacaoId) { const result=this.importEngine.undo(importacaoId);const sheets=this.db.prepare('SELECT * FROM folhas_pagamento').all();for(const sheet of sheets)this.syncPayrollAccount(sheet);return result }
 
   pending(competencia) {
-    const employees = this.db.prepare("SELECT * FROM funcionarios WHERE deleted_at IS NULL AND status='ativo' ORDER BY nome COLLATE NOCASE").all()
+    const employees = this.db.prepare("SELECT * FROM funcionarios WHERE deleted_at IS NULL AND LOWER(TRIM(status))='ativo' ORDER BY nome COLLATE NOCASE").all()
     const result = []
     for (const employee of employees) {
       const data = this.getEmployee({ funcionario_id: employee.id, competencia })

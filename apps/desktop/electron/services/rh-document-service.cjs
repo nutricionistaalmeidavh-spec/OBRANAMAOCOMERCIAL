@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { sanitizeName } = require('./file-service.cjs')
 const { employeeIdentityIssues } = require('./employee-identity.cjs')
-const { filterBenefitsByPolicy, receiptDocumentSelection } = require('./receipt-policy-service.cjs')
+const { filterBenefitsByPolicy, receiptDocumentSelection, isActiveEmployee, pendingReceiptCredits } = require('./domain-core.cjs')
 
 const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
 
@@ -98,7 +98,16 @@ class RhDocumentService {
     return result
   }
 
+  async previewReceiptCredits(payload) {
+    const state = this.state()
+    if (state === 'local' || state === 'migration-required') return this.localTime.previewReceiptCredits(payload)
+    if (state === 'central-ready') return this.blocked()
+    const context = await this.centralContext(payload, { autoFill: false })
+    return receiptDocumentSelection(payload, context.company.politica_recibos).receipts ? pendingReceiptCredits(context.benefits) : []
+  }
+
   async generateDocuments(payload) {
+    if (payload.previewCredits) return this.previewReceiptCredits(payload)
     const state = this.state()
     if (state === 'local' || state === 'migration-required') return this.localTime.generateDocuments(payload)
     if (state === 'central-ready') return this.blocked()
@@ -106,8 +115,8 @@ class RhDocumentService {
   }
 
   async centralEmployees() {
-    const rows = await this.dataAccess.list('funcionarios', { status: 'ativo' })
-    return (rows || []).filter(employee => !employee.deleted_at && employee.status === 'ativo')
+    const rows = await this.dataAccess.list('funcionarios')
+    return (rows || []).filter(isActiveEmployee)
   }
 
   async prepareCentralEntries(payload, employeeIds = null) {
@@ -122,6 +131,23 @@ class RhDocumentService {
   }
 
   async generateForAll(payload) {
+    if (payload.previewCredits) {
+      const state = this.state()
+      if (state === 'central-ready') return this.blocked()
+      const employees = state === 'local' || state === 'migration-required'
+        ? this.localTime.employeeIdsForDocuments()
+        : await this.centralEmployees()
+      const results = []
+      for (const employee of employees) {
+        try {
+          const credits = await this.previewReceiptCredits({ ...payload, funcionario_id: employee.id })
+          results.push({ funcionario_id: employee.id, nome: employee.nome, credits })
+        } catch (error) {
+          results.push({ funcionario_id: employee.id, nome: employee.nome, credits: [], error: String(error.message || error) })
+        }
+      }
+      return results
+    }
     if (payload.latestBatch) return this.localTime.latestBatch(payload.competencia)
     const result = await this.generateBatch(payload)
     if (payload.preview && Array.isArray(result)) {

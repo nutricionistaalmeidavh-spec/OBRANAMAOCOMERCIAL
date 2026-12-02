@@ -13,9 +13,11 @@ import { brl, competenceLabel, today } from '../utils/format'
 
 const failureDetail=(item:any)=>item.nome+': '+(item.error||'Motivo não informado')
 
-type Payment = { id:number; name:string; installment:number; amount:number }
+type ReceiptCredit = { id: number; descricao: string; valor_centavos: number }
+type ReceiptReview = { funcionario_id: number; nome: string; credits: ReceiptCredit[]; error?: string }
+type Generation = { month: string; employeeId?: number; openForPrinting?: boolean; marks?: any[] }
+const paymentMethods = ['PIX', 'Transferência', 'Dinheiro', 'Boleto', 'Cartão']
 type DocumentResult = { point?: { localPath?:string; path?:string }; receipt?: { localPath?:string; path?:string }; unsignedFolder?:string; receiptWarning?:string }
-type BatchEntry = { funcionario_id:number; nome:string; ok:boolean; error?:string; documents?:DocumentResult }
 
 const typeLabels:Record<string,string>={trabalho:'Trabalho',falta:'Falta',ferias:'Férias',feriado:'Feriado',folga:'Folga',afastado:'Afastado',sabado:'Sábado',domingo:'Domingo'}
 
@@ -27,10 +29,9 @@ export default function TimeSheetPage(){
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
   const [output,setOutput]=useState({ month:'', pdf:'', folder:'' })
-  const [paymentOpen,setPaymentOpen]=useState(false)
-  const [paymentMonth,setPaymentMonth]=useState('')
+  const [receiptReview,setReceiptReview]=useState<{ generation: Generation; groups: ReceiptReview[] } | null>(null)
   const [paymentDate,setPaymentDate]=useState(today)
-  const [payments,setPayments]=useState<Payment[]>([])
+  const [paymentMethod,setPaymentMethod]=useState('')
   const [paymentNotice,setPaymentNotice]=useState('')
   const latestBatch=useAsync(()=>window.fluxoDre.ponto.generateAll({competencia,latestBatch:true}),[competencia])
   const [batchOpen,setBatchOpen]=useState(false)
@@ -39,8 +40,8 @@ export default function TimeSheetPage(){
   const [policyReady,setPolicyReady]=useState(false)
   const [policySaving,setPolicySaving]=useState(false)
   const policyState=useCallback((ready:boolean,saving:boolean)=>{setPolicyReady(ready);setPolicySaving(saving)},[])
-  const documentBusy=busy||policySaving||!policyReady
-  const employees=useAsync(()=>window.fluxoDre.funcionarios.list().then((rows:any[])=>rows.filter(row=>!['inativo','inativa'].includes(String(row.status||'').trim().toLowerCase()))),[])
+  const documentBusy=busy||!!receiptReview||policySaving||!policyReady
+  const employees=useAsync(()=>window.fluxoDre.funcionarios.list().then((rows:any[])=>rows.filter(row=>!row.deleted_at && String(row.status||'').trim().toLowerCase()==='ativo')),[])
   const cargos=useAsync(()=>window.fluxoDre.cargos.list(),[])
   const point=useAsync(()=>employee?window.fluxoDre.ponto.get({funcionario_id:Number(employee),competencia}):Promise.resolve(null),[employee,competencia,version])
   useEffect(()=>setMarks(point.data?.marks||[]),[point.data])
@@ -56,83 +57,105 @@ export default function TimeSheetPage(){
     } catch(error) { setMessage(String(error)) }
   }
 
-  const reviewPayments=async(entries:BatchEntry[])=>{
-    const eligible=new Set(entries.filter(item=>item.ok&&item.documents?.receipt).map(item=>item.funcionario_id))
-    setPayments([])
-    if(!eligible.size)return
+  const generatePdfs = async (job: Generation) => {
+    setOutput({ month: '', pdf: '', folder: '' })
     try {
-      const pending=await window.fluxoDre.folha.pending(competencia)
-      const drafts:Payment[]=pending.filter(item=>eligible.has(Number(item.funcionario_id))&&Number(item.valor_centavos)>0)
-        .map(item=>({id:Number(item.funcionario_id),name:item.funcionario_nome,installment:Number(item.quinzena),amount:Number(item.valor_centavos)}))
-      setPayments(drafts)
-      setPaymentMonth(competencia)
-      setPaymentDate(today())
-      if(drafts.length)setPaymentOpen(true)
-      else setPaymentNotice('Nenhum pagamento pendente com valor a baixar para os recibos gerados.')
-    } catch(error) { setPaymentNotice('Não foi possível consultar as baixas. '+String(error)) }
+      if (job.employeeId !== undefined) {
+        const scope = { funcionario_id: job.employeeId, competencia: job.month }
+        if (job.marks?.length) await window.fluxoDre.ponto.save({ ...scope, marks: job.marks })
+        const documents: DocumentResult = await window.fluxoDre.ponto.generate(scope)
+        const generated = documents.receipt || documents.point
+        const pdf = generated?.localPath || generated?.path || ''
+        setOutput({ month: job.month, pdf, folder: generated ? documents.unsignedFolder || '' : '' })
+        const count = Number(Boolean(documents.point)) + Number(Boolean(documents.receipt))
+        setMessage(count + ' PDF(s) gerado(s). ' + (documents.receiptWarning || ''))
+        return
+      }
+      const result = await window.fluxoDre.ponto.generateAll({ competencia: job.month, paymentDate: today(), preview: true })
+      const pdf = result.batchPdfPath
+      setOutput({ month: job.month, pdf, folder: pdf.replace(/[\\/][^\\/]+$/, '') })
+      const warnings = result.results.flatMap(item => !item.ok ? [failureDetail(item)] : item.documents?.receiptWarning ? [item.nome + ' · ' + item.documents.receiptWarning] : [])
+      setMessage(result.documents + ' PDF(s) gerado(s).' + (warnings.length ? ' ' + warnings.join(' · ') : ''))
+      setBatchOpen(false)
+      void latestBatch.reload()
+      if (job.openForPrinting && pdf) await openDocument(pdf)
+    } catch (error) {
+      setMessage(String(error))
+    }
   }
 
-  const confirmPayments=async()=>{
+  const startGeneration = async (job: Generation) => {
     setBusy(true)
-    const failures:string[]=[]
-    let confirmed=0
+    setMessage('')
+    setPaymentNotice('')
     try {
-      const pending=await window.fluxoDre.folha.pending(paymentMonth)
-      for(const payment of payments){
-        try {
-          const current=pending.find(row=>Number(row.funcionario_id)===payment.id&&Number(row.quinzena)===payment.installment)
-          if(!current)continue
-          if(Number(current.valor_centavos)!==payment.amount)throw new Error('O valor mudou. Confira a folha antes de confirmar.')
-          await window.fluxoDre.folha.confirm({funcionario_id:payment.id,competencia:paymentMonth,quinzena:payment.installment,data:paymentDate})
-          confirmed++
-        } catch(error) { failures.push(payment.name+' · '+payment.installment+'ª quinzena · '+String(error)) }
+      let groups: ReceiptReview[] = []
+      try {
+        if (job.employeeId !== undefined) {
+          const credits: ReceiptCredit[] = await window.fluxoDre.ponto.generate({
+            funcionario_id: job.employeeId, competencia: job.month, previewCredits: true
+          })
+          groups = [{ funcionario_id: job.employeeId, nome: selected?.nome || 'Funcionário', credits }]
+        } else {
+          groups = await window.fluxoDre.ponto.generateAll({ competencia: job.month, previewCredits: true })
+        }
+        const errors = groups.filter(group => group.error).map(group => group.nome + ' · ' + group.error)
+        if (errors.length) setPaymentNotice('Não foi possível conferir alguns créditos. ' + errors.join(' · '))
+      } catch (error) {
+        setPaymentNotice('Não foi possível conferir os créditos. ' + String(error))
       }
-      setPaymentNotice(confirmed+' quinzena(s) com baixa registrada.'+(failures.length?' Pendências: '+failures.join(' · '):''))
-    } catch(error) {
-      setPaymentNotice('Não foi possível verificar as pendências. '+String(error))
+      const pending = groups.filter(group => group.credits.length)
+      if (pending.length) {
+        setPaymentDate(today())
+        setPaymentMethod('')
+        setReceiptReview({ generation: job, groups: pending })
+      } else {
+        await generatePdfs(job)
+      }
     } finally {
-      setPaymentOpen(false)
       setBusy(false)
     }
   }
 
-  const generate=async()=>{
+  const finishGeneration = async (confirmPayment: boolean) => {
+    if (!receiptReview || busy) return
+    if (confirmPayment && (!paymentDate || paymentDate > today() || !paymentMethods.includes(paymentMethod))) return
+    const { generation, groups } = receiptReview
     setBusy(true)
-    setMessage('')
-    setPaymentNotice('')
-    setOutput({month:'',pdf:'',folder:''})
     try {
-      const id=Number(employee)
-      if(marks.length)await window.fluxoDre.ponto.save({funcionario_id:id,competencia,marks})
-      const documents:DocumentResult=await window.fluxoDre.ponto.generate({funcionario_id:id,competencia,paymentDate:today()})
-      const generated=documents.point||documents.receipt
-      const pdf=generated?.localPath||generated?.path||''
-      setOutput({month:competencia,pdf,folder:generated?documents.unsignedFolder||'':''})
-      const count=Number(Boolean(documents.point))+Number(Boolean(documents.receipt))
-      setMessage(count+' PDF(s) gerado(s). '+(documents.receiptWarning||''))
-      await reviewPayments([{funcionario_id:id,nome:selected?.nome||'Funcionário',ok:true,documents}])
-    } catch(error) { setMessage(String(error)) }
-    finally { setBusy(false) }
+      if (confirmPayment) {
+        let confirmed = 0
+        const failures: string[] = []
+        for (const group of groups) {
+          try {
+            const result = await window.fluxoDre.folha.confirm({
+              funcionario_id: group.funcionario_id,
+              competencia: generation.month,
+              data: paymentDate,
+              forma_pagamento: paymentMethod,
+              receiptCredits: group.credits.map(({ id, valor_centavos }) => ({ id, valor_centavos }))
+            })
+            confirmed += result.confirmed
+          } catch (error) {
+            failures.push(group.nome + ' · ' + String(error))
+          }
+        }
+        const summary = confirmed + ' crédito(s) com baixa registrada.'
+        const detail = failures.length ? ' Baixas que precisam de revisão: ' + failures.join(' · ') : ''
+        setPaymentNotice(previous => [previous, summary + detail].filter(Boolean).join(' '))
+      }
+    } finally {
+      setReceiptReview(null)
+      try {
+        await generatePdfs(generation)
+      } finally {
+        setBusy(false)
+      }
+    }
   }
 
-  const generateAll=async(openForPrinting=false)=>{
-    setBusy(true)
-    setMessage('')
-    setPaymentNotice('')
-    setOutput({month:'',pdf:'',folder:''})
-    try {
-      const result=await window.fluxoDre.ponto.generateAll({competencia,paymentDate:today(),preview:true})
-      const pdf=result.batchPdfPath
-      setOutput({month:competencia,pdf,folder:pdf.replace(/[\\/][^\\/]+$/,'')})
-      const warnings=result.results.flatMap(item=>!item.ok?[failureDetail(item)]:item.documents?.receiptWarning?[item.nome+' · '+item.documents.receiptWarning]:[])
-      setMessage(result.documents+' PDF(s) gerado(s).'+(warnings.length?' '+warnings.join(' · '):''))
-      setBatchOpen(false)
-      void latestBatch.reload()
-      if(openForPrinting&&pdf)await openDocument(pdf)
-      await reviewPayments(result.results)
-    } catch(error) { setMessage(String(error)) }
-    finally { setBusy(false) }
-  }
+  const generate = () => startGeneration({ month: competencia, employeeId: Number(employee), marks })
+  const generateAll = (openForPrinting = false) => startGeneration({ month: competencia, openForPrinting })
   const savedBatch=latestBatch.data?.month===competencia?latestBatch.data:null
   const currentOutput=output.month===competencia?output:savedBatch
   return <>
@@ -149,7 +172,7 @@ export default function TimeSheetPage(){
           <Button icon={<FileDown size={15}/>} onClick={generate} disabled={documentBusy||!employee||point.loading}>Gerar deste funcionário</Button>
         </div>
       </div>
-      <ReceiptPolicySelection disabled={busy} onState={policyState}/>
+      <ReceiptPolicySelection disabled={busy||!!receiptReview} onState={policyState}/>
       {currentOutput?.folder&&<div style={{marginTop:14}}>
         <p>{currentOutput.folder}</p>
         <div className="row-actions">
@@ -182,14 +205,29 @@ export default function TimeSheetPage(){
       </Card>
     </>}
     {matrixOpen&&<TimeMatrixPanel competencia={competencia} refresh={()=>{setVersion(v=>v+1);employees.reload()}}/>}
-    <Modal open={paymentOpen} title="Confirmar baixa dos pagamentos" onClose={()=>{if(!busy)setPaymentOpen(false)}}>
-      <p>Os recibos de {competenceLabel(paymentMonth)} foram gerados. Confirme a baixa somente se todos os pagamentos abaixo já foram efetuados na data informada. A baixa registra o total da quinzena na folha.</p>
-      <ul>{payments.map(item=><li key={item.id+'-'+item.installment}>{item.name} · {item.installment}ª quinzena · {brl(item.amount)}</li>)}</ul>
-      <Field label="Data do pagamento"><input type="date" value={paymentDate} max={today()} disabled={busy} onChange={event=>setPaymentDate(event.target.value)}/></Field>
-      <div className="row-actions">
-        <Button variant="secondary" disabled={busy} onClick={()=>{setPaymentOpen(false);setPaymentNotice('Baixa adiada. Consulte os pagamentos pendentes na folha.')}}>Manter pendentes</Button>
-        <Button disabled={busy||!paymentDate||paymentDate>today()} onClick={()=>void confirmPayments()}>Confirmar pagamentos realizados</Button>
-      </div>
+    <Modal open={!!receiptReview} title="Créditos de benefícios pendentes" onClose={()=>{if(!busy)setReceiptReview(null)}}>
+      {receiptReview && <form onSubmit={event=>{event.preventDefault();void finishGeneration(true)}}>
+        <div className="modal-body">
+          <p>Confirme a baixa dos créditos abaixo somente se já foram pagos. Você também pode gerar os PDFs e deixar os créditos pendentes.</p>
+          <p><strong>{competenceLabel(receiptReview.generation.month)} · {brl(receiptReview.groups.flatMap(group=>group.credits).reduce((sum,credit)=>sum+credit.valor_centavos,0))}</strong></p>
+          <div style={{maxHeight:"42vh",overflow:"auto"}}>
+            {receiptReview.groups.map(group=><section key={group.funcionario_id}>
+              <strong>{group.nome}</strong>
+              <ul>{group.credits.map(credit=><li key={credit.id}>{credit.descricao} · {brl(credit.valor_centavos)}</li>)}</ul>
+            </section>)}
+          </div>
+          <div className="form-grid">
+            <Field label="Data do pagamento" required><input type="date" required value={paymentDate} max={today()} disabled={busy} onChange={event=>setPaymentDate(event.target.value)}/></Field>
+            <Field label="Forma de pagamento" required><select required value={paymentMethod} disabled={busy} onChange={event=>setPaymentMethod(event.target.value)}>
+              <option value="">Selecione</option>{paymentMethods.map(method=><option key={method}>{method}</option>)}
+            </select></Field>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <Button type="button" variant="secondary" disabled={busy} onClick={()=>void finishGeneration(false)}>Gerar sem dar baixa</Button>
+          <Button type="submit" disabled={busy||!paymentDate||paymentDate>today()||!paymentMethod}>Dar baixa e gerar PDFs</Button>
+        </div>
+      </form>}
     </Modal>
   </>
 }

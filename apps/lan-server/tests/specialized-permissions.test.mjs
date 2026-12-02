@@ -41,6 +41,7 @@ const services = {
     saveVariable() { return { ok: true } },
     removeVariable() { return true },
     confirm() { return { ok: true } },
+    confirmReceiptCredits() { return { confirmed: 1 } },
     pending() { return [] }
   },
   timeService: {
@@ -116,6 +117,7 @@ test('payroll routes map view, edit and approve independently', async () => {
     assert.equal((await post(viewer, '/api/v1/rh/payroll/pending')).status, 200)
     assert.equal((await post(viewer, '/api/v1/rh/payroll/save-variable')).status, 403)
     assert.equal((await post(viewer, '/api/v1/rh/payroll/confirm')).status, 403)
+    assert.equal((await post(viewer, '/api/v1/rh/payroll/confirm-receipt-credits')).status, 403)
   } finally { await close(viewer) }
 
   const editor = await fixture('rh', ['edit'])
@@ -123,11 +125,13 @@ test('payroll routes map view, edit and approve independently', async () => {
     assert.equal((await post(editor, '/api/v1/rh/payroll/save-variable')).status, 200)
     assert.equal((await post(editor, '/api/v1/rh/payroll/remove-variable', { id: 1 })).status, 200)
     assert.equal((await post(editor, '/api/v1/rh/payroll/confirm')).status, 403)
+    assert.equal((await post(editor, '/api/v1/rh/payroll/confirm-receipt-credits')).status, 403)
   } finally { await close(editor) }
 
   const approver = await fixture('rh', ['approve'])
   try {
     assert.equal((await post(approver, '/api/v1/rh/payroll/confirm')).status, 200)
+    assert.equal((await post(approver, '/api/v1/rh/payroll/confirm-receipt-credits')).status, 200)
     assert.equal((await post(approver, '/api/v1/rh/payroll/save-variable')).status, 403)
   } finally { await close(approver) }
 })
