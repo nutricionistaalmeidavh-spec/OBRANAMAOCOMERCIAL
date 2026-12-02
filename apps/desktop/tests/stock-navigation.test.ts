@@ -19,12 +19,14 @@ describe('Estoque: descoberta e saldos canônicos',()=>{
     }
     expect(routeMeta('/estoque').section).toBe('Suprimentos')
   })
-  it('oferece a importação integrada da NF-e (XML) dentro da tela de Estoque',()=>{
-    const page=readFileSync(new URL('../src/pages/StockPage.tsx',import.meta.url),'utf8')
-    expect(page).toContain('NfePreviewSection')
-    expect(page).toContain('Importar nota fiscal (XML)')
-    const nfe=readFileSync(new URL('../src/components/NfePreviewSection.tsx',import.meta.url),'utf8')
-    expect(nfe).not.toContain('Nenhum lançamento será criado')
+  it('mantém o importador XML em Compras e a previsão de entradas em Estoque',()=>{
+    const stock=readFileSync(new URL('../src/pages/StockPage.tsx',import.meta.url),'utf8')
+    const purchases=readFileSync(new URL('../src/pages/ProcurementPage.tsx',import.meta.url),'utf8')
+    expect(stock).not.toContain('NfePreviewSection')
+    expect(stock).toContain('Entradas previstas')
+    expect(purchases).toContain('id="notas-recebidas"')
+    expect(purchases).toContain('NfePreviewSection')
+    expect(purchases).not.toContain('StockWorkspace')
   })
   it('preserva saldo, unidade e etapa ao reutilizar o ledger',()=>{
     const rows=groupStockMovements([{descricao:'Tubo',unidade:'m',frente_id:1,tipo:'entrada',quantidade:10},{descricao:'Tubo',unidade:'m',frente_id:1,tipo:'saida',quantidade:2},{descricao:'Tubo',unidade:'un',frente_id:1,tipo:'entrada',quantidade:3}])

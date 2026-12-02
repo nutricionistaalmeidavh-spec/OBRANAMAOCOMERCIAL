@@ -1,3 +1,4 @@
+import HelpTip from './HelpTip'
 import OperationalSheetGrid,{type SheetColumn,type SheetRow} from './OperationalSheetGrid'
 import {Card} from './ui'
 import {brl} from '../utils/format'
@@ -23,10 +24,10 @@ export default function MeasurementsProgressPanel({progress,obraId}:{progress:Pr
     {key:'aprovado_a_faturar',label:'Aprovado a faturar',value:row=>brl(Number(row.aprovado_a_faturar_centavos||0)),exportValue:row=>Number(row.aprovado_a_faturar_centavos||0)/100}
   ]
   return <div style={{marginTop:14,display:'grid',gap:14}}>
-    <Card><div className="card-body"><strong>Mapa de medição — {progress.competencia}</strong><p>Quantidade do período, acumulado e saldo a medir vêm dos itens orçamentários e das medições canônicas não canceladas. O saldo a medir não é saldo contratual.</p></div>
+    <Card><div className="card-body"><div className="help-heading"><strong>Mapa de medição — {progress.competencia}</strong><HelpTip label="Como o saldo a medir é calculado" text="A quantidade do período, o acumulado e o saldo a medir vêm dos itens orçamentários e das medições não canceladas. O saldo contratual é calculado separadamente."/></div></div>
       <OperationalSheetGrid area="medicoes" title="Quantitativos e valores pendentes de faturamento" rows={items} columns={itemColumns} filename={'medicoes-itens-'+obraId} showImport={false}/>
     </Card>
-    <Card><div className="card-body"><strong>Saldo contratual por contrato</strong><p>Saldo = contrato + aditivos aprovados menos medições faturadas ou recebidas. Valores de medições aprovadas aguardando faturamento são apresentados separadamente.</p></div>
+    <Card><div className="card-body"><div className="help-heading"><strong>Saldo contratual por contrato</strong><HelpTip label="Como o saldo contratual é calculado" text="Some o valor do contrato e dos aditivos aprovados e desconte as medições faturadas ou recebidas. Medições aprovadas que aguardam faturamento aparecem separadamente."/></div></div>
       <OperationalSheetGrid area="medicoes" title="Contratos e faturamento" rows={contracts} columns={contractColumns} filename={'medicoes-contratos-'+obraId} showImport={false}/>
     </Card>
   </div>

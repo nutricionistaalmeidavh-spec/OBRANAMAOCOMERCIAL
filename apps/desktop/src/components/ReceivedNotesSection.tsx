@@ -1,3 +1,4 @@
+import HelpTip from './HelpTip'
 import { FilePlus, Plus, Trash2, FileSpreadsheet } from 'lucide-react'
 import OperationalSheetGrid, { type SheetColumn, type SheetRow } from './OperationalSheetGrid'
 import {parseBrDecimal,requirePositiveQuantity} from '../utils/operational-sheet'
@@ -166,7 +167,7 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
   }
   return <><Card style={{marginTop:14}}>
     <div className="card-header">
-      <div><h2>Notas recebidas</h2><span>Organize documentos e itens por etapa e subetapa — sem emitir notas</span></div>
+      <div className="help-heading"><h2>Notas recebidas</h2><HelpTip label="Sobre notas recebidas" text="Confira e organize notas dos fornecedores por etapa e subetapa."/></div>
       <Button icon={<Plus size={15}/>} disabled={!obraId} onClick={open}>Cadastrar nota recebida</Button>
     </div>
     {notice&&<div className="success-box" role="status">{notice}{pendingAttachment&&<div style={{marginTop:8}}><Button variant="secondary" icon={<FilePlus size={15}/>} onClick={()=>attach(pendingAttachment)}>Anexar PDF ou imagem agora</Button></div>}</div>}

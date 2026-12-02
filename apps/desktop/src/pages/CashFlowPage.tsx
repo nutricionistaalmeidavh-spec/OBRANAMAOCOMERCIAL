@@ -1,3 +1,4 @@
+import HelpTip from '../components/HelpTip'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart3, RefreshCw } from 'lucide-react'
@@ -75,10 +76,10 @@ export default function CashFlowPage(){
    <PlannedBankPanel empresaId={Number(selectedEmpresa)} obraId={workId?Number(workId):undefined} works={works.data||[]} onChanged={()=>setReload(v=>v+1)}/>
    <CashAdvancedPanel empresaId={Number(selectedEmpresa)} asOf={asOf} horizonDays={horizonDays} contaBancariaId={bankId?Number(bankId):undefined} obraId={workId?Number(workId):undefined} revision={reload}/>
    {!workId&&<Card><h2>Saldos por conta bancária</h2><div className="bank-card-grid">{cash.data.banks.map(b=><div key={b.id} className="bank-account-card"><BarChart3 size={20}/><strong>{b.nome}</strong><small>{b.bancoNome} · {b.manualBalanceDate?'Saldo manual em ':'Saldo de referência em '}{displayDate(b.referenceDate)}</small><strong>{b.covered&&b.realizedCents!==null?money(b.realizedCents):'Sem saldo nessa data'}</strong><small>{b.importedMovements} movimentos importados até a referência</small></div>)}</div></Card>}
-   <Card><h2>Previsão dia a dia</h2><p>Vencimentos anteriores à referência são previstos para o primeiro dia seguinte. Pagamentos já registrados até a referência são descontados das obrigações.</p>
+   <Card><div className="help-heading"><h2>Previsão dia a dia</h2><HelpTip label="Como a previsão é calculada" text="Vencimentos anteriores à referência entram na previsão no primeiro dia seguinte. Pagamentos já registrados até a referência são descontados das obrigações."/></div>
     <div className="bank-table cash-table"><table><thead><tr><th>Data</th><th>Entradas previstas</th><th>Saídas previstas</th><th>{cash.data?.hasBankBalance?'Saldo projetado':'Resultado gerencial projetado'}</th></tr></thead><tbody>{cash.data.days.map(day=><tr key={day.date} className={day.negative?'cash-row-negative':''}><td>{displayDate(day.date)}</td><td>{money(day.projectedInCents)}</td><td>{money(day.projectedOutCents)}</td><td><strong>{money(day.projectedBalanceCents)}</strong></td></tr>)}</tbody></table></div>
    </Card>
-   <Card><h2>Movimentação realizada — últimos 30 dias</h2><p>Movimentações registradas em extratos. O saldo calculado respeita a conferência manual mais recente de cada data, sem dupla contagem.</p>
+   <Card><div className="help-heading"><h2>Movimentação realizada — últimos 30 dias</h2><HelpTip label="Como o saldo do extrato é calculado" text="Os movimentos vêm dos extratos. O cálculo usa a conferência manual mais recente de cada data e evita contar o mesmo movimento duas vezes."/></div>
     <div className="bank-table cash-table"><table><thead><tr><th>Data</th><th>Entradas</th><th>Saídas</th><th>Saldo calculado</th></tr></thead><tbody>{cash.data.history.map(day=><tr key={day.date}><td>{displayDate(day.date)}</td><td>{money(day.realizedInCents)}</td><td>{money(day.realizedOutCents)}</td><td>{day.balanceCents===null?(cash.data?.hasBankBalance?'Cobertura parcial':'Não aplicável à obra'):money(day.balanceCents)}</td></tr>)}</tbody></table></div>
    </Card>
   </>}
