@@ -146,6 +146,7 @@ async function main(){
  await review.getByLabel('Data de recebimento físico').fill(today)
  await review.getByLabel('Quantidade recebida (m)').fill('4')
  await review.getByLabel('Vencimento',{exact:true}).fill(today)
+ await review.getByRole('button',{name:'Revisar importação',exact:true}).click()
  await review.getByLabel(/Conferi destinos, recebimentos/).check()
  await review.getByRole('button',{name:'Confirmar importação',exact:true}).click()
  await page.getByText('Nota manual integrada. Recebimentos e contas registrados conforme conferência.').waitFor({state:'visible',timeout:30000})
