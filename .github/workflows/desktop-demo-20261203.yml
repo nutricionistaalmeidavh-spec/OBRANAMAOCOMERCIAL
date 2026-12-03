@@ -1,0 +1,44 @@
+name: Desktop populated demo 2026-12-03
+on:
+  push:
+    branches: [qa/desktop-demo-20261203]
+    paths:
+      - '.github/workflows/desktop-demo-20261203.yml'
+      - 'apps/desktop/qa/desktop-demo-20261203.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install Desktop dependencies
+        working-directory: apps/desktop
+        run: npm install --workspaces=false --no-audit --no-fund
+      - name: Build desktop
+        working-directory: apps/desktop
+        run: npm run build
+      - name: Install capture dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund --no-save playwright@1.62.1
+          node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install-deps chromium
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg xvfb
+      - name: Record real Electron desktop
+        working-directory: apps/desktop
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          NODE_ENV: test
+          ARTISYS_QA: '1'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" node qa/desktop-demo-20261203.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: obra-na-mao-desktop-demo-20261203
+          path: apps/desktop/qa-artifacts/desktop-demo/
+          if-no-files-found: error
+          retention-days: 7
