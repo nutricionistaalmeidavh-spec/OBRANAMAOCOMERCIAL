@@ -113,6 +113,7 @@ async function main(){
  await page.getByLabel('Data de recebimento físico').fill(today)
  await page.getByLabel('Quantidade recebida (UN)').fill('4')
  await page.getByLabel('Vencimento',{exact:true}).fill(today)
+ await page.getByRole('button',{name:'Revisar importação',exact:true}).click()
  await page.getByLabel(/Conferi destinos, recebimentos/).check()
  await page.getByRole('button',{name:'Confirmar importação',exact:true}).click()
  await page.getByRole('button',{name:'Recebimentos e estorno'}).waitFor({state:'visible',timeout:30000})
