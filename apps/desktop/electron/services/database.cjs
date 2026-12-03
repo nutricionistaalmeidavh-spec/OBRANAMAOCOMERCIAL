@@ -268,7 +268,7 @@ class DatabaseService {
       for (const item of items) {
         const budget = this.get('itens_orcamentarios', item.item_orcamentario_id)
         const previous = this.db.prepare(`SELECT COALESCE(SUM(mi.quantidade_periodo),0) total FROM medicao_itens mi JOIN medicoes m ON m.id=mi.medicao_id WHERE mi.item_orcamentario_id=? AND m.deleted_at IS NULL AND m.status!='cancelada'`).get(item.item_orcamentario_id).total
-        if (previous + Number(item.quantidade_periodo) > budget.quantidade && !item.justificativa_excesso) throw new Error(`Medição excede o orçamento do item ${budget.descricao}. Informe uma justificativa.`)
+        if (previous + Number(item.quantidade_periodo) > budget.quantidade && !item.justificativa_excesso) throw new Error(`Medição excede o orçamento do item ${budget.descricao}. Orçado: ${budget.quantidade} ${budget.unidade||''} · já medido: ${previous} · restante: ${Math.max(Number(budget.quantidade)-Number(previous),0)} · nesta medição: ${Number(item.quantidade_periodo)}. Informe uma justificativa.`)
       }
       const medicao = this.save('medicoes', payload)
       if (payload.id) this.db.prepare('DELETE FROM medicao_itens WHERE medicao_id=?').run(medicao.id)

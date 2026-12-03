@@ -402,6 +402,11 @@ function validateStockMovement(db,payload){
 }
 
 /** Transferência entre obras da mesma empresa: retorna [saida, entrada] já validadas. */
+const fmtQty=v=>String(Math.round(Number(v)*1e6)/1e6).replace('.',',')
+function orderExcessError(orderItem,attempt){
+  const pedido=Number(orderItem.quantidade_pedida),recebido=Number(orderItem.quantidade_recebida),u=orderItem.unidade||''
+  return new Error('Recebimento excede o pedido. Pedido: '+fmtQty(pedido)+' '+u+' · já recebido: '+fmtQty(recebido)+' '+u+' · restante: '+fmtQty(Math.max(pedido-recebido,0))+' '+u+' · tentando receber: '+fmtQty(attempt)+' '+u+'. Reduza a quantidade, ajuste o pedido ou receba o excedente sem vínculo com o pedido.')
+}
 function stockTransferMovements(db,payload){
   const origem=Number(payload.obra_id),destino=Number(payload.obra_destino_id)
   if(!Number.isInteger(destino)||destino<=0||destino===origem)throw new Error('Escolha uma obra de destino diferente da obra de origem.')
@@ -624,7 +629,7 @@ function createNfeIntegrationService(db,{parseXml,saveEntity}={}){
         if(Number(orderItem.material_id)!==material.material_id||String(orderItem.unidade).trim().toLowerCase()!==String(material.unidade).trim().toLowerCase())throw new Error('Material canônico do pedido diverge do item fiscal; concilie antes de confirmar.')
         if(usedOrderItems.has(orderItem.id))throw new Error('O mesmo item de pedido não pode ser apropriado duas vezes.')
         usedOrderItems.add(orderItem.id)
-        if(Number(stockReceived)/1e6+Number(orderItem.quantidade_recebida)>Number(orderItem.quantidade_pedida)+1e-9&&!row.recebimento_existente_id)throw new Error('Recebimento excede o pedido.')
+        if(Number(stockReceived)/1e6+Number(orderItem.quantidade_recebida)>Number(orderItem.quantidade_pedida)+1e-9&&!row.recebimento_existente_id)throw orderExcessError(orderItem,Number(stockReceived)/1e6)
       }
       let existingReceipt=null
       if(row.recebimento_existente_id){
@@ -775,7 +780,7 @@ function createNfeIntegrationService(db,{parseXml,saveEntity}={}){
         const order=fiscalRow(db,'pedidos_compra',orderItem.pedido_compra_id,'Pedido')
         const quantity=Number(converted)
         if(order.status==='cancelado'||Number(order.obra_id)!==Number(item.obra_id||note.obra_id)||Number(order.fornecedor_id)!==Number(note.fornecedor_id)||Number(order.frente_id||0)!==Number(item.frente_id||0)||Number(orderItem.material_id)!==Number(material.id))throw new Error('Pedido alterado ou incompatível com o destino fiscal.')
-        if(Number(orderItem.quantidade_recebida)+quantity>Number(orderItem.quantidade_pedida)+1e-9)throw new Error('Recebimento excede o pedido.')
+        if(Number(orderItem.quantidade_recebida)+quantity>Number(orderItem.quantidade_pedida)+1e-9)throw orderExcessError(orderItem,quantity)
         const r=saveEntity('recebimentos_materiais',{pedido_compra_id:order.id,pedido_item_id:orderItem.id,obra_id:order.obra_id,frente_id:order.frente_id??null,data,quantidade_pedida:orderItem.quantidade_pedida,quantidade_recebida:quantity,nota_fiscal:note.numero,request_id:requestId+':receipt'})
         receivedId=r.id
         saveEntity('pedido_compra_itens',{id:orderItem.id,quantidade_recebida:Number(orderItem.quantidade_recebida)+quantity})
@@ -803,9 +808,11 @@ function createNfeIntegrationService(db,{parseXml,saveEntity}={}){
       }
       const note=activeNote(payload)
       const accounts=db.prepare('SELECT l.*,c.status,c.deleted_at FROM nota_recebida_contas l JOIN contas c ON c.id=l.conta_id WHERE l.nota_id=?').all(note.id)
-      if(accounts.some(a=>!a.criada_na_importacao||a.deleted_at||!['pendente','vencido'].includes(a.status)||db.prepare('SELECT id FROM pagamentos_conta WHERE conta_id=? LIMIT 1').get(a.conta_id)))throw new Error('Existem contas preexistentes, pagas ou alteradas; concilie antes de estornar.')
+      const blocking=accounts.filter(a=>!a.criada_na_importacao||a.deleted_at||!['pendente','vencido'].includes(a.status)||db.prepare('SELECT id FROM pagamentos_conta WHERE conta_id=? LIMIT 1').get(a.conta_id))
+      if(blocking.length)throw new Error('Existem contas preexistentes, pagas ou alteradas; concilie antes de estornar. Contas que impedem o estorno: '+blocking.map(a=>'#'+a.conta_id+' ('+(a.deleted_at?'excluída':!a.criada_na_importacao?'preexistente':a.status==='pago'||a.status==='pago_parcial'?'com pagamento':db.prepare('SELECT id FROM pagamentos_conta WHERE conta_id=? LIMIT 1').get(a.conta_id)?'com pagamento':a.status)+')').join(', ')+'.')
       const receipts=db.prepare('SELECT r.*,i.pedido_item_id,i.fator_num,i.fator_den FROM nota_recebida_recebimentos r JOIN nota_recebida_itens i ON i.id=r.nota_item_id WHERE r.nota_id=?').all(note.id)
-      if(receipts.some(r=>r.origem!=='novo'||!r.movimento_id))throw new Error('Nota possui recebimento preexistente; estorno exige conciliação manual para não desfazer entrada anterior à NF-e.')
+      const preexisting=receipts.filter(r=>r.origem!=='novo'||!r.movimento_id)
+      if(preexisting.length)throw new Error('Nota possui recebimento preexistente; estorno exige conciliação manual para não desfazer entrada anterior à NF-e. Recebimentos envolvidos: '+preexisting.map(r=>'#'+(r.recebimento_id||r.id)+(r.pedido_item_id?' (item de pedido #'+r.pedido_item_id+')':'')).join(', ')+'.')
       const result=db.prepare('INSERT INTO nota_recebida_estornos(nota_id,request_id,motivo,operador,data) VALUES(?,?,?,?,?)').run(note.id,requestId,reason,actor,data)
       const id=Number(result.lastInsertRowid)
       const touchedOrders=new Set()

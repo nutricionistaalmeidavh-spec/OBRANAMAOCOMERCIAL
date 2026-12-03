@@ -1,4 +1,4 @@
-import { brDate,brl } from '../utils/format'
+import { brDate,brl,today } from '../utils/format'
 import { useRef,useState } from 'react'
 import { Button,Card,Field } from './ui'
 import type { IntegrationPreview,ManualNoteSource } from '../utils/nfe-preview'
@@ -8,10 +8,10 @@ type Part={valor:string;vencimento:string;conta_id:string}
 const amount=(value:string)=>/^\d+(?:\.\d{1,2})?$/.test(value)?Math.round(Number(value)*100):NaN
 const num=(s:string)=>s?Number(s):null
 export default function NfeCommitPanel({obraId,preview,recognition,source,manual,initialScopes,onBusyChange,onImported}:{obraId:number;preview:IntegrationPreview;recognition:Recognition;source?:string;manual?:ManualNoteSource;initialScopes?:Array<{frente_id:string;subfrente_id:string}>;onBusyChange?:(busy:boolean)=>void;onImported:(result?:{nota_id:number})=>void|Promise<void>}){
- const [open,setOpen]=useState(!!manual),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[confirmed,setConfirmed]=useState(false),[date,setDate]=useState(''),[category,setCategory]=useState(''),[page,setPage]=useState(0)
+ const [open,setOpen]=useState(!!manual),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[confirmed,setConfirmed]=useState(false),[date,setDate]=useState(()=>today()),[category,setCategory]=useState(''),[page,setPage]=useState(0)
  const [reviewing,setReviewing]=useState(false)
  const lock=useRef(false),next=useRef(preview.itens.length+1)
- const [destinations,setDestinations]=useState<Destination[]>(()=>preview.itens.map((i,k)=>({key:k+1,nfe_item_numero:i.numero,obra_id:String(obraId),frente_id:initialScopes?.[k]?.frente_id||'',subfrente_id:initialScopes?.[k]?.subfrente_id||'',quantidade:i.quantidade,quantidade_recebida:'0',valor_alocado:i.valor_produto,pedido_item_id:'',recebimento_existente_id:''})))
+ const [destinations,setDestinations]=useState<Destination[]>(()=>preview.itens.map((i,k)=>({key:k+1,nfe_item_numero:i.numero,obra_id:String(obraId),frente_id:initialScopes?.[k]?.frente_id||'',subfrente_id:initialScopes?.[k]?.subfrente_id||'',quantidade:i.quantidade,quantidade_recebida:recognition.itens.find(r=>r.numero===i.numero)?.servico?'0':i.quantidade,valor_alocado:i.valor_produto,pedido_item_id:'',recebimento_existente_id:''})))
  const [parts,setParts]=useState<Part[]>(()=>preview.parcelas.length?preview.parcelas.map(p=>({valor:p.valor,vencimento:p.vencimento,conta_id:''})):[{valor:preview.total,vencimento:'',conta_id:''}])
  const options=recognition.opcoes
  const patch=(key:number,change:Partial<Destination>)=>{setConfirmed(false);setDestinations(rows=>rows.map(r=>r.key===key?{...r,...change}:r))}
@@ -58,6 +58,7 @@ export default function NfeCommitPanel({obraId,preview,recognition,source,manual
  </div>
  {reviewing&&<div className="card-body nfe-review">
    <h3>Revisar importação</h3>
+   {(()=>{const missing=destinations.filter(d=>!recognition.itens.find(r=>r.numero===d.nfe_item_numero)?.servico&&!(Number(d.quantidade_recebida)>0));return missing.length?<div role="alert" className="notice">Atenção: {missing.length} destino(s) com quantidade recebida 0 — esses materiais <strong>não entrarão no estoque</strong> agora ({missing.map(d=>preview.itens.find(i=>i.numero===d.nfe_item_numero)?.descricao).join(', ')}). Se já chegaram, volte e informe a quantidade recebida.</div>:null})()}
    <h4>Estoque e custos</h4>
    <ul>{destinations.map(d=><li key={d.key}>
      {preview.itens.find(item=>item.numero===d.nfe_item_numero)?.descricao} · {options.obras.find(obra=>String(obra.id)===d.obra_id)?.nome}

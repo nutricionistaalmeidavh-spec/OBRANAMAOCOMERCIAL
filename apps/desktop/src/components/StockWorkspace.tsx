@@ -6,7 +6,7 @@ import { useStockRevision } from '../hooks/useStockRevision'
 import { useAsync } from '../hooks/useAsync'
 import { today, brDate, brl } from '../utils/format'
 type Scope={companyId?:string;workId?:string;revision?:number}
-type Draft={material_id?:number;obra_id:number;obra_destino_id?:number;frente_id:number|null;descricao:string;unidade:string;tipo:string;quantidade:string;data:string}
+type Draft={material_id?:number;obra_id:number;obra_destino_id?:number;frente_id:number|null;descricao:string;unidade:string;tipo:string;quantidade:string;data:string;motivo?:string;observacoes?:string}
 function StockWorkspace({companyId='',workId='',revision=0}:Scope){
   const [mode,setMode]=useState<'saldo'|'historico'>('saldo')
   const [search,setSearch]=useState('')
@@ -32,9 +32,9 @@ function StockWorkspace({companyId='',workId='',revision=0}:Scope){
     return {scope,mode,page,query,stage,data}
   },[scope,stage,query,mode,page,revision,version])
   const current=result.data?.scope===scope&&result.data?.mode===mode&&result.data?.page===page&&result.data?.query===query&&result.data?.stage===stage?result.data.data:null
-  const open=(row:any)=>{setError('');setDraft({...(row.material_id?{material_id:Number(row.material_id)}:{}),obra_id:Number(row.obra_id),frente_id:row.frente_id?Number(row.frente_id):null,descricao:String(row.descricao),unidade:String(row.unidade),tipo:'saida',quantidade:'1',data:today()})}
+  const open=(row:any)=>{setError('');setDraft({...(row.material_id?{material_id:Number(row.material_id)}:{}),obra_id:Number(row.obra_id),frente_id:row.frente_id?Number(row.frente_id):null,descricao:String(row.descricao),unidade:String(row.unidade),tipo:'saida',motivo:'Consumo na obra',quantidade:'1',data:today()})}
   const save=async(e:React.FormEvent)=>{e.preventDefault();if(!draft||savingRef.current)return;savingRef.current=true;setSaving(true);setError('')
-    try{if(draft.tipo==='transferencia'&&!draft.obra_destino_id)throw new Error('Escolha a obra de destino.');await window.fluxoDre.compras.moveStock({...draft,quantidade:Number(draft.quantidade)});setDraft(null);if(!window.fluxoDre.compras.stockRevision)void result.reload()}
+    try{if(draft.tipo==='transferencia'&&!draft.obra_destino_id)throw new Error('Escolha a obra de destino.');const {motivo,...rest}=draft;const obs=[draft.tipo==='saida'&&motivo?'Motivo: '+motivo:'',(draft.observacoes||'').trim()].filter(Boolean).join(' — ');if(draft.tipo==='saida'&&(motivo==='Perda'||motivo==='Quebra/avaria'||motivo==='Outro')&&!(draft.observacoes||'').trim())throw new Error('Descreva o que aconteceu para registrar '+motivo.toLowerCase()+'.');await window.fluxoDre.compras.moveStock({...rest,...(obs?{observacoes:obs}:{}),quantidade:Number(draft.quantidade)});setDraft(null);if(!window.fluxoDre.compras.stockRevision)void result.reload()}
     catch(e){setError(e instanceof Error?e.message:'Não foi possível movimentar o estoque.')}
     finally{savingRef.current=false;setSaving(false)}
   }
@@ -95,8 +95,10 @@ function StockWorkspace({companyId='',workId='',revision=0}:Scope){
     <Field label="Unidade"><input readOnly={!!draft?.material_id} required value={draft?.unidade||''} onChange={e=>setDraft(d=>d?{...d,unidade:e.target.value}:d)}/></Field>
     <Field label="Tipo"><select value={draft?.tipo||'saida'} onChange={e=>setDraft(d=>d?{...d,tipo:e.target.value}:d)}><option value="entrada">Entrada</option><option value="saida">Saída</option><option value="ajuste">Ajuste positivo</option><option value="transferencia">Transferir para outra obra</option></select></Field>
     {draft?.tipo==='transferencia'&&<Field label="Obra de destino"><select required value={draft.obra_destino_id||''} onChange={e=>setDraft(d=>d?{...d,obra_destino_id:Number(e.target.value)||undefined}:d)}><option value="">Selecione…</option>{destinations.map((w:any)=><option key={w.id} value={w.id}>{w.nome}</option>)}</select></Field>}
+    {draft?.tipo==='saida'&&<Field label="Motivo da saída"><select value={draft.motivo||'Consumo na obra'} onChange={e=>setDraft(d=>d?{...d,motivo:e.target.value}:d)}>{['Consumo na obra','Devolução ao fornecedor','Perda','Quebra/avaria','Outro'].map(m=><option key={m}>{m}</option>)}</select></Field>}
     <Field label="Quantidade"><input required type="number" min="0.000001" step="any" value={draft?.quantidade||''} onChange={e=>setDraft(d=>d?{...d,quantidade:e.target.value}:d)}/></Field>
     <Field label="Data"><input required type="date" value={draft?.data||''} onChange={e=>setDraft(d=>d?{...d,data:e.target.value}:d)}/></Field>
+    <Field label="Observações"><input value={draft?.observacoes||''} placeholder={draft?.tipo==='saida'&&draft?.motivo&&draft.motivo!=='Consumo na obra'?'Obrigatório: descreva o ocorrido':'Opcional'} onChange={e=>setDraft(d=>d?{...d,observacoes:e.target.value}:d)}/></Field>
     {workId&&<Field label="Etapa"><select value={draft?.frente_id||''} onChange={e=>setDraft(d=>d?{...d,frente_id:Number(e.target.value)||null}:d)}><option value="">Obra geral</option>{stages.data?.map((s:any)=><option key={s.id} value={s.id}>{s.nome}</option>)}</select></Field>}
     </div><FormActions loading={saving} submitLabel="Registrar movimentação" onCancel={()=>{if(!saving)setDraft(null)}}/></form></Modal>
   </Card>
