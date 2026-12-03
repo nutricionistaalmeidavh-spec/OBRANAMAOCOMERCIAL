@@ -4,7 +4,7 @@ import nfeFs from 'node:fs'
 import nfePath from 'node:path'
 const nfeRequire=createRequire(import.meta.url)
 function trustedNfeParser(xml){const paths=[nfePath.join(import.meta.dirname,'nfe-xml.mjs'),nfePath.resolve(import.meta.dirname,'../../../packages/domain-core/nfe-xml.mjs'),nfePath.resolve(import.meta.dirname,'../../domain-core/nfe-xml.mjs')];const file=paths.find(p=>nfeFs.existsSync(p));if(!file)throw new Error('Parser fiscal não instalado. Atualize o servidor.');return nfeRequire(file).parseNfeXml(xml,nfeRequire('saxes').SaxesParser)}
-const { nfeDetails,createNfeIntegrationService,inspectNfeSource, materialReclassificationPreview,confirmMaterialReclassification,stockRevision, stockPage, stockWorkBalances, validateStockMovement, materialCatalog, materialAliases, saveMaterialCatalog, confirmMaterialAlias } = domainCore
+const { nfeDetails,createNfeIntegrationService,inspectNfeSource, materialReclassificationPreview,confirmMaterialReclassification,stockRevision, stockPage, stockWorkBalances, validateStockMovement, stockTransferMovements, materialCatalog, materialAliases, saveMaterialCatalog, confirmMaterialAlias } = domainCore
 function idempotencyKey(value) {
   const key = String(value || '').trim()
   if (!key) throw new Error('Identificador idempotente da operação não informado.')
@@ -188,6 +188,20 @@ export class ProcurementService {
     const key = idempotencyKey(payload.requestId)
     const replay = this.db.prepare('SELECT * FROM movimentacoes_estoque WHERE request_id=?').get(key)
     if (replay) return { ...replay, replayed:true }
+
+    if (payload.tipo === 'transferencia') {
+      this.db.exec('BEGIN IMMEDIATE')
+      try {
+        const [saida, entrada] = stockTransferMovements(this.db, payload)
+        const out = this.repository.save('movimentacoes_estoque', { ...saida, request_id:key })
+        const inn = this.repository.save('movimentacoes_estoque', { ...entrada, request_id:key + ':destino' })
+        this.db.exec('COMMIT')
+        return { ...out, transferencia:{ entrada:inn } }
+      } catch (error) {
+        try { this.db.exec('ROLLBACK') } catch {}
+        throw error
+      }
+    }
 
     const quantity = Number(payload.quantidade)
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Informe uma quantidade válida.')
