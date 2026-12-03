@@ -1,4 +1,4 @@
-const { nfeDetails,createNfeIntegrationService,inspectNfeSource, materialReclassificationPreview,confirmMaterialReclassification,stockRevision, stockPage, stockWorkBalances, validateStockMovement, materialCatalog, materialAliases, saveMaterialCatalog, confirmMaterialAlias } = require('./domain-core.cjs')
+const { nfeDetails,createNfeIntegrationService,inspectNfeSource, materialReclassificationPreview,confirmMaterialReclassification,stockRevision, stockPage, stockWorkBalances, validateStockMovement, stockTransferMovements, materialCatalog, materialAliases, saveMaterialCatalog, confirmMaterialAlias } = require('./domain-core.cjs')
 const nfeFs=require('node:fs'),nfePath=require('node:path')
 function trustedNfeParser(xml){
  const dev=nfePath.resolve(__dirname,'../../../../packages/domain-core/nfe-xml.mjs'),pack=nfePath.join(process.resourcesPath||'','domain-core','nfe-xml.mjs')
@@ -92,6 +92,13 @@ class ProcurementService {
   }
 
   moveStock(payload) {
+    if(payload?.tipo==='transferencia')return this.db.db.transaction(()=>{
+      const [saida,entrada]=stockTransferMovements(this.db.db,payload)
+      const out=this.db.save('movimentacoes_estoque',saida)
+      const inn=this.db.save('movimentacoes_estoque',entrada)
+      this.db.audit('movimentacoes_estoque',out.id,'transferir_estoque',{obra_origem_id:saida.obra_id,obra_destino_id:entrada.obra_id,quantidade:saida.quantidade,entrada_id:inn.id})
+      return {...out,transferencia:{entrada:inn}}
+    })()
     return this.db.db.transaction(()=>{
       validateStockMovement(this.db.db,payload)
       const movement=this.db.save('movimentacoes_estoque',{...payload,quantidade:Number(payload.quantidade)})

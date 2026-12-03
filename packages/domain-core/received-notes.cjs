@@ -398,9 +398,25 @@ function validateStockMovement(db,payload){
   if(!db.prepare('SELECT id FROM obras WHERE id=? AND deleted_at IS NULL').get(obra))throw new Error('Obra inválida.')
   if(payload.frente_id&&!db.prepare('SELECT id FROM frentes_obra WHERE id=? AND obra_id=? AND deleted_at IS NULL').get(Number(payload.frente_id),obra))throw new Error('Etapa não pertence à obra.')
   if(payload.material_id!=null)resolveStockMaterial(db,payload)
-  if(payload.tipo==='saida'&&stockBalance(db,payload)+1e-9<qty)throw new Error('A saída deixaria o estoque negativo.')
+  if(payload.tipo==='saida'){const balance=stockBalance(db,payload);if(balance+1e-9<qty)throw new Error('A saída deixaria o estoque negativo. Saldo desta obra: '+Math.round(balance*1e6)/1e6+' '+(payload.unidade||'un')+'.')}
 }
 
+/** Transferência entre obras da mesma empresa: retorna [saida, entrada] já validadas. */
+function stockTransferMovements(db,payload){
+  const origem=Number(payload.obra_id),destino=Number(payload.obra_destino_id)
+  if(!Number.isInteger(destino)||destino<=0||destino===origem)throw new Error('Escolha uma obra de destino diferente da obra de origem.')
+  const work=id=>db.prepare('SELECT id,empresa_id,nome FROM obras WHERE id=? AND deleted_at IS NULL').get(id)
+  const a=work(origem),b=work(destino)
+  if(!a||!b)throw new Error('Obra inválida.')
+  if(Number(a.empresa_id)!==Number(b.empresa_id))throw new Error('A transferência só é permitida entre obras da mesma empresa.')
+  const base={...(payload.material_id!=null&&payload.material_id!==''?{material_id:Number(payload.material_id)}:{}),descricao:payload.descricao,unidade:payload.unidade,quantidade:Number(payload.quantidade),data:payload.data}
+  const note=String(payload.observacoes||'').trim()
+  const saida={...base,obra_id:origem,frente_id:payload.frente_id||null,tipo:'saida',observacoes:'Transferência para '+(b.nome||'obra #'+destino)+(note?' — '+note:'')}
+  const entrada={...base,obra_id:destino,frente_id:payload.frente_destino_id||null,tipo:'entrada',observacoes:'Transferência de '+(a.nome||'obra #'+origem)+(note?' — '+note:'')}
+  validateStockMovement(db,saida)
+  validateStockMovement(db,entrada)
+  return [saida,entrada]
+}
 
 const {createHash}=require('node:crypto')
 const digits=value=>String(value??'').replace(/\D/g,'')
@@ -1035,4 +1051,4 @@ function recognizeNfeMaterials(db,payload){
  return {empresa_id:company,fornecedor_id:Number(supplier.id),operacao:classifyNfeOperation(payload.itens),itens:results}
 }
 
-module.exports={nfeDetails,inspectNfeSource,recognizeNfeMaterials,normalizeNfeDescription,nfeTechnicalAttributes,nfeTechnicalConflicts,validNfeGtin,classifyNfeOperation,convertNfeQuantity,materialReclassificationPreview,confirmMaterialReclassification,stockRevision,materialCatalog,materialAliases,saveMaterialCatalog,confirmMaterialAlias,createReceivedNotesService,stockPage,stockWorkBalances,resolveStockMaterial,stockBalance,validateStockMovement,createNfeIntegrationService,fixedDecimal}
+module.exports={nfeDetails,inspectNfeSource,recognizeNfeMaterials,normalizeNfeDescription,nfeTechnicalAttributes,nfeTechnicalConflicts,validNfeGtin,classifyNfeOperation,convertNfeQuantity,materialReclassificationPreview,confirmMaterialReclassification,stockRevision,materialCatalog,materialAliases,saveMaterialCatalog,confirmMaterialAlias,createReceivedNotesService,stockPage,stockWorkBalances,resolveStockMaterial,stockBalance,validateStockMovement,stockTransferMovements,createNfeIntegrationService,fixedDecimal}

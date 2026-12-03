@@ -56,3 +56,25 @@ test('saída que deixaria estoque negativo é bloqueada antes da escrita',()=>{
     assert.equal(f.repository.connection().prepare('SELECT COUNT(*) n FROM movimentacoes_estoque').get().n,0)
   }finally{f.repository.close()}
 })
+
+test('transferência entre obras é atômica, idempotente e respeita saldo e empresa',()=>{
+  const f=fixture()
+  try{
+    const db=f.repository.connection()
+    const other=f.repository.save('obras',{empresa_id:f.company.id,nome:'Obra Destino'})
+    const foreignCo=f.repository.save('empresas',{razao_social:'Outra'})
+    const foreign=f.repository.save('obras',{empresa_id:foreignCo.id,nome:'Obra Alheia'})
+    f.service.moveStock({requestId:'in-1',obra_id:f.work.id,tipo:'entrada',descricao:'Tubo',unidade:'m',quantidade:5,data:'2026-10-05'})
+    const t={requestId:'tr-1',tipo:'transferencia',obra_id:f.work.id,obra_destino_id:other.id,descricao:'Tubo',unidade:'m',quantidade:3,data:'2026-10-06'}
+    const out=f.service.moveStock(t)
+    assert.ok(out.transferencia.entrada.id)
+    assert.equal(f.service.moveStock(t).replayed,true)
+    const bal=id=>db.prepare("SELECT SUM(CASE WHEN tipo='saida' THEN -quantidade ELSE quantidade END) s FROM movimentacoes_estoque WHERE obra_id=?").get(id).s
+    assert.equal(bal(f.work.id),2)
+    assert.equal(bal(other.id),3)
+    assert.throws(()=>f.service.moveStock({...t,requestId:'tr-2',quantidade:9}),/negativo/i)
+    assert.throws(()=>f.service.moveStock({...t,requestId:'tr-3',obra_destino_id:foreign.id,quantidade:1}),/mesma empresa/i)
+    assert.throws(()=>f.service.moveStock({...t,requestId:'tr-4',obra_destino_id:f.work.id,quantidade:1}),/destino/i)
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM movimentacoes_estoque').get().n,3)
+  }finally{f.repository.close()}
+})
