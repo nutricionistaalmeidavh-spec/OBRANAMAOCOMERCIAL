@@ -59,13 +59,21 @@ async function main(){
  await page.locator('.artisys-desktop-shell').waitFor({state:'visible',timeout:30000})
  rec=spawn('ffmpeg',['-y','-loglevel','error','-f','x11grab','-video_size','1440x900','-framerate','25','-i',process.env.DISPLAY+'.0+0,0','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',path.join(out,'Obra-na-Mao-desktop.mp4')],{stdio:['pipe','inherit','inherit']})
  await sleep(600)
- for(const [label,route] of [['Painel','/'],['Obras','/obras'],['Planejamento','/planejamento'],['Diário de obra','/rdo'],['Tarefas','/tarefas'],['Orçamento','/orcamento'],['Estoque','/estoque'],['Compras e contratos','/compras-contratos'],['Contas','/financeiro'],['DRE','/dre'],['Funcionários','/rh/funcionarios'],['Folha de ponto','/rh/ponto'],['Painel','/']]){
+ for(const [label,route] of [['Painel','/'],['Obras','/obras'],['Planejamento','/planejamento'],['Diário de obra','/rdo'],['Tarefas','/tarefas'],['Orçamento','/orcamento'],['Estoque','/estoque'],['Compras e materiais','/compras'],['Medições','/medicoes'],['Contas','/financeiro'],['DRE','/dre'],['Funcionários','/rh/funcionarios'],['Folha de ponto','/rh/ponto'],['Painel','/']]){
    const link=page.locator('a[href="#'+route+'"]').first()
    if(await link.isVisible()){await link.click()}else{await page.evaluate(r=>{location.hash=r},'#'+route)}
-   await sleep(1400)
+   await sleep(1000)
+   if(['/planejamento','/rdo','/tarefas','/orcamento','/compras','/medicoes'].includes(route)){
+     const select=page.locator('select').filter({has:page.locator('option',{hasText:'Obra Demo - Torre A'})}).first()
+     if(await select.isVisible()){await select.selectOption({label:'Obra Demo - Torre A'});await sleep(800)}
+   }
+   if(route==='/rh/ponto'){
+     const select=page.locator('select').filter({has:page.locator('option',{hasText:'Carlos Lima'})}).first()
+     if(await select.isVisible()){const option=select.locator('option').filter({hasText:'Carlos Lima'}).first();await select.selectOption(await option.getAttribute('value'));await sleep(800)}
+   }
    const text=await page.locator('main').innerText().catch(()=>page.locator('body').innerText());steps.push({label,route,excerpt:text.slice(0,300)})
    await page.screenshot({path:path.join(out,String(steps.length).padStart(2,'0')+'.png')})
-   await sleep(2500)
+   await sleep(2300)
  }
  }finally{
  if(rec)await new Promise(resolve=>{rec.once('close',resolve);rec.stdin.write('q');setTimeout(()=>rec.kill('SIGINT'),8000).unref()})
