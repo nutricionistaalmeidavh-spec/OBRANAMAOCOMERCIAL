@@ -37,6 +37,18 @@ function StockWorkspace({companyId='',workId='',revision=0}:Scope){
     catch(e){setError(e instanceof Error?e.message:'Não foi possível movimentar o estoque.')}
     finally{savingRef.current=false;setSaving(false)}
   }
+  const sameMaterial=(r:any)=>draft&&(draft.material_id?Number(r.material_id)===draft.material_id:!r.material_id&&String(r.descricao).trim().toLowerCase()===draft.descricao.trim().toLowerCase()&&String(r.unidade).trim().toLowerCase()===draft.unidade.trim().toLowerCase())
+  const balances=useAsync(async()=>{
+    if(!draft||!draft.descricao.trim())return []
+    const data=await window.fluxoDre.compras.stockPage({...(companyId?{empresa_id:Number(companyId)}:{}),q:draft.descricao.trim(),history:false,limit:200,offset:0})
+    return (data?.rows||[]).filter(sameMaterial)
+  },[draft?.material_id,draft?.descricao,draft?.unidade,companyId,version,revision])
+  const balanceRows:any[]=balances.data||[]
+  const hereRow=balanceRows.find(r=>Number(r.obra_id)===draft?.obra_id)
+  const hereBalance=Number(hereRow?.saldo??0)
+  const otherWorks=balanceRows.filter(r=>Number(r.obra_id)!==draft?.obra_id&&Number(r.saldo)>0)
+  const insufficient=draft?.tipo==='saida'&&!balances.loading&&Number(draft.quantidade)>hereBalance+1e-9
+  const workName=hereRow?.obra_nome||current?.rows.find((r:any)=>Number(r.obra_id)===draft?.obra_id)?.obra_nome||''
   const canImport=storage.data?.state==='local'
   const template=async()=>{try{const saved=await window.fluxoDre.importadorUniversal.template('estoque');if(saved?.path)setExportMessage('Modelo salvo.')}catch(e){setExportMessage(e instanceof Error?e.message:'Falha ao gerar modelo.')}}
   const exportPage=async(format:'xlsx'|'csv')=>{if(!current||exporting)return;setExporting(true);setExportMessage('');try{const out=await window.fluxoDre.compras.stockExport({format,filters:{...(companyId?{empresa_id:Number(companyId)}:{}),...(workId?{obra_id:Number(workId)}:{}),...(stage?{frente_id:Number(stage)}:{}),q:query,history:mode==='historico'}});if(out?.path)setExportMessage('Exportação concluída: '+(out.rows??'')+' registros.')}catch(e){setExportMessage(e instanceof Error?e.message:'Não foi possível exportar.')}finally{setExporting(false)}}
@@ -62,6 +74,14 @@ function StockWorkspace({companyId='',workId='',revision=0}:Scope){
     {current&&<div className="card-body row-actions"><span>{current.total} registros</span><Button variant="secondary" disabled={!page||result.loading} onClick={()=>setPage(p=>Math.max(0,p-1))}>Anterior</Button><Button variant="secondary" disabled={result.loading||(page+1)*50>=current.total} onClick={()=>setPage(p=>p+1)}>Próxima</Button></div>}
     <Modal open={!!draft} title="Movimentar estoque" onClose={()=>{if(!saving)setDraft(null)}}><form onSubmit={save}><div className="modal-body form-grid">
     {error&&<div role="alert" className="notice">{error}</div>}
+    {draft&&<div className="notice stock-move-context">
+      <strong>Obra:</strong> {workName||'obra selecionada no filtro'}
+      {draft.descricao.trim()&&<> · <strong>Saldo nesta obra:</strong> {balances.loading?'consultando…':hereBalance+' '+draft.unidade}</>}
+    </div>}
+    {insufficient&&<div role="alert" className="notice">
+      Saldo insuficiente nesta obra para essa saída.
+      {otherWorks.length?<> Este material tem saldo em: {otherWorks.map((r:any,i:number)=><span key={r.obra_id}>{i?', ':''}<Link to={'/estoque?'+new URLSearchParams({empresa:String(r.empresa_id),obra:String(r.obra_id)})} onClick={()=>setDraft(null)}>{r.obra_nome} ({r.saldo} {r.unidade})</Link></span>)}. Abra a obra correta para dar baixa, ou registre uma entrada nesta obra.</>:<> Nenhuma obra tem saldo deste material. Confira se a nota foi importada com o recebimento confirmado, ou registre uma entrada.</>}
+    </div>}
     <Field label="Material"><input readOnly={!!draft?.material_id} required value={draft?.descricao||''} onChange={e=>setDraft(d=>d?{...d,descricao:e.target.value}:d)}/></Field>
     <Field label="Unidade"><input readOnly={!!draft?.material_id} required value={draft?.unidade||''} onChange={e=>setDraft(d=>d?{...d,unidade:e.target.value}:d)}/></Field>
     <Field label="Tipo"><select value={draft?.tipo||'saida'} onChange={e=>setDraft(d=>d?{...d,tipo:e.target.value}:d)}><option value="entrada">Entrada</option><option value="saida">Saída</option><option value="ajuste">Ajuste positivo</option></select></Field>

@@ -398,7 +398,7 @@ function validateStockMovement(db,payload){
   if(!db.prepare('SELECT id FROM obras WHERE id=? AND deleted_at IS NULL').get(obra))throw new Error('Obra inválida.')
   if(payload.frente_id&&!db.prepare('SELECT id FROM frentes_obra WHERE id=? AND obra_id=? AND deleted_at IS NULL').get(Number(payload.frente_id),obra))throw new Error('Etapa não pertence à obra.')
   if(payload.material_id!=null)resolveStockMaterial(db,payload)
-  if(payload.tipo==='saida'&&stockBalance(db,payload)+1e-9<qty)throw new Error('A saída deixaria o estoque negativo.')
+  if(payload.tipo==='saida'){const balance=stockBalance(db,payload);if(balance+1e-9<qty)throw new Error('A saída deixaria o estoque negativo. Saldo desta obra: '+Math.round(balance*1e6)/1e6+' '+(payload.unidade||'un')+'.')}
 }
 
 
