@@ -12,7 +12,7 @@ describe('Central ArtiSys /links e Diagnóstico Gratuito atual',()=>{
    expect(links).toContain('data-link-id="diagnostico"');
    const nav=links.split('<nav class="destinations"')[1]?.split('</nav>')[0]||'';
    const ids=[...nav.matchAll(/class="link-card[^"]*"[^>]+data-link-id="([^"]+)"/g)].map(x=>x[1]);
-   expect(ids).toEqual(['sistemas','mercado-livre']);
+   expect(ids).toEqual(['mercado-livre','sistemas']);
    expect((links.match(/data-link-id="diagnostico"/g)||[])).toHaveLength(1);
  });
  it('exibe diagnóstico compacto após os demais cards e antes dos canais sociais',()=>{
@@ -21,8 +21,8 @@ describe('Central ArtiSys /links e Diagnóstico Gratuito atual',()=>{
    const socialIndex=links.indexOf('class="social-nav"');
    expect(diagnosticIndex).toBeGreaterThan(0);
    const marketIndex=links.indexOf('data-link-id="mercado-livre"');
-   expect(marketIndex).toBeGreaterThan(systemsIndex);
-   expect(diagnosticIndex).toBeGreaterThan(marketIndex);
+   expect(systemsIndex).toBeGreaterThan(marketIndex);
+   expect(diagnosticIndex).toBeGreaterThan(systemsIndex);
    expect(socialIndex).toBeGreaterThan(diagnosticIndex);
    const callout=links.split('class="diagnostic-callout"')[1]?.split('</section>')[0]||'';
    expect(callout).not.toContain('<p>');

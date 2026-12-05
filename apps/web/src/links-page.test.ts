@@ -36,11 +36,11 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
   it('destaca vitrine de sistemas e mantém Mercado Livre sem restaurar atalhos removidos', () => {
     const destinations = html.split('<nav class="destinations"')[1]?.split('</nav>')[0] ?? '';
     const cardIds = [...destinations.matchAll(/class="link-card[^"]*"[^>]+data-link-id="([^"]+)"/g)].map(match => match[1]);
-    expect(cardIds).toEqual(['sistemas', 'mercado-livre']);
+    expect(cardIds).toEqual(['mercado-livre', 'sistemas']);
     expect(destinations).toContain('href="https://www.mercadolivre.com.br/pagina/artisys#from=share_eshop_hub_mobile"');
     expect(destinations).toMatch(/href="https:\/\/www\.mercadolivre\.com\.br\/pagina\/artisys[^\"]*" target="_blank" rel="noopener noreferrer" data-link-id="mercado-livre"/);
-    expect(destinations).toContain('Loja ArtiSys no Mercado Livre');
-    expect(destinations).toContain('class="link-card card-feature" href="/sistemas/" data-link-id="sistemas"');
+    expect(destinations).toContain('Loja completa no Mercado Livre');
+    expect(destinations).toContain('class="link-card" href="/sistemas/" data-link-id="sistemas"');
     expect(destinations).toContain('Sistemas ArtiSys');
     expect(destinations).not.toContain('01 — 04');
     expect(html).not.toMatch(/data-link-id="(?:site|devkits|whatsapp|obra-portal)"/);
@@ -64,11 +64,28 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect((html.match(/data-link-id="tiktok"/g) ?? [])).toHaveLength(1);
   });
 
+  it('mostra os sistemas mais procurados com botão direto para o anúncio no Mercado Livre', () => {
+    const products = html.split('<section class="products"')[1]?.split('</section>')[0] ?? '';
+    const ids = [...products.matchAll(/data-link-id="([^"]+)"/g)].map(match => match[1]);
+    expect(ids).toEqual(['ml-obra-na-mao', 'ml-barbearia', 'ml-oficina']);
+    expect(products).not.toMatch(/PDV/);
+    expect((products.match(/target="_blank" rel="noopener noreferrer"/g) ?? [])).toHaveLength(3);
+    expect((products.match(/Ver no Mercado Livre/g) ?? [])).toHaveLength(3);
+    for (const href of products.matchAll(/href="([^"]+)"/g)) {
+      expect(href[1]).toMatch(/^https:\/\/(produto|lista)\.mercadolivre\.com\.br\//);
+    }
+    // O WhatsApp é um botão com texto, e o topo não tira a pessoa da página.
+    expect(html).toMatch(/class="whatsapp-cta"[^>]+data-link-id="whatsapp-social"/);
+    expect(html).toContain('Tirar dúvida no WhatsApp');
+    expect(html).not.toContain('data-link-id="site-principal"');
+    expect(html.indexOf('class="products"')).toBeLessThan(html.indexOf('class="destinations"'));
+  });
+
   it('usa composição glass premium sem textos acima ou abaixo do título', () => {
     const hero = html.split('<section class="intro"')[1]?.split('</section>')[0] ?? '';
     expect(hero).toContain('id="page-title"');
-    expect(hero).toContain('Um universo de soluções.');
-    expect(hero).toContain('Seu próximo passo começa aqui.');
+    expect(hero).toContain('O sistema que você viu no TikTok');
+    expect(hero).toContain('está aqui.');
     expect(hero).toContain('class="hero-art" aria-hidden="true"');
     expect(hero).not.toContain('class="eyebrow"');
     expect(hero).not.toContain('class="intro-copy"');
@@ -79,7 +96,7 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
 
     const systems = html.split('data-link-id="sistemas"')[1]?.split('</a>')[0] ?? '';
     expect(systems).toContain('Sistemas ArtiSys');
-    expect(systems).toContain('Explore soluções prontas para sua operação.');
+    expect(systems).toContain('Conheça todos os sistemas em detalhes.');
     expect(systems).not.toContain('ArtiSys Academy');
     expect(css).toContain('backdrop-filter: blur(');
     expect(css).toContain('-webkit-backdrop-filter: blur(');
@@ -102,12 +119,12 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect(social).toContain('href="https://www.tiktok.com/@artisysdev"');
     expect(social).toContain('aria-label="TikTok da ArtiSys"');
     expect(social).toContain('data-link-id="tiktok"');
-    expect(social).toContain('data-link-id="whatsapp-social"');
+
     expect(social).not.toContain('instagram.com');
     expect(social).not.toContain('github.com');
     expect(social).not.toContain('data-link-id="instagram"');
     expect(social).not.toContain('data-link-id="github"');
-    expect((social.match(/<a /g) || [])).toHaveLength(2);
+    expect((social.match(/<a /g) || [])).toHaveLength(1);
   });
 
   it('é mobile-first, navegável pelo teclado e respeita movimento reduzido', () => {
@@ -138,7 +155,7 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
   it('registra apenas eventos agregados dos destinos, sem alterar hrefs ou exigir serviço externo', () => {
     const script = read('../public/links/links-analytics.js');
     expect(html).toContain('src="/links/links-analytics.js" defer');
-    for (const id of ['site-logo', 'site-principal', 'diagnostico', 'sistemas', 'mercado-livre', 'tiktok', 'whatsapp-social']) {
+    for (const id of ['site-logo', 'diagnostico', 'sistemas', 'mercado-livre', 'ml-obra-na-mao', 'ml-barbearia', 'ml-oficina', 'tiktok', 'whatsapp-social']) {
       expect(html).toContain('data-link-id="' + id + '"');
       expect(script).toContain("'" + id + "'");
     }

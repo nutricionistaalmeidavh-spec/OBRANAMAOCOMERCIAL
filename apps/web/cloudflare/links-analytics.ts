@@ -2,11 +2,14 @@
 const COLLECTION = 'artisys_links_daily_v1';
 const LINK_LABELS: Record<string, string> = {
   'site-logo': 'Site principal · logotipo',
-  'site-principal': 'Site principal · topo',
+  'site-principal': 'Site principal · topo', // Botão removido em 12/2026; histórico continua visível.
   'diagnostico': 'Diagnóstico gratuito',
   'academy': 'ArtiSys Academy', // Historical aggregate remains visible in owner analytics.
   'sistemas': 'Sistemas ArtiSys',
   'mercado-livre': 'Mercado Livre',
+  'ml-obra-na-mao': 'Mercado Livre · Obra na Mão',
+  'ml-barbearia': 'Mercado Livre · Barbearia',
+  'ml-oficina': 'Mercado Livre · Oficina',
   'tiktok': 'TikTok',
   'whatsapp-social': 'WhatsApp'
 };
@@ -71,7 +74,7 @@ export function summarizeLinksAnalytics(rows: CountRow[], days: number, now: Dat
         const id = tagged[3].slice('click:'.length);
         if (!own(LINK_LABELS, id)) continue;
         entry.clicks += count;
-        if (id === 'mercado-livre') entry.mercadoLivre += count;
+        if (id === 'mercado-livre' || id.startsWith('ml-')) entry.mercadoLivre += count;
       }
       sources.set(tagged[2], entry);
       continue;
