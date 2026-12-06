@@ -3,7 +3,7 @@ const COLLECTION = 'artisys_links_daily_v1';
 const LINK_LABELS: Record<string, string> = {
   'site-logo': 'Site principal · logotipo',
   'site-principal': 'Site principal · topo', // Botão removido em 12/2026; histórico continua visível.
-  'diagnostico': 'Diagnóstico gratuito',
+  'diagnostico': 'Sistema sob medida (WhatsApp; antes: diagnóstico)',
   'academy': 'ArtiSys Academy', // Historical aggregate remains visible in owner analytics.
   'sistemas': 'Sistemas ArtiSys',
   'mercado-livre': 'Mercado Livre',
