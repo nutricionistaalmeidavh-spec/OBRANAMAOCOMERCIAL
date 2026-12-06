@@ -507,7 +507,7 @@ main > .products { margin-top: 22px; }
     gap: 32px; padding: 36px 44px;
   }
   .diagnostic-callout h2 { font-size: 32px; max-width: 560px; }
-  .diagnostic-callout-points { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; }
+  .diagnostic-callout-points { grid-template-columns: repeat(2, max-content); gap: 9px 28px; margin-top: 18px; }
   .diagnostic-callout-points li { white-space: nowrap; }
   .diagnostic-callout-link { justify-self: end; padding: 18px 26px; font-size: 15px; }
 
