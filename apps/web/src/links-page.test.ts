@@ -36,10 +36,8 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
   it('destaca vitrine de sistemas e mantém Mercado Livre sem restaurar atalhos removidos', () => {
     const destinations = html.split('<nav class="destinations"')[1]?.split('</nav>')[0] ?? '';
     const cardIds = [...destinations.matchAll(/class="link-card[^"]*"[^>]+data-link-id="([^"]+)"/g)].map(match => match[1]);
-    expect(cardIds).toEqual(['mercado-livre', 'sistemas']);
-    expect(destinations).toContain('href="https://www.mercadolivre.com.br/pagina/artisys#from=share_eshop_hub_mobile"');
-    expect(destinations).toMatch(/href="https:\/\/www\.mercadolivre\.com\.br\/pagina\/artisys[^\"]*" target="_blank" rel="noopener noreferrer" data-link-id="mercado-livre"/);
-    expect(destinations).toContain('Loja completa no Mercado Livre');
+    // 12/2026: a loja do Mercado Livre saiu dos atalhos e virou o card de sistemas prontos.
+    expect(cardIds).toEqual(['sistemas']);
     expect(destinations).toContain('class="link-card" href="/sistemas/" data-link-id="sistemas"');
     expect(destinations).toContain('Sistemas ArtiSys');
     expect(destinations).not.toContain('01 — 04');
@@ -64,16 +62,14 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect((html.match(/data-link-id="tiktok"/g) ?? [])).toHaveLength(1);
   });
 
-  it('mostra os sistemas mais procurados com botão direto para o anúncio no Mercado Livre', () => {
+  it('mostra um card só da loja no Mercado Livre, no mesmo contador de antes', () => {
     const products = html.split('<section class="products"')[1]?.split('</section>')[0] ?? '';
     const ids = [...products.matchAll(/data-link-id="([^"]+)"/g)].map(match => match[1]);
-    expect(ids).toEqual(['ml-obra-na-mao', 'ml-barbearia', 'ml-oficina']);
+    expect(ids).toEqual(['mercado-livre']);
+    expect(products).toMatch(/href="https:\/\/www\.mercadolivre\.com\.br\/pagina\/artisys[^"]*" target="_blank" rel="noopener noreferrer" data-link-id="mercado-livre"/);
+    expect(products).toContain('Ver a loja no Mercado Livre');
     expect(products).not.toMatch(/PDV/);
-    expect((products.match(/target="_blank" rel="noopener noreferrer"/g) ?? [])).toHaveLength(3);
-    expect((products.match(/Ver no Mercado Livre/g) ?? [])).toHaveLength(3);
-    for (const href of products.matchAll(/href="([^"]+)"/g)) {
-      expect(href[1]).toMatch(/^https:\/\/(produto|lista)\.mercadolivre\.com\.br\//);
-    }
+    expect(html).not.toMatch(/data-link-id="ml-/);
     // O WhatsApp é um botão com texto, e o topo não tira a pessoa da página.
     expect(html).toMatch(/class="whatsapp-cta"[^>]+data-link-id="whatsapp-social"/);
     expect(html).toContain('Tirar dúvida no WhatsApp');
@@ -165,7 +161,7 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
   it('registra apenas eventos agregados dos destinos, sem alterar hrefs ou exigir serviço externo', () => {
     const script = read('../public/links/links-analytics.js');
     expect(html).toContain('src="/links/links-analytics.js" defer');
-    for (const id of ['site-logo', 'diagnostico', 'sistemas', 'mercado-livre', 'ml-obra-na-mao', 'ml-barbearia', 'ml-oficina', 'tiktok', 'whatsapp-social']) {
+    for (const id of ['site-logo', 'diagnostico', 'sistemas', 'mercado-livre', 'tiktok', 'whatsapp-social']) {
       expect(html).toContain('data-link-id="' + id + '"');
       expect(script).toContain("'" + id + "'");
     }
