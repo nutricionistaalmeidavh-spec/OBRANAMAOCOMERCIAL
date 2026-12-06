@@ -6,7 +6,7 @@
 
   const hero = document.querySelector(".intro");
   const orb = hero?.querySelector(".hero-art");
-  const destinationCards = [...document.querySelectorAll(".destinations .link-card")];
+  const destinationCards = [...document.querySelectorAll(".products .product-card, .whatsapp-cta, .destinations .link-card")];
   const socialLinks = [...document.querySelectorAll(".social-nav a")];
   const activeAnimations = [];
   const easing = "cubic-bezier(0.22, 1, 0.36, 1)";

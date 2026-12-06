@@ -10,18 +10,18 @@ const polish = read('./artisys-home-section-polish.css');
 const part = (start: string, end: string) => homepage.split(start)[1]?.split(end)[0] ?? '';
 
 describe('ArtiSys public homepage — visual refinement and official links', () => {
-  it('shows the three real proof points without invented testimonials or legacy copy', () => {
+  it('shows three real proof points (ML sales, MH Hidráulica, a real client quote) without legacy copy', () => {
     const proof = part('<section class="proof-journey container"', '</section>');
     expect(proof).toContain('class="proof-kicker">RESULTADOS REAIS');
     expect(proof).toContain('ArtiSys <span>na prática.</span>');
-    expect(proof).toContain('class="proof-evidence-number" aria-label="Mais de 50">+50');
-    expect(proof).toContain('Sistemas vendidos');
+    expect(proof).toContain('class="proof-evidence-number" aria-label="Mais de 120">+120');
+    expect(proof).toContain('Vendas no Mercado Livre');
     expect(proof).toContain('MH Hidráulica LTDA');
     expect(proof).toContain('Ribeirão Preto, SP');
-    expect(proof).toContain('Sistemas em uso real');
-    expect(proof).toContain('Clientes utilizando no dia a dia');
+    // Trecho real de e-mail de cliente (24/11/2026), sem nome.
+    expect(proof).toContain('Cliente do Obra na Mão');
     expect(proof.match(/class="proof-evidence-item /g)).toHaveLength(3);
-    expect(proof).not.toMatch(/02 \/ NA PRÁTICA|Depoimento|Mercado Livre|PDVs vendidos|CLIENTE ARTISYS|APLICAÇÃO REAL/);
+    expect(proof).not.toMatch(/02 \/ NA PRÁTICA|Depoimento|PDVs vendidos|CLIENTE ARTISYS|APLICAÇÃO REAL/);
     expect(proof).not.toContain('<blockquote');
     expect(proof).not.toContain('class="proof-case"');
     expect(polish).toContain('grid-template-columns:1.07fr 1fr 1fr');
@@ -32,8 +32,8 @@ describe('ArtiSys public homepage — visual refinement and official links', () 
     const systems = part('<section class="product-highlights container"', '</section>');
     expect(systems).toContain('CONSTRUÇÃO');
     expect(systems).toContain('Obra na Mão');
-    expect(systems).toContain('PDV ArtiSys');
-    expect(systems).toContain('NutriDesk');
+    expect(systems).toContain('Sistema para Barbearia');
+    expect(systems).toContain('ArtiSys Oficina');
     expect(polish).toContain('.product-showcase .product-heading{');
     expect(polish).toContain('background:#25304b');
     expect(polish).toContain('grid-template-areas:"kind arrow" "details arrow"');
@@ -71,6 +71,6 @@ describe('ArtiSys public homepage — visual refinement and official links', () 
     expect(polish).toContain('@media(prefers-reduced-motion:reduce)');
     expect(polish).not.toMatch(/\/api\/|stripe|billing|\.app-shell|\.desktop-app/i);
     expect(homepage).toContain('class="nav-login" href="./sistema.html#portal"');
-    expect(homepage.indexOf('id="academy"')).toBeLessThan(homepage.indexOf('id="produtos"'));
+    expect(homepage.indexOf('id="academy"')).toBeGreaterThan(homepage.indexOf('id="produtos"'));
   });
 });

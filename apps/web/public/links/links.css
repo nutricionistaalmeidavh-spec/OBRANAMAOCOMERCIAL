@@ -273,3 +273,198 @@ h1 em { font-style: normal; color: var(--purple); }
   .diagnostic-callout { padding: 18px; border-radius: 19px; }
   .diagnostic-callout h2 { font-size: 19px; }
 }
+
+/* Vitrine direta: os sistemas mais procurados, cada um indo ao anúncio no Mercado Livre. */
+.products { width: min(680px, 100%); margin: 25px auto 0; display: grid; gap: 12px; }
+.section-label {
+  margin: 0 0 2px 4px; font-size: 11px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: #c7b5ec;
+}
+.product-card {
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+  gap: 18px; min-height: 96px; padding: 18px 22px; border-radius: 22px; cursor: pointer;
+  border: 1px solid rgba(205, 190, 234, .3);
+  background: linear-gradient(112deg, rgba(221, 216, 255, .12), rgba(141, 137, 175, .065) 53%, rgba(199, 174, 243, .04));
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 15px 48px rgba(0,0,0,.16), inset 0 1px rgba(255,255,255,.10);
+  transition: transform .3s var(--ease), border-color .25s, background .25s;
+}
+.product-card .card-icon { width: 56px; height: 56px; }
+.product-card:hover { transform: translateY(-2px); border-color: rgba(195, 157, 255, .63); }
+.product-card:active { transform: translateY(0); }
+.product-cta {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 15px;
+  border-radius: 12px; border: 1px solid rgba(255, 230, 0, .42);
+  background: rgba(255, 230, 0, .08); color: #fff1a6;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  transition: background .2s, border-color .2s;
+}
+.product-card:hover .product-cta { background: rgba(255, 230, 0, .16); border-color: rgba(255, 230, 0, .7); }
+.whatsapp-cta {
+  width: min(680px, 100%); min-height: 54px; margin-top: 14px;
+  display: flex; justify-content: center; align-items: center; gap: 11px;
+  padding: 14px 18px; border-radius: 16px;
+  border: 1px solid rgba(37, 211, 102, .55); background: rgba(37, 211, 102, .14);
+  color: #dfffe9; font-size: 15px; font-weight: 700;
+  transition: background .2s, border-color .2s;
+}
+.whatsapp-cta:hover { background: rgba(37, 211, 102, .24); border-color: #25d366; }
+.whatsapp-cta svg { width: 22px; height: 22px; }
+.destinations .link-card { min-height: 88px; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .product-card { background: #1d1b2c; }
+}
+@media (forced-colors: active) {
+  .product-card, .whatsapp-cta, .product-cta { border: 1px solid CanvasText; }
+}
+@media (max-width: 600px) {
+  /* Título mais curto no celular para os produtos aparecerem sem rolar. */
+  main { padding-top: 18px; }
+  .intro { min-height: 0; padding: 24px 22px; }
+  h1 { font-size: clamp(26px, 7vw, 34px); }
+  .products { margin-top: 16px; gap: 10px; }
+  .product-card { grid-template-columns: auto 1fr; gap: 12px 13px; padding: 15px; border-radius: 19px; }
+  .product-card .card-icon { width: 48px; height: 48px; }
+  .product-cta { grid-column: 1 / -1; justify-content: center; width: 100%; }
+  .destinations .link-card { min-height: 76px; }
+}
+
+/* Prova social: números reais e depoimentos anonimizados, sem nomes de clientes. */
+.proof { width: min(680px, 100%); margin: 22px auto 0; display: grid; gap: 10px; }
+.proof-stat { margin: 0 0 2px 4px; font-size: 14px; color: #cfcadf; }
+.proof-stat strong { color: #fff; font-weight: 700; }
+.proof-quote {
+  margin: 0; padding: 16px 20px; border-radius: 18px;
+  border: 1px solid rgba(205, 190, 234, .18); background: rgba(225, 223, 255, .04);
+}
+.proof-quote blockquote { margin: 0; font-size: 14px; line-height: 1.55; color: #e9e6f3; }
+.proof-quote figcaption { margin-top: 8px; font-size: 12px; color: #a9a4bd; }
+.proof-quote figcaption::before { content: "— "; }
+@media (max-width: 600px) {
+  .proof-quote { padding: 14px 16px; }
+  .proof-quote blockquote { font-size: 13px; }
+}
+
+/* ===== Hierarquia (12/2026) =====
+   1º produtos prontos (um painel só), 2º sistema sob medida (destaque de cor),
+   3º prova social (texto leve), 4º atalhos secundários (linhas discretas). */
+
+/* Nível 0: título menor, para os produtos subirem. */
+.intro { min-height: 220px; }
+h1 { font-size: clamp(30px, 4vw, 46px); }
+
+/* Nível 1: um único painel com os três produtos em linhas. */
+.products {
+  gap: 0; padding: 8px 8px 6px; border-radius: 24px;
+  border: 1px solid rgba(205, 190, 234, .3);
+  background: linear-gradient(112deg, rgba(221, 216, 255, .1), rgba(141, 137, 175, .05));
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 18px 54px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.08);
+}
+.products .section-label { margin: 10px 0 6px 16px; }
+.product-card {
+  min-height: 0; padding: 14px 14px; border: 0; border-radius: 16px;
+  background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.product-card + .product-card { border-top: 1px solid rgba(205, 190, 234, .13); border-radius: 0 0 16px 16px; }
+.product-card:hover { transform: none; background: rgba(255, 255, 255, .045); }
+.product-card .card-icon { width: 46px; height: 46px; border-radius: 14px; }
+.product-card .card-icon svg { width: 22px; height: 22px; }
+.product-card .card-copy strong { font-size: 18px; }
+.product-card .card-copy small { font-size: 12.5px; }
+.product-cta { min-height: 40px; padding: 8px 13px; font-size: 12px; }
+
+/* Nível 2: sob medida com cor própria e botão sólido. */
+.diagnostic-callout {
+  margin-top: 16px;
+  border-color: rgba(190, 150, 255, .55);
+  background: linear-gradient(135deg, rgba(124, 82, 214, .42), rgba(56, 36, 104, .38) 55%, rgba(19, 21, 33, .85));
+  box-shadow: 0 18px 50px rgba(70, 40, 140, .25);
+}
+.diagnostic-callout-kicker { color: #e2d3ff; }
+.diagnostic-callout-link { background: #f4efff; color: #2a1b4d; border-color: #f4efff; }
+.diagnostic-callout-link:hover { background: #fff; border-color: #fff; }
+
+/* Nível 3: prova social em texto, sem caixas. */
+.proof { margin-top: 30px; gap: 14px; }
+.proof .section-label { margin-left: 2px; }
+.proof-stat { margin-left: 2px; }
+.proof-quote { padding: 2px 0 2px 16px; border: 0; border-left: 2px solid rgba(169, 138, 255, .55); border-radius: 0; background: none; }
+.proof-quote blockquote { font-size: 14px; color: #dcd8e8; }
+
+/* Nível 4: atalhos secundários em linhas finas. */
+.destinations { margin-top: 30px; gap: 8px; }
+.destinations .link-card {
+  min-height: 0; padding: 12px 16px; gap: 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, .025); border-color: rgba(205, 190, 234, .16); box-shadow: none;
+}
+.destinations .link-card:hover { transform: none; background: rgba(255, 255, 255, .06); }
+.destinations .card-icon { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; }
+.destinations .card-icon svg { width: 18px; height: 18px; }
+.destinations .card-copy strong { font-size: 15px; }
+.destinations .card-copy small { font-size: 12px; }
+.destinations .card-arrow { flex: 0 0 28px; width: 28px; height: 28px; font-size: 14px; }
+.whatsapp-cta {
+  min-height: 48px; margin-top: 8px; justify-content: flex-start; padding: 12px 16px;
+  border-radius: 14px; font-size: 15px; font-weight: 650;
+  border-color: rgba(37, 211, 102, .35); background: rgba(37, 211, 102, .07);
+}
+.whatsapp-cta svg { width: 20px; height: 20px; margin-left: 8px; margin-right: 14px; }
+.social-nav { margin-top: 18px; }
+
+@media (max-width: 600px) {
+  .intro { padding: 22px 20px; }
+  h1 { font-size: clamp(25px, 6.6vw, 32px); }
+  .products { padding: 6px 6px 4px; border-radius: 20px; }
+  .product-card { grid-template-columns: auto 1fr; padding: 13px 10px; }
+  .intro { min-height: 0; }
+  .product-cta { grid-column: 2; justify-self: start; width: auto; min-height: 38px; padding: 7px 12px; }
+  .diagnostic-callout { padding: 18px; }
+  .destinations .link-card { min-height: 0; padding: 11px 12px; }
+}
+
+/* ===== Computador: grade de 6 colunas usando a largura toda =====
+   Linha 1 título · Linha 2 três produtos lado a lado · Linha 3 sob medida | prova social
+   · Linha 4 atalhos. No celular nada muda. */
+@media (min-width: 961px) {
+  main {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 18px; row-gap: 18px; align-items: start; align-content: start;
+    padding: clamp(24px, 4vh, 44px) 0 clamp(28px, 5vh, 52px);
+  }
+  main > *, main > .products, main > .diagnostic-callout, main > .proof, main > .destinations, main > .whatsapp-cta { width: 100%; max-width: none; margin: 0; }
+  .intro { grid-column: 1 / -1; min-height: 0; padding: 40px 52px; }
+  .hero-copy { width: 70%; max-width: none; }
+  h1 { max-width: none; font-size: clamp(34px, 3.6vw, 46px); }
+  h1 br { display: none; }
+  h1 em { display: block; }
+  .hero-art { transform: scale(.7); transform-origin: right bottom; right: 10px; bottom: -30px; }
+
+  .products {
+    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0; padding: 10px;
+  }
+  .products .section-label { grid-column: 1 / -1; margin: 8px 0 6px 14px; }
+  .product-card {
+    grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; align-items: start;
+    gap: 14px; padding: 22px; border-radius: 16px; height: 100%;
+  }
+  .product-card + .product-card { border-top: 0; border-left: 1px solid rgba(205, 190, 234, .13); border-radius: 16px; }
+  .product-card .card-copy { grid-column: 1; }
+  .product-card .card-copy small { font-size: 13px; }
+  .product-cta { grid-column: 1; grid-row: 3; justify-self: stretch; justify-content: center; margin-top: 4px; }
+
+  .diagnostic-callout {
+    grid-column: 1 / 4; align-self: stretch; grid-template-columns: 1fr;
+    align-content: center; gap: 18px; padding: 30px 32px;
+  }
+  .diagnostic-callout h2 { font-size: 26px; max-width: 420px; }
+  .diagnostic-callout-link { justify-self: start; padding: 14px 20px; font-size: 13px; }
+
+  .proof { grid-column: 4 / -1; align-self: stretch; margin: 0; padding: 22px 4px 4px 14px; gap: 12px; }
+
+  .destinations { grid-column: 1 / 5; grid-template-columns: 1fr 1fr; gap: 18px; margin: 6px 0 0; }
+  .whatsapp-cta { grid-column: 5 / -1; align-self: stretch; margin: 6px 0 0; justify-content: center; }
+  .social-nav { grid-column: 1 / -1; margin: 4px 0 0; }
+}

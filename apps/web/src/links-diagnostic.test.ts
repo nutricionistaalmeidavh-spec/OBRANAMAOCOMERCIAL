@@ -8,33 +8,35 @@ describe('Central ArtiSys /links e Diagnóstico Gratuito atual',()=>{
  const css=read('../public/links/diagnostico/diagnostico.css');
  const attribution=read('../public/links/diagnostic-attribution.js');
  it('mantém diagnóstico, vitrine de sistemas e Mercado Livre na Central',()=>{
-   expect(links).toContain('href="/links/diagnostico/"');
+   expect(links).toMatch(/class="diagnostic-callout-link" href="https:\/\/wa\.me\/5516982338805\?text=[^"]+sob%20medida[^"]*" target="_blank"/);
    expect(links).toContain('data-link-id="diagnostico"');
    const nav=links.split('<nav class="destinations"')[1]?.split('</nav>')[0]||'';
    const ids=[...nav.matchAll(/class="link-card[^"]*"[^>]+data-link-id="([^"]+)"/g)].map(x=>x[1]);
-   expect(ids).toEqual(['sistemas','mercado-livre']);
+   expect(ids).toEqual(['mercado-livre','sistemas']);
    expect((links.match(/data-link-id="diagnostico"/g)||[])).toHaveLength(1);
  });
- it('exibe diagnóstico compacto após os demais cards e antes dos canais sociais',()=>{
+ it('exibe a avaliação sob medida logo após os produtos e antes dos canais sociais',()=>{
    const diagnosticIndex=links.indexOf('class="diagnostic-callout"');
    const systemsIndex=links.indexOf('data-link-id="sistemas"');
    const socialIndex=links.indexOf('class="social-nav"');
    expect(diagnosticIndex).toBeGreaterThan(0);
-   const marketIndex=links.indexOf('data-link-id="mercado-livre"');
-   expect(marketIndex).toBeGreaterThan(systemsIndex);
-   expect(diagnosticIndex).toBeGreaterThan(marketIndex);
+   const productsIndex=links.indexOf('class="products"');
+   expect(diagnosticIndex).toBeGreaterThan(productsIndex);
+   expect(systemsIndex).toBeGreaterThan(diagnosticIndex);
    expect(socialIndex).toBeGreaterThan(diagnosticIndex);
    const callout=links.split('class="diagnostic-callout"')[1]?.split('</section>')[0]||'';
    expect(callout).not.toContain('<p>');
-   expect(callout).toContain('Iniciar diagnóstico gratuito');
+   expect(callout).toContain('Pedir orçamento no WhatsApp');
    const motion=read('../public/links/links-motion.js');
    expect(motion).toContain('reveal(".diagnostic-callout"');
    expect(motion).toContain('destinationCards.forEach');
    expect(motion.indexOf('reveal(".diagnostic-callout"')).toBeGreaterThan(motion.indexOf('destinationCards.forEach'));
    expect(motion).toContain('prefers-reduced-motion: reduce');
  });
- it('transfere a origem do TikTok e UTM para o único formulário rápido',()=>{
-   expect(links).toContain('src="/links/diagnostic-attribution.js" defer');
+ it('mantém o formulário rápido com UTM sem reescrever o link de WhatsApp da Central',()=>{
+   // A Central agora leva o pedido sob medida direto ao WhatsApp: o script que reescreve
+   // o href para o formulário não pode rodar na /links, senão quebra o link do wa.me.
+   expect(links).not.toContain('diagnostic-attribution.js');
    expect(attribution).toContain('data-link-id="diagnostico"');
    expect(attribution).toContain('destination.searchParams.set(key, value.slice(0,120))');
    for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','video_tiktok'])
