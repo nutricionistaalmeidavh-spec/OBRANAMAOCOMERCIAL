@@ -294,9 +294,12 @@ h1 em { font-style: normal; color: var(--purple); }
 .product-card:active { transform: translateY(0); }
 .product-cta {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 15px;
-  border-radius: 12px; background: #ffe600; color: #2d3277;
-  font-size: 12px; font-weight: 750; white-space: nowrap;
+  border-radius: 12px; border: 1px solid rgba(255, 230, 0, .42);
+  background: rgba(255, 230, 0, .08); color: #fff1a6;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  transition: background .2s, border-color .2s;
 }
+.product-card:hover .product-cta { background: rgba(255, 230, 0, .16); border-color: rgba(255, 230, 0, .7); }
 .whatsapp-cta {
   width: min(680px, 100%); min-height: 54px; margin-top: 14px;
   display: flex; justify-content: center; align-items: center; gap: 11px;
