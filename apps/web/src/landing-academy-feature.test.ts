@@ -70,6 +70,8 @@ describe('ArtiSys homepage — Academy and systems without retired DevKitTools',
       expect(styles).toContain(token);
     }
     expect(styles).not.toMatch(/(\/api\/|stripe|oauth|checkout|\.app-shell)/i);
-    expect(seo).toContain("title: 'ArtiSys | Academy e sistemas para empresas'");
+    // Academy oculta (12/2026): título e descrição da home falam só dos sistemas.
+    expect(seo).toContain("title: 'ArtiSys | Sistemas prontos e sob medida para empresas'");
+    expect(seo).not.toContain('Conheça a ArtiSys Academy e os sistemas');
   });
 });

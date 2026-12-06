@@ -152,15 +152,15 @@ export const artisysSeoConfig = defineSeoConfig({
       path: '/links',
       canonical: 'https://artisys.dev/links/',
       title: 'Central ArtiSys | Sistemas e canais oficiais',
-      description: 'Explore os sistemas ArtiSys, faça um diagnóstico gratuito e encontre nossos canais oficiais no TikTok e WhatsApp.',
+      description: 'Sistemas ArtiSys no Mercado Livre, orçamento de sistema sob medida e canais oficiais no TikTok e WhatsApp.',
       schemaType: 'WebPage',
       changeFrequency: 'monthly',
       priority: 0.65
     },
     {
       path: '/',
-      title: 'ArtiSys | Academy e sistemas para empresas',
-      description: 'Conheça a ArtiSys Academy e os sistemas prontos para empresas, com soluções comerciais e personalizadas.',
+      title: 'ArtiSys | Sistemas prontos e sob medida para empresas',
+      description: 'Sistemas prontos para obras, barbearias, oficinas e outras rotinas, com mais de 120 vendas no Mercado Livre, e sistemas sob medida para a sua empresa.',
       schemaType: 'WebPage',
       changeFrequency: 'weekly',
       priority: 1
