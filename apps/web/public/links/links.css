@@ -423,3 +423,48 @@ h1 { font-size: clamp(30px, 4vw, 46px); }
   .diagnostic-callout { padding: 18px; }
   .destinations .link-card { min-height: 0; padding: 11px 12px; }
 }
+
+/* ===== Computador: grade de 6 colunas usando a largura toda =====
+   Linha 1 título · Linha 2 três produtos lado a lado · Linha 3 sob medida | prova social
+   · Linha 4 atalhos. No celular nada muda. */
+@media (min-width: 961px) {
+  main {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+    column-gap: 18px; row-gap: 18px; align-items: start; align-content: start;
+    padding: clamp(24px, 4vh, 44px) 0 clamp(28px, 5vh, 52px);
+  }
+  main > *, main > .products, main > .diagnostic-callout, main > .proof, main > .destinations, main > .whatsapp-cta { width: 100%; max-width: none; margin: 0; }
+  .intro { grid-column: 1 / -1; min-height: 0; padding: 40px 52px; }
+  .hero-copy { width: 70%; max-width: none; }
+  h1 { max-width: none; font-size: clamp(34px, 3.6vw, 46px); }
+  h1 br { display: none; }
+  h1 em { display: block; }
+  .hero-art { transform: scale(.7); transform-origin: right bottom; right: 10px; bottom: -30px; }
+
+  .products {
+    grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0; padding: 10px;
+  }
+  .products .section-label { grid-column: 1 / -1; margin: 8px 0 6px 14px; }
+  .product-card {
+    grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; align-items: start;
+    gap: 14px; padding: 22px; border-radius: 16px; height: 100%;
+  }
+  .product-card + .product-card { border-top: 0; border-left: 1px solid rgba(205, 190, 234, .13); border-radius: 16px; }
+  .product-card .card-copy { grid-column: 1; }
+  .product-card .card-copy small { font-size: 13px; }
+  .product-cta { grid-column: 1; grid-row: 3; justify-self: stretch; justify-content: center; margin-top: 4px; }
+
+  .diagnostic-callout {
+    grid-column: 1 / 4; align-self: stretch; grid-template-columns: 1fr;
+    align-content: center; gap: 18px; padding: 30px 32px;
+  }
+  .diagnostic-callout h2 { font-size: 26px; max-width: 420px; }
+  .diagnostic-callout-link { justify-self: start; padding: 14px 20px; font-size: 13px; }
+
+  .proof { grid-column: 4 / -1; align-self: stretch; margin: 0; padding: 22px 4px 4px 14px; gap: 12px; }
+
+  .destinations { grid-column: 1 / 5; grid-template-columns: 1fr 1fr; gap: 18px; margin: 6px 0 0; }
+  .whatsapp-cta { grid-column: 5 / -1; align-self: stretch; margin: 6px 0 0; justify-content: center; }
+  .social-nav { grid-column: 1 / -1; margin: 4px 0 0; }
+}
