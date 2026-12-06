@@ -81,6 +81,16 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect(html.indexOf('class="products"')).toBeLessThan(html.indexOf('class="destinations"'));
   });
 
+  it('mostra prova social anonimizada, sem nome de cliente', () => {
+    const proof = html.split('<section class="proof"')[1]?.split('</section>')[0] ?? '';
+    expect(proof).toContain('+120 vendas');
+    expect((proof.match(/<figure class="proof-quote">/g) ?? [])).toHaveLength(2);
+    expect(proof).toContain('Cliente do Obra na Mão');
+    for (const name of ['Josileine', 'Leandro', 'Prestes', 'França']) expect(proof).not.toContain(name);
+    expect(html.indexOf('class="proof"')).toBeGreaterThan(html.indexOf('class="products"'));
+    expect(html.indexOf('class="proof"')).toBeLessThan(html.indexOf('class="whatsapp-cta"'));
+  });
+
   it('usa composição glass premium sem textos acima ou abaixo do título', () => {
     const hero = html.split('<section class="intro"')[1]?.split('</section>')[0] ?? '';
     expect(hero).toContain('id="page-title"');

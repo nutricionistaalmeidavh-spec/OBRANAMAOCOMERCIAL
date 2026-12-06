@@ -328,3 +328,19 @@ h1 em { font-style: normal; color: var(--purple); }
   .product-cta { grid-column: 1 / -1; justify-content: center; width: 100%; }
   .destinations .link-card { min-height: 76px; }
 }
+
+/* Prova social: números reais e depoimentos anonimizados, sem nomes de clientes. */
+.proof { width: min(680px, 100%); margin: 22px auto 0; display: grid; gap: 10px; }
+.proof-stat { margin: 0 0 2px 4px; font-size: 14px; color: #cfcadf; }
+.proof-stat strong { color: #fff; font-weight: 700; }
+.proof-quote {
+  margin: 0; padding: 16px 20px; border-radius: 18px;
+  border: 1px solid rgba(205, 190, 234, .18); background: rgba(225, 223, 255, .04);
+}
+.proof-quote blockquote { margin: 0; font-size: 14px; line-height: 1.55; color: #e9e6f3; }
+.proof-quote figcaption { margin-top: 8px; font-size: 12px; color: #a9a4bd; }
+.proof-quote figcaption::before { content: "— "; }
+@media (max-width: 600px) {
+  .proof-quote { padding: 14px 16px; }
+  .proof-quote blockquote { font-size: 13px; }
+}
