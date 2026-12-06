@@ -15,7 +15,11 @@ describe('ArtiSys homepage — Academy and systems without retired DevKitTools',
     // Sem turma aberta, a Academy saiu do topo do hero (12/2026) para os sistemas virem primeiro.
     expect(landing).not.toContain('class="academy-hero-pill"');
     expect(landing).toContain('class="academy-feature-link" href="/academy"');
-    expect(landing).toContain('<a href="/academy">ArtiSys Academy</a>');
+    // Academy oculta por enquanto (12/2026): links e seção ficam no HTML com hidden, prontos para reabrir.
+    expect(landing).toContain('<a href="/academy" hidden>ArtiSys Academy</a>');
+    expect(landing).toContain('<a class="nav-academy" href="/academy" hidden>');
+    expect(landing).toContain('<section class="academy-feature container" id="academy" hidden');
+    expect(read('./artisys-home-section-polish.css')).toContain('.academy-feature[hidden],.header .nav-academy[hidden],.footer-links a[hidden]{display:none!important}');
     expect(landing).not.toContain('href="https://artisys.dev/" class="academy-feature-link"');
   });
 
