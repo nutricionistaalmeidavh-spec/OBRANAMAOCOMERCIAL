@@ -9,8 +9,8 @@ describe('public ArtiSys landing — conversion and access guardrails', () => {
   it('preserves Obra na Mão access in the header, independently of the mobile menu', () => {
     const access = landing.match(/<a class="nav-login"[^>]+>/)?.[0] ?? '';
     expect(access).toContain('href="./sistema.html#portal"');
-    expect(access).toContain('aria-label="Acessar sistema Obra na Mão"');
-    expect(landing).toContain('class="nav-login-mobile">Acessar sistema');
+    expect(access).toContain('aria-label="Área do cliente: acessar o sistema Obra na Mão"');
+    expect(landing).toContain('class="nav-login-mobile">Área do cliente');
     expect(landing).toContain('https://wa.me/5516982338805?text=');
     expect(landing.match(/https:\/\/wa\.me\/5516982338805\?text=/g)).toHaveLength(2);
     expect(landing).not.toContain('5516999999999');
@@ -25,9 +25,8 @@ describe('public ArtiSys landing — conversion and access guardrails', () => {
     expect(landing).toContain('id="products-title"');
     expect(landing).toContain('class="button primary" href="/sistemas/"');
     expect(landing).toContain('class="button secondary" href="#contato"');
-    for (const slug of ['obra-na-mao','pdv-artisys','nutridesk']) {
-      expect(landing).toContain(`href="/sistemas/${slug}/"`);
-    }
+    expect(landing).toContain('href="/sistemas/obra-na-mao/"');
+    expect(landing).toContain('href="/oficina/"');
   });
 
   it('displays systems in a compact, linked list matching the DevKit structure', () => {
@@ -38,9 +37,11 @@ describe('public ArtiSys landing — conversion and access guardrails', () => {
     expect(section).toContain('class="product-list-body"');
     expect(section).not.toContain('product-feature-grid');
     expect(section.match(/class="product-list-item"/g)).toHaveLength(3);
-    for (const slug of ['obra-na-mao', 'pdv-artisys', 'nutridesk']) {
-      expect(section).toContain(`class="product-list-item" href="/sistemas/${slug}/"`);
-    }
+    // Destaques alinhados com a Central /links: Obra na Mão, Barbearia (Mercado Livre) e Oficina.
+    expect(section).toContain('class="product-list-item" href="/sistemas/obra-na-mao/"');
+    expect(section).toMatch(/class="product-list-item" href="https:\/\/lista\.mercadolivre\.com\.br\/[^"]+" target="_blank" rel="noopener noreferrer"/);
+    expect(section).toContain('class="product-list-item" href="/oficina/"');
+    expect(section).not.toContain('PDV ArtiSys');
     expect(section).toContain('href="/sistemas/"');
     for (const category of ['agro', 'negocios', 'saude']) {
       expect(section).toContain(`href="/sistemas/${category}/"`);
@@ -66,7 +67,7 @@ describe('public ArtiSys landing — conversion and access guardrails', () => {
     expect(landing).toContain('MH Hidráulica LTDA');
     expect(landing).toContain('Ribeirão Preto, SP');
     expect(landing).toContain('class="proof-evidence"');
-    for (const label of ['+50','Sistemas vendidos','Sistemas em uso real']) expect(landing).toContain(label);
+    for (const label of ['+120','Vendas no Mercado Livre','Cliente do Obra na Mão']) expect(landing).toContain(label);
     expect(landing).not.toContain('class="proof-case"');
     expect(landing).not.toContain('id="processo"');
     expect(landing).not.toContain('class="proof-process"');
@@ -103,8 +104,7 @@ describe('public ArtiSys landing — conversion and access guardrails', () => {
    expect(landing).toContain('MH Hidráulica LTDA');
    expect(landing).toContain('Conhecer sistemas prontos');
    expect(landing).toContain('href="/sistemas/obra-na-mao/"');
-   expect(landing).toContain('href="/sistemas/pdv-artisys/"');
-   expect(landing).toContain('href="/sistemas/nutridesk/"');
+   expect(landing).toContain('href="/oficina/"');
    expect(clarity).not.toContain('/v1/');
    expect(clarity).not.toContain('oauth');
  });

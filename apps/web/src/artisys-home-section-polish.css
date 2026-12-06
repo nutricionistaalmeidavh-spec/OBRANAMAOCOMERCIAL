@@ -314,3 +314,7 @@
 @media(prefers-reduced-motion:reduce){
   .footer-links a{transition:none}
 }
+
+/* Área do cliente: link discreto, o destaque do topo fica com os sistemas. */
+.header .nav-login{background:transparent;border-color:rgba(169,184,206,.28);color:#c9d3e3;font-weight:550}
+.header .nav-login:hover{background:rgba(255,255,255,.06);border-color:rgba(169,184,206,.5);color:#fff}
