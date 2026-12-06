@@ -344,3 +344,82 @@ h1 em { font-style: normal; color: var(--purple); }
   .proof-quote { padding: 14px 16px; }
   .proof-quote blockquote { font-size: 13px; }
 }
+
+/* ===== Hierarquia (12/2026) =====
+   1º produtos prontos (um painel só), 2º sistema sob medida (destaque de cor),
+   3º prova social (texto leve), 4º atalhos secundários (linhas discretas). */
+
+/* Nível 0: título menor, para os produtos subirem. */
+.intro { min-height: 220px; }
+h1 { font-size: clamp(30px, 4vw, 46px); }
+
+/* Nível 1: um único painel com os três produtos em linhas. */
+.products {
+  gap: 0; padding: 8px 8px 6px; border-radius: 24px;
+  border: 1px solid rgba(205, 190, 234, .3);
+  background: linear-gradient(112deg, rgba(221, 216, 255, .1), rgba(141, 137, 175, .05));
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 18px 54px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.08);
+}
+.products .section-label { margin: 10px 0 6px 16px; }
+.product-card {
+  min-height: 0; padding: 14px 14px; border: 0; border-radius: 16px;
+  background: transparent; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.product-card + .product-card { border-top: 1px solid rgba(205, 190, 234, .13); border-radius: 0 0 16px 16px; }
+.product-card:hover { transform: none; background: rgba(255, 255, 255, .045); }
+.product-card .card-icon { width: 46px; height: 46px; border-radius: 14px; }
+.product-card .card-icon svg { width: 22px; height: 22px; }
+.product-card .card-copy strong { font-size: 18px; }
+.product-card .card-copy small { font-size: 12.5px; }
+.product-cta { min-height: 40px; padding: 8px 13px; font-size: 12px; }
+
+/* Nível 2: sob medida com cor própria e botão sólido. */
+.diagnostic-callout {
+  margin-top: 16px;
+  border-color: rgba(190, 150, 255, .55);
+  background: linear-gradient(135deg, rgba(124, 82, 214, .42), rgba(56, 36, 104, .38) 55%, rgba(19, 21, 33, .85));
+  box-shadow: 0 18px 50px rgba(70, 40, 140, .25);
+}
+.diagnostic-callout-kicker { color: #e2d3ff; }
+.diagnostic-callout-link { background: #f4efff; color: #2a1b4d; border-color: #f4efff; }
+.diagnostic-callout-link:hover { background: #fff; border-color: #fff; }
+
+/* Nível 3: prova social em texto, sem caixas. */
+.proof { margin-top: 30px; gap: 14px; }
+.proof .section-label { margin-left: 2px; }
+.proof-stat { margin-left: 2px; }
+.proof-quote { padding: 2px 0 2px 16px; border: 0; border-left: 2px solid rgba(169, 138, 255, .55); border-radius: 0; background: none; }
+.proof-quote blockquote { font-size: 14px; color: #dcd8e8; }
+
+/* Nível 4: atalhos secundários em linhas finas. */
+.destinations { margin-top: 30px; gap: 8px; }
+.destinations .link-card {
+  min-height: 0; padding: 12px 16px; gap: 14px; border-radius: 14px;
+  background: rgba(255, 255, 255, .025); border-color: rgba(205, 190, 234, .16); box-shadow: none;
+}
+.destinations .link-card:hover { transform: none; background: rgba(255, 255, 255, .06); }
+.destinations .card-icon { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; }
+.destinations .card-icon svg { width: 18px; height: 18px; }
+.destinations .card-copy strong { font-size: 15px; }
+.destinations .card-copy small { font-size: 12px; }
+.destinations .card-arrow { flex: 0 0 28px; width: 28px; height: 28px; font-size: 14px; }
+.whatsapp-cta {
+  min-height: 48px; margin-top: 8px; justify-content: flex-start; padding: 12px 16px;
+  border-radius: 14px; font-size: 15px; font-weight: 650;
+  border-color: rgba(37, 211, 102, .35); background: rgba(37, 211, 102, .07);
+}
+.whatsapp-cta svg { width: 20px; height: 20px; margin-left: 8px; margin-right: 14px; }
+.social-nav { margin-top: 18px; }
+
+@media (max-width: 600px) {
+  .intro { padding: 22px 20px; }
+  h1 { font-size: clamp(25px, 6.6vw, 32px); }
+  .products { padding: 6px 6px 4px; border-radius: 20px; }
+  .product-card { grid-template-columns: auto 1fr; padding: 13px 10px; }
+  .intro { min-height: 0; }
+  .product-cta { grid-column: 2; justify-self: start; width: auto; min-height: 38px; padding: 7px 12px; }
+  .diagnostic-callout { padding: 18px; }
+  .destinations .link-card { min-height: 0; padding: 11px 12px; }
+}
