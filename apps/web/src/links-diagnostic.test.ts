@@ -12,25 +12,27 @@ describe('Central ArtiSys /links e Diagnóstico Gratuito atual',()=>{
    expect(links).toContain('data-link-id="diagnostico"');
    const nav=links.split('<nav class="destinations"')[1]?.split('</nav>')[0]||'';
    const ids=[...nav.matchAll(/class="link-card[^"]*"[^>]+data-link-id="([^"]+)"/g)].map(x=>x[1]);
-   expect(ids).toEqual(['mercado-livre','sistemas']);
+   expect(ids).toEqual(['sistemas']);
    expect((links.match(/data-link-id="diagnostico"/g)||[])).toHaveLength(1);
  });
- it('exibe a avaliação sob medida logo após os produtos e antes dos canais sociais',()=>{
+ it('exibe o sob medida logo após o título, antes dos sistemas prontos e dos canais sociais',()=>{
    const diagnosticIndex=links.indexOf('class="diagnostic-callout"');
    const systemsIndex=links.indexOf('data-link-id="sistemas"');
    const socialIndex=links.indexOf('class="social-nav"');
    expect(diagnosticIndex).toBeGreaterThan(0);
    const productsIndex=links.indexOf('class="products"');
-   expect(diagnosticIndex).toBeGreaterThan(productsIndex);
+   expect(diagnosticIndex).toBeLessThan(productsIndex);
+   expect(diagnosticIndex).toBeGreaterThan(links.indexOf('class="intro"'));
    expect(systemsIndex).toBeGreaterThan(diagnosticIndex);
    expect(socialIndex).toBeGreaterThan(diagnosticIndex);
    const callout=links.split('class="diagnostic-callout"')[1]?.split('</section>')[0]||'';
    expect(callout).not.toContain('<p>');
+   expect(callout).toContain('PARA EMPRESAS');
    expect(callout).toContain('Pedir orçamento no WhatsApp');
    const motion=read('../public/links/links-motion.js');
    expect(motion).toContain('reveal(".diagnostic-callout"');
    expect(motion).toContain('destinationCards.forEach');
-   expect(motion.indexOf('reveal(".diagnostic-callout"')).toBeGreaterThan(motion.indexOf('destinationCards.forEach'));
+   expect(motion.indexOf('reveal(".diagnostic-callout"')).toBeLessThan(motion.indexOf('destinationCards.forEach'));
    expect(motion).toContain('prefers-reduced-motion: reduce');
  });
  it('mantém o formulário rápido com UTM sem reescrever o link de WhatsApp da Central',()=>{
