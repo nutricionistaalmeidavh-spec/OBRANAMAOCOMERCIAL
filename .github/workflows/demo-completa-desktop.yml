@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   capture:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -18,8 +18,18 @@ jobs:
       - name: Instalar e compilar desktop
         working-directory: apps/desktop
         run: |
-          npm install --workspaces=false --no-audit --no-fund
+          npm install --workspaces=false --no-audit --no-fund --ignore-scripts=false
+          npm run lint
+          npm test
           npm run build
+          if ! test -x node_modules/electron/dist/electron; then
+            npm rebuild electron --ignore-scripts=false --foreground-scripts
+          fi
+          if ! test -x node_modules/electron/dist/electron; then
+            node node_modules/electron/install.js
+          fi
+          test -x node_modules/electron/dist/electron
+          node -p "require('electron')"
       - name: Instalar Playwright e FFmpeg
         run: |
           npm install --prefix qa/runtime --no-audit --no-fund
@@ -32,8 +42,12 @@ jobs:
           ARTISYS_QA: '1'
           OBRA_NA_MAO_DATA_DIR: ${{ runner.temp }}/obranamao-video-demo
         run: |
+          set -o pipefail
           mkdir -p demo-output
-          xvfb-run -a -s "-screen 0 1920x1080x24" node qa/runtime/full-demo-capture.mjs
+          test -x apps/desktop/node_modules/electron/dist/electron
+          ldd apps/desktop/node_modules/electron/dist/electron > demo-output/electron-libraries.txt
+          ! grep -q "not found" demo-output/electron-libraries.txt
+          xvfb-run -a -s "-screen 0 1920x1080x24" node qa/runtime/full-demo-capture.mjs 2>&1 | tee demo-output/capture.log
       - name: Gerar versao 2x e validar duracoes
         if: always()
         run: |
