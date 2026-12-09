@@ -166,8 +166,20 @@ for (const product of catalog.products) {
     assert.match(page, /<meta property="og:title"/i);
     assert.match(page, /<meta name="twitter:card"/i);
     assert.match(page, /<script type="application\/ld\+json">/i);
-    assert.match(page, /class="product-hero(?: product-hero--pdv)?"/i);
+    if (product.slug !== 'obra-na-mao') assert.match(page, /class="product-hero(?: product-hero--pdv)?"/i);
     assert.match(page, /data-product-cta/i);
+    if (product.slug === 'obra-na-mao') {
+      assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');
+      for (const shot of ['painel', 'obras-zoom', 'rdo-zoom', 'estoque-zoom', 'dre-zoom', 'painel-zoom']) {
+        assert.ok(page.includes(`/sistemas/obra-na-mao-media/${shot}.webp`), 'Obra na Mão real screenshot missing: ' + shot);
+        assert.ok(existsSync(new URL(`sistemas/obra-na-mao-media/${shot}.webp`, publicRoot)), 'screenshot file missing: ' + shot);
+      }
+      assert.match(page, /dados de demonstração/, 'Honest QA screenshot labeling');
+      assert.match(page, /por ano/i, 'annual license is explicit');
+      assert.doesNotMatch(page, /pagamento único/i, 'Obra na Mão is an annual license');
+      assert.ok(page.includes(product.priceLabel), 'commercial price unchanged');
+      assert.doesNotMatch(page, /Os módulos operacionais mudam/, 'internal FAQ must not be public');
+    }
     if (product.slug === 'artisys-finance') {
       assert.match(page, /href="\.\.\/artisys-finance-gallery\.css"/, 'Finance has a dedicated scoped stylesheet');
       assert.match(page, /id="financeiro-em-acao"/, 'Finance includes real gallery');
@@ -207,6 +219,7 @@ for (const product of catalog.products) {
       assert.doesNotMatch(page, /pdv-artisys-gallery\.css|pdv-em-acao|pdv-photo|product-hero--pdv/, 'other product pages must remain unchanged');
     }
 
+    if (product.slug !== 'obra-na-mao') {
     assert.match(page, /<meta name="theme-color" content="#0d0a1d">/, 'shared theme-color');
     assert.match(page, /<link rel="stylesheet" href="\.\.\/product-page\.css">/, 'common generated stylesheet');
     assert.match(page, /family=Outfit/, 'brand typography');
@@ -215,6 +228,7 @@ for (const product of catalog.products) {
     assert.match(page, /<a class="back-link" href="\/sistemas\/">Todos os sistemas<\/a>/, 'catalogue back-link preserved');
     assert.match(page, /<a class="brand" href="\/" aria-label="ArtiSys, página inicial">/, 'home link preserved');
     assert.ok(page.includes(`<strong>${product.priceLabel}</strong>`), 'commercial price unchanged');
+    }
     assert.equal((page.match(/data-product-cta/g) || []).length, 2, 'both original CTA locations remain');
     assert.ok(page.includes(`href="${product.ctaHref}"`), 'the original call-to-action URL remains unchanged');
     assert.ok(page.includes(`>${product.ctaLabel}</a>`), 'CTA copy must remain unchanged');

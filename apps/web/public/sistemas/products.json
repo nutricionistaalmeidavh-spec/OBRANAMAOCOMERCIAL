@@ -128,16 +128,18 @@
       "slug": "obra-na-mao",
       "name": "Obra na Mão",
       "category": "Construção",
-      "type": "saas",
+      "type": "desktop",
       "status": "available",
       "pageMode": "individual",
       "priceLabel": "R$ 299,90",
-      "summary": "Gestão de obras, equipe, campo, RDO, administração e capacitação em uma operação integrada.",
+      "pricePeriod": "ano",
+      "summary": "RDO, estoque, medições e financeiro de cada obra em um só sistema. Licença anual.",
       "audience": "Empreiteiras, construtoras e equipes que precisam conectar operação de campo, gestão administrativa e capacitação.",
       "features": [
-        "Obra360 e rotina de campo",
-        "Gestão administrativa",
-        "Acesso web e mobile"
+        "Diário de obra (RDO) com PDF",
+        "Estoque e compras por obra",
+        "Medições e contas a receber",
+        "Financeiro e DRE por obra"
       ],
       "benefits": [
         "Conecta informações de campo e administração",
@@ -151,16 +153,16 @@
       ],
       "faq": [
         {
-          "question": "O Obra na Mão funciona pela web?",
-          "answer": "Sim. O produto possui acesso web e fluxos preparados para uso em diferentes telas."
+          "question": "Como funciona o pagamento?",
+          "answer": "É uma licença anual de R$ 299,90, sem mensalidade."
         },
         {
-          "question": "Quem já é cliente acessa por onde?",
-          "answer": "O botão “Já sou cliente” leva ao portal existente do Obra na Mão, sem alterar o fluxo de login atual."
+          "question": "Em que computador ele roda?",
+          "answer": "O sistema principal é um aplicativo para Windows, com complemento web para o celular."
         },
         {
-          "question": "Os módulos operacionais mudam por causa desta página?",
-          "answer": "Não. Esta página é apenas comercial e permanece separada de Obra360, Gestão, licenças e dados."
+          "question": "Já sou cliente. Por onde eu entro?",
+          "answer": "Pelo botão “Já sou cliente”, que leva ao portal do Obra na Mão."
         }
       ],
       "featured": true,
@@ -168,8 +170,8 @@
       "ctaHref": "https://pagamentos-artisys-central.nutricionistaalmeidavh.workers.dev/comprar?oferta=obra-na-mao",
       "accessHref": "/sistema.html#portal",
       "seo": {
-        "title": "Obra na Mão | Gestão integrada para obras e equipes",
-        "description": "Conheça o Obra na Mão: gestão de obras, campo, administração e capacitação em um ecossistema web integrado."
+        "title": "Obra na Mão | RDO, estoque e financeiro de obras",
+        "description": "Sistema de gestão de obras com RDO, estoque, medições e DRE por obra. Licença anual de R$ 299,90."
       },
       "checkoutOfferId": "obra-na-mao",
       "priceAmount": 299.9

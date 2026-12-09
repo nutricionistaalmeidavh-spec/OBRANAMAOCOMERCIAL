@@ -75,7 +75,7 @@
     dialogTitle.textContent = product.name;
     dialogSummary.textContent = product.summary;
     dialogType.textContent = typeLabel[product.type] || product.type;
-    dialogPrice.textContent = product.priceLabel;
+    dialogPrice.textContent = product.priceLabel + (product.pricePeriod ? '/' + product.pricePeriod : '');
     dialogFeatures.replaceChildren();
     const features = product.features || [];
     if (features.length) {
@@ -126,7 +126,7 @@
 
     const meta = element('div', 'product-meta');
     meta.appendChild(element('span', 'product-type', typeLabel[product.type] || product.type));
-    meta.appendChild(element('strong', 'product-price', product.priceLabel));
+    meta.appendChild(element('strong', 'product-price', product.priceLabel + (product.pricePeriod ? '/' + product.pricePeriod : '')));
     card.appendChild(meta);
 
     const actions = element('div', 'product-actions');

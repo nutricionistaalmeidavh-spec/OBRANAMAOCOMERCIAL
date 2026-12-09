@@ -1,3 +1,4 @@
+import { renderObraNaMaoPage } from './landings/obra-na-mao.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,6 +168,7 @@ function renderFinanceFeatures() {
 
 function renderProductPage(product) {
   const seo = buildPageSeo(artisysSeoConfig, `/sistemas/${product.slug}`);
+  if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
   const status = product.status === 'available' ? 'Disponível' : 'Integrado à Central';
   return `<!doctype html>
@@ -225,7 +227,7 @@ function renderCollectionCard(product) {
     <h3>${escapeHtml(product.name)}</h3>
     <p class="product-summary">${escapeHtml(product.summary)}</p>
     <ul class="dialog-features">${product.features.slice(0, 4).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-    <div class="product-meta"><span class="product-type">${escapeHtml(typeLabel(product.type))}</span><strong class="product-price">${escapeHtml(product.priceLabel)}</strong></div>
+    <div class="product-meta"><span class="product-type">${escapeHtml(typeLabel(product.type))}</span><strong class="product-price">${escapeHtml(product.priceLabel + (product.pricePeriod ? '/' + product.pricePeriod : ''))}</strong></div>
     <div class="product-actions"><a class="product-button" href="${escapeHtml(href)}"${externalAttrs(href)}>${escapeHtml(productDestinationLabel(product))}</a><a class="access-link" href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a></div>
   </article>`;
 }

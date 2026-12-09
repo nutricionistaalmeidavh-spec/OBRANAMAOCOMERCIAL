@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+import { handleProductShortcutRedirect } from './product-shortcut-redirect';
+
+describe('product shortcut redirect', () => {
+  it.each(['/obranamao', '/obranamao/', '/ObraNaMao', '/obra-na-mao'])('301 %s to the Obra na Mão page', (path) => {
+    const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?utm_source=tiktok'));
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/obra-na-mao/?utm_source=tiktok');
+  });
+  it('ignores other paths and non-GET', () => {
+    expect(handleProductShortcutRedirect(new Request('https://artisys.dev/sistemas/'))).toBeNull();
+    expect(handleProductShortcutRedirect(new Request('https://artisys.dev/obranamao', { method: 'POST' }))).toBeNull();
+  });
+});

@@ -1,0 +1,16 @@
+/** Short, memorable product URLs that would otherwise fall back to the SPA home. */
+const SHORTCUTS: Record<string, string> = {
+  '/obranamao': '/sistemas/obra-na-mao/',
+  '/obra-na-mao': '/sistemas/obra-na-mao/',
+};
+
+export function handleProductShortcutRedirect(request: Request): Response | null {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  const current = new URL(request.url);
+  const key = current.pathname.replace(/\/+$/, '').toLowerCase();
+  const path = SHORTCUTS[key];
+  if (!path) return null;
+  const target = new URL(path, current.origin);
+  target.search = current.search;
+  return Response.redirect(target.toString(), 301);
+}
