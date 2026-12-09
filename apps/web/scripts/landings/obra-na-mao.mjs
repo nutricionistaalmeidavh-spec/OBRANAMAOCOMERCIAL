@@ -4,12 +4,6 @@ const MEDIA = '/sistemas/obra-na-mao-media';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const pains = [
-  ['RDO no caderno ou no WhatsApp', 'O diário se perde, ninguém acha a foto e o cliente pede o relatório de três semanas atrás.'],
-  ['Material sumindo da obra', 'Comprou, chegou parcial, foi para outra obra e ninguém registrou o saldo.'],
-  ['Medição e financeiro em planilhas soltas', 'Você só descobre se a obra deu lucro quando ela já acabou.'],
-];
-
 const features = [
   ['rdo', 'Diário de obra (RDO)', 'Registre por dia a etapa, a equipe, os equipamentos, o clima, as ocorrências e os anexos. Saia com o PDF pronto para o cliente.'],
   ['estoque', 'Estoque por obra', 'Entradas, saídas e saldo de cada material por obra e etapa. Pedidos de compra, notas recebidas e importação de planilha.'],
@@ -20,7 +14,7 @@ const features = [
 ];
 
 const faq = [
-  ['O pagamento é mensal?', 'Não. É pagamento único, sem mensalidade.'],
+  ['Como funciona o pagamento?', 'É uma licença anual: você paga uma vez por ano, sem mensalidade. Dá menos de R$ 25 por mês.'],
   ['Em que computador ele roda?', 'O sistema principal é um aplicativo para Windows. Ele vem com um complemento web para acompanhar e registrar pelo celular.'],
   ['Funciona para mais de uma obra e mais de uma empresa?', 'Sim. Você cadastra várias obras e empresas, e cada tela filtra por empresa, obra e período.'],
   ['Consigo trazer o que eu já tenho em planilha?', 'Sim. Obras, materiais e outros cadastros podem ser importados por planilha.'],
@@ -61,10 +55,10 @@ export function renderObraNaMaoPage(product, { headTags }) {
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <p class="eyebrow">Obra na Mão · gestão de obras</p>
-          <h1 id="product-title">Sua obra sob controle, <em>do canteiro ao escritório.</em></h1>
-          <p class="lead">RDO, estoque, medições e financeiro de cada obra em um só sistema. Feito dentro de uma empresa de instalações que usa o sistema no dia a dia.</p>
-          <div class="hero-actions">${buy('Comprar por ' + product.priceLabel)}${access}</div>
-          <ul class="hero-points"><li>Pagamento único, sem mensalidade</li><li>Windows + acesso pelo celular</li><li>Várias obras e empresas</li></ul>
+          <h1 id="product-title">O RDO de hoje, o material que chegou e <em>quanto a obra já deu de lucro.</em></h1>
+          <p class="lead">Tudo na mesma tela. O Obra na Mão foi feito dentro de uma empresa de instalações hidráulicas, para resolver a bagunça de caderno, WhatsApp e planilha que toda obra tem.</p>
+          <div class="hero-actions">${buy('Comprar por ' + product.priceLabel + '/ano')}${access}</div>
+          <ul class="hero-points"><li>Licença anual, sem mensalidade</li><li>Windows + acesso pelo celular</li><li>Várias obras e empresas</li></ul>
         </div>
         <figure class="hero-shot">
           <a href="#telas"><img src="${MEDIA}/painel.webp" width="1440" height="900" alt="Painel de comando do Obra na Mão com receitas, despesas, resultado e status das obras." fetchpriority="high" decoding="async"></a>
@@ -73,11 +67,16 @@ export function renderObraNaMaoPage(product, { headTags }) {
       </div>
     </section>
 
-    <section class="band" aria-labelledby="dores-title">
+    <section class="band" aria-labelledby="dia-title">
       <div class="wrap">
-        <p class="kicker">Se isso acontece na sua obra</p>
-        <h2 id="dores-title">O problema não é falta de esforço. É informação espalhada.</h2>
-        <div class="pain-grid">${pains.map(([t, d]) => `<article class="pain"><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join('')}</div>
+        <p class="kicker">Um dia de obra com o Obra na Mão</p>
+        <h2 id="dia-title">Cada coisa lançada uma vez. Aparece em todo lugar que precisa.</h2>
+        <ol class="day">
+          <li><time>7h</time><div><h3>Encarregado abre o RDO</h3><p>Equipe, clima, etapa do dia e foto da frente de serviço. Pelo celular, no canteiro.</p></div></li>
+          <li><time>10h</time><div><h3>Chega o caminhão de material</h3><p>Entrada no estoque da obra a partir do pedido de compra. O saldo atualiza na hora, e a entrega parcial fica registrada.</p></div></li>
+          <li><time>15h</time><div><h3>Medição da etapa</h3><p>Você mede o que foi executado e o valor já vai para o contas a receber, com retenção calculada.</p></div></li>
+          <li><time>18h</time><div><h3>Você fecha o dia no escritório</h3><p>O painel mostra o que entrou, o que saiu e a margem de cada obra. Sem montar planilha.</p></div></li>
+        </ol>
       </div>
     </section>
 
@@ -101,10 +100,12 @@ export function renderObraNaMaoPage(product, { headTags }) {
 
     <section class="section" aria-labelledby="prova-title">
       <div class="wrap proof">
-        <div>
-          <p class="kicker">Quem usa</p>
-          <h2 id="prova-title">Nasceu dentro de uma obra de verdade.</h2>
-          <p class="section-lead">O Obra na Mão foi construído a partir da rotina real de uma empresa de instalações hidráulicas em Ribeirão Preto (SP) e evolui com os pedidos de quem usa.</p>
+        <div class="founder">
+          <p class="kicker">Por que ele existe</p>
+          <h2 id="prova-title">Não nasceu numa agência. Nasceu no canteiro.</h2>
+          <p>Eu toco uma empresa de instalações hidráulicas em Ribeirão Preto. O RDO vivia no WhatsApp, o material sumia entre uma obra e outra, e eu só sabia se a obra tinha dado lucro quando ela acabava.</p>
+          <p>Testei sistema de obra grande, caro e cheio de tela que ninguém da equipe usava. Então fiz o meu. O Obra na Mão roda na minha empresa todo dia, e cada atualização sai de um problema real, meu ou de cliente.</p>
+          <p class="sign">Victor Almeida · ArtiSys</p>
         </div>
         <blockquote class="quote"><p>“Muito bom, fácil, rápido e objetivo.”</p><footer>Cliente do Obra na Mão</footer></blockquote>
       </div>
@@ -115,7 +116,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <p class="kicker">Como começar</p>
         <h2 id="como-title">Da compra ao uso em quatro passos.</h2>
         <ol class="steps">
-          <li><strong>Compre</strong><span>Pagamento único de ${esc(product.priceLabel)}.</span></li>
+          <li><strong>Compre</strong><span>Licença anual de ${esc(product.priceLabel)}.</span></li>
           <li><strong>Receba o acesso</strong><span>Licença e link de download chegam no seu e-mail.</span></li>
           <li><strong>Cadastre ou importe</strong><span>Empresa, obras e materiais, à mão ou por planilha.</span></li>
           <li><strong>Use no dia a dia</strong><span>RDO, estoque e financeiro alimentando o mesmo painel.</span></li>
@@ -127,7 +128,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
       <div class="wrap price-card">
         <div>
           <p class="kicker">Preço</p>
-          <h2 id="preco-title">${esc(product.priceLabel)} <small>pagamento único</small></h2>
+          <h2 id="preco-title">${esc(product.priceLabel)} <small>por ano · menos de R$ 25 por mês</small></h2>
           <ul class="checks"><li>RDO, estoque, compras e medições</li><li>Financeiro, fluxo de caixa e DRE por obra</li><li>Várias obras e empresas</li><li>Complemento web para o celular</li><li>Importação de planilhas e relatórios em PDF</li></ul>
         </div>
         <div class="price-actions">${buy('Comprar Obra na Mão')}<a class="link" href="https://wa.me/5516982338805?text=${encodeURIComponent('Olá, vim pela página do Obra na Mão e tenho uma dúvida.')}" target="_blank" rel="noopener">Tirar dúvida no WhatsApp</a></div>

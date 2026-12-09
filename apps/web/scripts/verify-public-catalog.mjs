@@ -175,7 +175,8 @@ for (const product of catalog.products) {
         assert.ok(existsSync(new URL(`sistemas/obra-na-mao-media/${shot}.webp`, publicRoot)), 'screenshot file missing: ' + shot);
       }
       assert.match(page, /dados de demonstração/, 'Honest QA screenshot labeling');
-      assert.match(page, /pagamento único/i, 'one-time payment is explicit');
+      assert.match(page, /por ano/i, 'annual license is explicit');
+      assert.doesNotMatch(page, /pagamento único/i, 'Obra na Mão is an annual license');
       assert.ok(page.includes(product.priceLabel), 'commercial price unchanged');
       assert.doesNotMatch(page, /Os módulos operacionais mudam/, 'internal FAQ must not be public');
     }

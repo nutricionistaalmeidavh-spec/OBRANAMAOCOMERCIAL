@@ -132,7 +132,7 @@
       "status": "available",
       "pageMode": "individual",
       "priceLabel": "R$ 299,90",
-      "summary": "RDO, estoque, medições e financeiro de cada obra em um só sistema. Pagamento único.",
+      "summary": "RDO, estoque, medições e financeiro de cada obra em um só sistema. Licença anual.",
       "audience": "Empreiteiras, construtoras e equipes que precisam conectar operação de campo, gestão administrativa e capacitação.",
       "features": [
         "Diário de obra (RDO) com PDF",
@@ -152,8 +152,8 @@
       ],
       "faq": [
         {
-          "question": "O pagamento é mensal?",
-          "answer": "Não. O Obra na Mão é pagamento único, sem mensalidade."
+          "question": "Como funciona o pagamento?",
+          "answer": "É uma licença anual de R$ 299,90, sem mensalidade."
         },
         {
           "question": "Em que computador ele roda?",
@@ -170,7 +170,7 @@
       "accessHref": "/sistema.html#portal",
       "seo": {
         "title": "Obra na Mão | RDO, estoque e financeiro de obras",
-        "description": "Sistema de gestão de obras com RDO, estoque, medições e DRE por obra. Pagamento único de R$ 299,90."
+        "description": "Sistema de gestão de obras com RDO, estoque, medições e DRE por obra. Licença anual de R$ 299,90."
       },
       "checkoutOfferId": "obra-na-mao",
       "priceAmount": 299.9

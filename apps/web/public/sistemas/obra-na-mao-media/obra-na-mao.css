@@ -29,7 +29,7 @@ a{color:inherit}
 .btn-ghost{border:1.5px solid #ffffff40;color:var(--white)}
 .btn-ghost:hover{border-color:#ffffffa0}
 
-.hero{background:radial-gradient(ellipse 60rem 30rem at 85% -10%,#2f67d855,transparent 70%),var(--navy);color:var(--white);padding:48px 0 64px;overflow:hidden}
+.hero{background:radial-gradient(ellipse 60rem 30rem at 85% -10%,#2f67d855,transparent 70%),linear-gradient(#ffffff0a 1px,transparent 1px) 0 0/32px 32px,linear-gradient(90deg,#ffffff0a 1px,transparent 1px) 0 0/32px 32px,var(--navy);border-bottom:10px solid transparent;border-image:repeating-linear-gradient(-45deg,var(--orange) 0 14px,var(--navy) 14px 28px) 10;color:var(--white);padding:48px 0 64px;overflow:hidden}
 .hero-grid{display:grid;gap:40px;align-items:center}
 .eyebrow,.kicker{margin:0 0 12px;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
 .hero h1{margin:0;font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.08;letter-spacing:-.02em;font-weight:800}
@@ -103,3 +103,15 @@ a{color:inherit}
 .footer-inner{display:flex;flex-wrap:wrap;gap:12px 24px}
 .footer a{text-decoration:none}.footer a:hover{color:var(--white)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+
+/* Um dia de obra */
+.day{list-style:none;margin:32px 0 0;padding:0;display:grid;gap:0;position:relative}
+.day li{display:grid;grid-template-columns:64px 1fr;gap:16px;padding:0 0 28px;position:relative}
+.day li::after{content:"";position:absolute;left:31px;top:40px;bottom:0;width:2px;background:#ffffff1f}
+.day li:last-child::after{display:none}
+.day time{display:grid;place-items:center;width:64px;height:40px;border-radius:10px;background:var(--orange);color:var(--white);font-weight:800;font-variant-numeric:tabular-nums}
+.day h3{margin:6px 0 6px;font-size:1.15rem}
+.day p{margin:0;color:#c9d3e2;max-width:34rem}
+@media (min-width:900px){.day{grid-template-columns:repeat(4,1fr);gap:20px}.day li{grid-template-columns:1fr;padding:0}.day li::after{left:72px;right:-20px;top:19px;bottom:auto;width:auto;height:2px}}
+.founder p{color:var(--muted);font-size:1.08rem;max-width:40rem}
+.founder .sign{color:var(--ink);font-weight:700}
