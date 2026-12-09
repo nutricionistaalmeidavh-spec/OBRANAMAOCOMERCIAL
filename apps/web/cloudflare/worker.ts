@@ -16,6 +16,7 @@ import { handlePublicLinksEvent, handleOwnerLinksAnalytics } from './links-analy
 import { handlePublicMarketingEvent, handleOwnerMarketingAnalytics } from './marketing-analytics';
 import { handleOwnerMarketingSeo, handlePublicMarketingSeo } from './marketing-seo';
 import { handleDevkitLegacyRedirect } from './devkit-canonical-redirect';
+import { handleProductShortcutRedirect } from './product-shortcut-redirect';
 import { router } from './sdk';
 
 const RESERVED_LICENSE_ID='11e1a89038929aa010bb22c601502da1';
@@ -84,6 +85,8 @@ export default {
     if(liveSeo)return liveSeo;
     const devkitRedirect = handleDevkitLegacyRedirect(request);
     if (devkitRedirect) return devkitRedirect;
+    const productShortcut = handleProductShortcutRedirect(request);
+    if (productShortcut) return productShortcut;
     const publicDownload=await handlePublicDownload(request);
     if(publicDownload)return publicDownload;
     const diagnostic = await handlePublicDiagnostic(request,env,ctx);
