@@ -129,3 +129,21 @@ a{color:inherit}
 .show-shot img{width:100%}
 @media (min-width:900px){.show{grid-template-columns:.85fr 1.15fr;gap:48px}.show-rev .show-copy{order:2}.show-shot{transform:perspective(1600px) rotateY(-4deg)}.show-rev .show-shot{transform:perspective(1600px) rotateY(4deg)}}
 @media (prefers-reduced-motion:reduce){.show-shot{transform:none!important}}
+
+/* Ritmo escuro/claro: menos branco */
+.section-dark .section-lead,.section-dark .show-copy>p:not(.tag){color:#b8c4d6}
+.section-dark .tag{background:#f26a1b22;color:#ffb27a}
+.section-dark .show-shot{border-color:#ffffff22;box-shadow:0 30px 80px #00000080}
+.section-dark .checks li{color:#dbe3ee}
+#recursos{background:radial-gradient(ellipse 50rem 30rem at 0% 20%,#2f67d830,transparent 70%),radial-gradient(ellipse 50rem 30rem at 100% 80%,#f26a1b18,transparent 70%),var(--navy)}
+.section-navy2{background:var(--navy-2);color:var(--white)}
+.section-navy2 .steps li{background:#ffffff0d;border-color:#ffffff1f}
+.section-navy2 .steps li::before{background:var(--orange)}
+.section-navy2 .steps span{color:#b8c4d6}
+.section-soft .quote{background:var(--white)}
+#preco{background:linear-gradient(180deg,var(--navy-2),var(--navy))}
+#preco .price-card{background:#ffffff08;border-color:var(--orange);color:var(--white)}
+#preco .price-card h2 small{color:#b8c4d6}
+#preco .checks li{color:#dbe3ee}
+#preco .link{color:#ffb27a}
+.faq details{border-color:#d7dde6}

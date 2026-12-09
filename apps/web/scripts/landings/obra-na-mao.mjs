@@ -79,7 +79,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
       </div>
     </section>
 
-    <section class="section" id="recursos" aria-labelledby="recursos-title">
+    <section class="section section-dark" id="recursos" aria-labelledby="recursos-title">
       <div class="wrap">
         <p class="kicker">O que o Obra na Mão faz</p>
         <h2 id="recursos-title">Tudo que acontece na obra, registrado e ligado.</h2>
@@ -92,7 +92,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
       </div>
     </section>
 
-    <section class="section" aria-labelledby="prova-title">
+    <section class="section section-soft" aria-labelledby="prova-title">
       <div class="wrap proof">
         <div class="founder">
           <p class="kicker">Por que ele existe</p>
@@ -105,7 +105,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
       </div>
     </section>
 
-    <section class="section section-soft" aria-labelledby="como-title">
+    <section class="section section-navy2" aria-labelledby="como-title">
       <div class="wrap">
         <p class="kicker">Como começar</p>
         <h2 id="como-title">Da compra ao uso em quatro passos.</h2>
@@ -118,7 +118,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
       </div>
     </section>
 
-    <section class="section" id="preco" aria-labelledby="preco-title">
+    <section class="section section-dark" id="preco" aria-labelledby="preco-title">
       <div class="wrap price-card">
         <div>
           <p class="kicker">Preço</p>
