@@ -4,13 +4,12 @@ const MEDIA = '/sistemas/obra-na-mao-media';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const features = [
-  ['rdo', 'Diário de obra (RDO)', 'Registre por dia a etapa, a equipe, os equipamentos, o clima, as ocorrências e os anexos. Saia com o PDF pronto para o cliente.'],
-  ['estoque', 'Estoque por obra', 'Entradas, saídas e saldo de cada material por obra e etapa. Pedidos de compra, notas recebidas e importação de planilha.'],
-  ['obras', 'Obras, etapas e planejamento', 'Contrato, avanço físico, etapas e subetapas, previsto e realizado em uma tela, com a obra atual sempre no contexto.'],
-  ['medicoes', 'Medições', 'Medições por contrato e etapa, com retenções e descontos, ligadas direto ao contas a receber.'],
-  ['dre', 'Financeiro e DRE por obra', 'Contas a pagar e receber, fluxo de caixa e DRE por empresa e por obra. Você vê a margem enquanto a obra ainda está rodando.'],
-  ['painel', 'Painel de comando', 'Receitas, despesas, resultado, contas vencidas e status das obras em uma única visão.'],
+const showcase = [
+  ['rdo', 'Diário de obra', 'O RDO de cada dia, sem caderno.', 'Data, etapa, clima, atividades e status de cada dia de obra, em uma lista que você filtra por obra e etapa.', ['Equipe, equipamentos, ocorrências e anexos', 'Materiais usados ligados ao dia', 'PDF pronto para mandar ao cliente']],
+  ['estoque', 'Estoque por obra', 'Quanto entrou, quanto saiu e quanto sobrou.', 'Cada material tem entradas, saídas e saldo por obra e etapa. A entrega parcial do fornecedor fica registrada.', ['Pedidos de compra e notas recebidas', 'Histórico de movimentações', 'Importação por planilha, Excel ou CSV']],
+  ['painel', 'Painel de comando', 'A empresa inteira em uma tela.', 'Receitas, despesas, resultado, contas vencidas e a evolução mês a mês, com o status de todas as obras ao lado.', ['Margem calculada automaticamente', 'Volume contratado e saldo a medir', 'Filtro por empresa e período']],
+  ['obras', 'Obras', 'Todas as obras, cada uma com seus números.', 'Contrato, início, previsão e avanço físico de cada obra. Você troca de obra sem perder o contexto.', ['Várias obras e empresas', 'Etapas, subetapas e planejamento', 'Medições ligadas ao contas a receber']],
+  ['dre', 'Financeiro e DRE', 'Saiba se a obra dá lucro enquanto ela roda.', 'DRE por empresa, obra e competência, com previsto e realizado lado a lado. Exporta para CSV.', ['Contas a pagar e receber', 'Fluxo de caixa', 'Despesas por categoria']],
 ];
 
 const faq = [
@@ -85,16 +84,11 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <p class="kicker">O que o Obra na Mão faz</p>
         <h2 id="recursos-title">Tudo que acontece na obra, registrado e ligado.</h2>
         <p class="section-lead">O RDO, o estoque, a medição e o financeiro usam a mesma obra, a mesma etapa e a mesma equipe. Você lança uma vez e a informação aparece onde precisa.</p>
-        <div class="feature-grid">${features.map(([, t, d]) => `<article class="feature"><h3>${esc(t)}</h3><p>${esc(d)}</p></article>`).join('')}</div>
-      </div>
-    </section>
-
-    <section class="section section-dark" id="telas" aria-labelledby="telas-title">
-      <div class="wrap">
-        <p class="kicker">Telas reais</p>
-        <h2 id="telas-title">Veja o sistema antes de comprar.</h2>
-        <div class="gallery">${features.filter(([k]) => k !== 'painel' && k !== 'medicoes').map(([k, t]) => `<figure><img src="${MEDIA}/${k}.webp" width="1440" height="900" loading="lazy" decoding="async" alt="Tela de ${esc(t)} do Obra na Mão."><figcaption>${esc(t)}</figcaption></figure>`).join('')}</div>
-        <p class="note">Capturas do aplicativo com dados de demonstração.</p>
+        <div class="showcase" id="telas">${showcase.map(([k, tag, t, d, bullets], i) => `<article class="show${i % 2 ? ' show-rev' : ''}">
+          <div class="show-copy"><p class="tag">${esc(tag)}</p><h3>${esc(t)}</h3><p>${esc(d)}</p><ul class="checks">${bullets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+          <figure class="show-shot"><div class="frame"><span></span><span></span><span></span></div><img src="${MEDIA}/${k}-zoom.webp" loading="lazy" decoding="async" alt="${esc(t)}: tela real do Obra na Mão."></figure>
+        </article>`).join('')}</div>
+        <p class="note">Telas reais do aplicativo com dados de demonstração.</p>
       </div>
     </section>
 

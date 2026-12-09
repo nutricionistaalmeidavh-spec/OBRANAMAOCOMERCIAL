@@ -115,3 +115,17 @@ a{color:inherit}
 @media (min-width:900px){.day{grid-template-columns:repeat(4,1fr);gap:20px}.day li{grid-template-columns:1fr;padding:0}.day li::after{left:72px;right:-20px;top:19px;bottom:auto;width:auto;height:2px}}
 .founder p{color:var(--muted);font-size:1.08rem;max-width:40rem}
 .founder .sign{color:var(--ink);font-weight:700}
+
+/* Vitrine de funcionalidades com zoom nas telas */
+.showcase{display:grid;gap:64px;margin-top:16px}
+.show{display:grid;gap:28px;align-items:center}
+.tag{display:inline-block;margin:0 0 10px;padding:4px 10px;border-radius:999px;background:#fff1e8;color:var(--orange-2);font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.show h3{margin:0 0 10px;font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.2;letter-spacing:-.01em}
+.show-copy>p:not(.tag){margin:0 0 16px;color:var(--muted);font-size:1.05rem}
+.show-shot{margin:0;border-radius:14px;overflow:hidden;background:#eef2f7;border:1px solid var(--line);box-shadow:0 24px 60px #0f1b2d26}
+.frame{display:flex;gap:6px;padding:10px 14px;background:var(--navy)}
+.frame span{width:10px;height:10px;border-radius:50%;background:#ffffff40}
+.frame span:first-child{background:var(--orange)}
+.show-shot img{width:100%}
+@media (min-width:900px){.show{grid-template-columns:.85fr 1.15fr;gap:48px}.show-rev .show-copy{order:2}.show-shot{transform:perspective(1600px) rotateY(-4deg)}.show-rev .show-shot{transform:perspective(1600px) rotateY(4deg)}}
+@media (prefers-reduced-motion:reduce){.show-shot{transform:none!important}}

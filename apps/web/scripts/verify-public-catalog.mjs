@@ -170,7 +170,7 @@ for (const product of catalog.products) {
     assert.match(page, /data-product-cta/i);
     if (product.slug === 'obra-na-mao') {
       assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');
-      for (const shot of ['painel', 'obras', 'rdo', 'estoque', 'dre']) {
+      for (const shot of ['painel', 'obras-zoom', 'rdo-zoom', 'estoque-zoom', 'dre-zoom', 'painel-zoom']) {
         assert.ok(page.includes(`/sistemas/obra-na-mao-media/${shot}.webp`), 'Obra na Mão real screenshot missing: ' + shot);
         assert.ok(existsSync(new URL(`sistemas/obra-na-mao-media/${shot}.webp`, publicRoot)), 'screenshot file missing: ' + shot);
       }

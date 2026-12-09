@@ -227,7 +227,7 @@ function renderCollectionCard(product) {
     <h3>${escapeHtml(product.name)}</h3>
     <p class="product-summary">${escapeHtml(product.summary)}</p>
     <ul class="dialog-features">${product.features.slice(0, 4).map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-    <div class="product-meta"><span class="product-type">${escapeHtml(typeLabel(product.type))}</span><strong class="product-price">${escapeHtml(product.priceLabel)}</strong></div>
+    <div class="product-meta"><span class="product-type">${escapeHtml(typeLabel(product.type))}</span><strong class="product-price">${escapeHtml(product.priceLabel + (product.pricePeriod ? '/' + product.pricePeriod : ''))}</strong></div>
     <div class="product-actions"><a class="product-button" href="${escapeHtml(href)}"${externalAttrs(href)}>${escapeHtml(productDestinationLabel(product))}</a><a class="access-link" href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a></div>
   </article>`;
 }

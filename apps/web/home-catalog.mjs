@@ -25,7 +25,7 @@ export function renderHomeCatalogSection() {
   const featuredProducts = catalog.products.filter((product) => product.featured);
   const productCards = featuredProducts.map((product) => {
     const href = productHref(product);
-    return `<article class="artisys-product-card"><div class="artisys-product-meta"><span>${escapeHtml(product.category)}</span><span>${escapeHtml(typeLabel(product.type))}</span></div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.summary)}</p><div class="artisys-product-card-bottom"><strong>${escapeHtml(product.priceLabel)}</strong><a href="${escapeHtml(href)}"${externalAttrs(href)}>Ver sistema <span aria-hidden="true">↗</span></a></div></article>`;
+    return `<article class="artisys-product-card"><div class="artisys-product-meta"><span>${escapeHtml(product.category)}</span><span>${escapeHtml(typeLabel(product.type))}</span></div><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.summary)}</p><div class="artisys-product-card-bottom"><strong>${escapeHtml(product.priceLabel + (product.pricePeriod ? '/' + product.pricePeriod : ''))}</strong><a href="${escapeHtml(href)}"${externalAttrs(href)}>Ver sistema <span aria-hidden="true">↗</span></a></div></article>`;
   });
 
   const collectionCards = catalog.collections.filter((collection) => collection.featured).map((collection) => {

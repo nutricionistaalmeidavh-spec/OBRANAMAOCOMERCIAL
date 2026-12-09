@@ -132,6 +132,7 @@
       "status": "available",
       "pageMode": "individual",
       "priceLabel": "R$ 299,90",
+      "pricePeriod": "ano",
       "summary": "RDO, estoque, medições e financeiro de cada obra em um só sistema. Licença anual.",
       "audience": "Empreiteiras, construtoras e equipes que precisam conectar operação de campo, gestão administrativa e capacitação.",
       "features": [
