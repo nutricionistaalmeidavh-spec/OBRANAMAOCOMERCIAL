@@ -125,6 +125,82 @@
       }
     },
     {
+      "slug": "pospdv",
+      "name": "POSPDV Pro",
+      "category": "Comércio",
+      "type": "desktop",
+      "status": "available",
+      "pageMode": "individual",
+      "priceLabel": "Sob consulta",
+      "summary": "Gestão de restaurantes: caixa, mesas, comandas, cozinha, estoque, delivery e financeiro.",
+      "audience": "Bares, restaurantes, lanchonetes, pizzarias e hamburguerias.",
+      "features": [
+        "Frente de caixa e pagamentos",
+        "Mesas, comandas e garçons",
+        "Painel de cozinha (KDS)",
+        "Produtos, combos e fichas técnicas",
+        "Estoque, lotes e validade",
+        "Delivery e entregadores",
+        "Financeiro e relatórios"
+      ],
+      "benefits": [
+        "Conecte atendimento, caixa e cozinha",
+        "Acompanhe ocupação e consumo",
+        "Organize estoque e financeiro"
+      ],
+      "steps": [
+        "Configure o sistema",
+        "Cadastre produtos, mesas e operadores",
+        "Registre pedidos e acompanhe o preparo"
+      ],
+      "faq": [
+        {
+          "question": "Os equipamentos acompanham?",
+          "answer": "Não. A oferta é de software."
+        },
+        {
+          "question": "Como adquirir?",
+          "answer": "Consulte a ArtiSys sobre licença e instalação."
+        }
+      ],
+      "featured": true,
+      "ctaLabel": "Consultar licença POSPDV",
+      "ctaHref": "https://wa.me/5516982338805?text=Ol%C3%A1!%20Vim%20pela%20p%C3%A1gina%20do%20POSPDV%20Pro%20e%20gostaria%20de%20conhecer%20as%20condi%C3%A7%C3%B5es%20da%20licen%C3%A7a.",
+      "seo": {
+        "title": "POSPDV Pro | Sistema PDV para bares e restaurantes",
+        "description": "Controle caixa, mesas, comandas, cozinha KDS, estoque, delivery e financeiro. Conheça as telas reais do POSPDV Pro."
+      },
+      "media": {
+        "cover": {
+          "src": "/sistemas/pospdv/media/caixa.webp",
+          "alt": "Frente de caixa POSPDV Pro com itens do cupom e pagamentos",
+          "caption": "Frente de caixa"
+        },
+        "gallery": [
+          {
+            "src": "/sistemas/pospdv/media/mesas.webp",
+            "alt": "Controle de mesas com ocupação e consumo",
+            "caption": "Mesas e comandas"
+          },
+          {
+            "src": "/sistemas/pospdv/media/cozinha.webp",
+            "alt": "Painel KDS com etapas dos pedidos",
+            "caption": "Cozinha KDS"
+          },
+          {
+            "src": "/sistemas/pospdv/media/produtos.webp",
+            "alt": "Catálogo de produtos com fotografias",
+            "caption": "Produtos e combos"
+          },
+          {
+            "src": "/sistemas/pospdv/media/financeiro.webp",
+            "alt": "Tela de gestão financeira do POSPDV",
+            "caption": "Financeiro"
+          }
+        ]
+      }
+    },
+    {
       "slug": "obra-na-mao",
       "name": "Obra na Mão",
       "category": "Construção",

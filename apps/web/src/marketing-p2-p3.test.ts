@@ -8,7 +8,7 @@ const app = new URL('../../marketing-astro/', import.meta.url);
 const read = (p: string) => readFileSync(new URL(p, app), 'utf8');
 
 describe('P2 central ArtiSys storefront', () => {
-  it('renders the primary eight systems using static HTML and canonical destinations', () => {
+  it('renders the primary nine systems using static HTML and canonical destinations', () => {
     const page = read('src/pages/index.astro');
     expect(page).toContain('listPrimaryLandingProducts');
     expect(page).toContain('preview={false}');
@@ -17,8 +17,8 @@ describe('P2 central ArtiSys storefront', () => {
     expect(read('src/layouts/MarketingLayout.astro')).not.toContain("import 'astro-component-kit/global.css'");
     expect(read('src/styles/tokens.css')).not.toContain('@import');
     expect(page).toContain('ItemList');
-    expect(listPrimaryLandingProducts()).toHaveLength(8);
-    expect(new Set(listPrimaryLandingProducts().map(p => p.href)).size).toBe(8);
+    expect(listPrimaryLandingProducts()).toHaveLength(9);
+    expect(new Set(listPrimaryLandingProducts().map(p => p.href)).size).toBe(9);
   });
   it('filters server-rendered cards without a duplicated in-browser product store', () => {
     const grid = read('src/components/ArtiSysProductGrid.astro');
