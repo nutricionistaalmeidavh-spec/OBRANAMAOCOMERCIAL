@@ -1,0 +1,52 @@
+name: Import POSPDV real demo screenshots
+on:
+  push:
+    branches: [feat/pospdv-landing]
+    paths: ['.github/workflows/import-pospdv-screens.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "Pillow>=11,<13"
+      - name: Retrieve the verified POSPDV demo artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -o /tmp/pospdv.zip https://api.github.com/repos/nutricionistaalmeidavh-spec/POSPDV/actions/artifacts/16433932720/zip
+          unzip -q /tmp/pospdv.zip -d /tmp/pospdv-qa
+      - name: Optimize viewport captures
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          root = Path('/tmp/pospdv-qa')
+          target = Path('apps/web/public/sistemas/pospdv/media')
+          target.mkdir(parents=True, exist_ok=True)
+          for src, dest in [('01-frente-caixa-venda','caixa'),('03-mesas','mesas'),('05-kds','cozinha'),('02-catalogo','produtos'),('10-financeiro','financeiro')]:
+              files = list(root.rglob('demo-populada/'+src+'.png'))
+              assert len(files)==1, (src, files)
+              with Image.open(files[0]) as image:
+                  assert image.width >= 1000 and image.height >= 700
+                  image = image.convert('RGB')
+                  image = image.crop((0,0,image.width,min(image.height,round(image.width*900/1440))))
+                  image.thumbnail((1440,900))
+                  image.save(target/(dest+'.webp'), 'WEBP', quality=88, method=6)
+          PY
+      - name: Commit assets to feature branch only
+        if: github.ref == 'refs/heads/feat/pospdv-landing'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/web/public/sistemas/pospdv/media
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "assets: import real POSPDV demo screenshots"
+          git pull --rebase origin feat/pospdv-landing
+          git push origin HEAD:feat/pospdv-landing

@@ -90,7 +90,7 @@ assert.doesNotMatch(financeDesignJs, /https?:\/\/|MutationObserver|fetch\(/, 'no
 const catalog = JSON.parse(readCatalog('products.json'));
 
 assert.equal(catalog.version, 3, 'catalog version must be 3 after presentation-mode rollout');
-assert.equal(catalog.products.length, 9, 'the six existing items and three dedicated landing destinations must be present');
+assert.equal(catalog.products.length, 10, 'the six existing items and three dedicated landing destinations must be present');
 assert.equal(catalog.collections.length, 1, 'only Agro collection is approved for this rollout');
 assert.equal(catalog.collections[0].slug, 'agro');
 
@@ -166,8 +166,19 @@ for (const product of catalog.products) {
     assert.match(page, /<meta property="og:title"/i);
     assert.match(page, /<meta name="twitter:card"/i);
     assert.match(page, /<script type="application\/ld\+json">/i);
-    if (product.slug !== 'obra-na-mao') assert.match(page, /class="product-hero(?: product-hero--pdv)?"/i);
+    if (!['obra-na-mao', 'pospdv'].includes(product.slug)) assert.match(page, /class="product-hero(?: product-hero--pdv)?"/i);
     assert.match(page, /data-product-cta/i);
+    if (product.slug === 'pospdv') {
+      assert.match(page, /pospdv\/landing\.css/);
+      assert.match(page, /dados de demonstração/);
+      assert.match(page, /não acompanham/i);
+      for (const shot of ['caixa','mesas','cozinha','produtos','financeiro']) {
+        const file = new URL('sistemas/pospdv/media/' + shot + '.webp', publicRoot);
+        assert.ok(existsSync(file), 'POSPDV screenshot missing: ' + shot);
+        assert.equal(readFileSync(file).subarray(8,12).toString(), 'WEBP');
+        assert.ok(page.includes('/sistemas/pospdv/media/' + shot + '.webp'));
+      }
+    }
     if (product.slug === 'obra-na-mao') {
       assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');
       for (const shot of ['painel', 'obras-zoom', 'rdo-zoom', 'estoque-zoom', 'dre-zoom', 'painel-zoom']) {
@@ -219,7 +230,7 @@ for (const product of catalog.products) {
       assert.doesNotMatch(page, /pdv-artisys-gallery\.css|pdv-em-acao|pdv-photo|product-hero--pdv/, 'other product pages must remain unchanged');
     }
 
-    if (product.slug !== 'obra-na-mao') {
+    if (!['obra-na-mao', 'pospdv'].includes(product.slug)) {
     assert.match(page, /<meta name="theme-color" content="#0d0a1d">/, 'shared theme-color');
     assert.match(page, /<link rel="stylesheet" href="\.\.\/product-page\.css">/, 'common generated stylesheet');
     assert.match(page, /family=Outfit/, 'brand typography');
@@ -248,7 +259,7 @@ for (const product of catalog.products) {
   }
 }
 
-assert.deepEqual(individual.sort(), ['artisys-finance', 'nutridesk', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus'].sort());
+assert.deepEqual(individual.sort(), ['artisys-finance', 'nutridesk', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'pospdv'].sort());
 
 const lactation = catalog.products.find((product) => product.slug === 'consultora-amamentacao');
 assert.ok(lactation, 'Consultora de Amamentação must exist');

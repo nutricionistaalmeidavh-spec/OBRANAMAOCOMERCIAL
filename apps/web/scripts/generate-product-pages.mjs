@@ -276,6 +276,8 @@ export function generateCatalogPages() {
 
   const individualProducts = catalog.products.filter((product) => product.pageMode === 'individual');
   for (const product of individualProducts) {
+    // POSPDV has a hand-authored static landing; never overwrite it.
+    if (product.slug === 'pospdv') continue;
     const dir = new URL(`./${product.slug}/`, outputRoot);
     mkdirSync(dir, { recursive: true });
     writeFileSync(new URL('index.html', dir), renderProductPage(product), 'utf8');
