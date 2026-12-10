@@ -155,12 +155,60 @@
       ],
       "faq": [
         {
-          "question": "Os equipamentos acompanham?",
-          "answer": "Não. A oferta é de software."
+          "question": "Qual sistema PDV usar em um restaurante, bar ou lanchonete?",
+          "answer": "Para escolher um PDV, considere como você recebe pedidos, controla mesas, organiza a cozinha e acompanha o caixa. O POSPDV Pro reúne essas rotinas e também atende pizzarias, hamburguerias e cafeterias. É possível trabalhar com balcão, consumo no salão, retirada ou delivery próprio."
         },
         {
-          "question": "Como adquirir?",
-          "answer": "Consulte a ArtiSys sobre licença e instalação."
+          "question": "Quanto custa o POSPDV Pro? Preciso pagar mensalidade?",
+          "answer": "O valor e a modalidade da licença são informados pela ArtiSys antes da compra. A operação local do POSPDV não depende de assinatura de hospedagem nem de serviço externo obrigatório. Consulte as condições comerciais e eventuais serviços opcionais pelo botão de contato da página."
+        },
+        {
+          "question": "O sistema PDV funciona sem internet?",
+          "answer": "Sim. Depois de instalado e configurado, o caixa, os cadastros, o estoque e os relatórios funcionam localmente. Garçons e cozinha podem usar a rede interna configurada do estabelecimento. A internet é necessária para recursos externos, como a consulta de atualizações, e não para registrar uma venda local."
+        },
+        {
+          "question": "Preciso comprar computador, impressora ou outros equipamentos junto com o sistema?",
+          "answer": "Não. O anúncio é exclusivamente de software para Windows. Você pode utilizar o computador que já possui, desde que compatível, e adquirir separadamente os periféricos necessários. Monitores, impressoras, balanças e leitores não acompanham o produto."
+        },
+        {
+          "question": "Como funciona o sistema de comandas eletrônicas e mesas?",
+          "answer": "O atendente abre uma mesa ou comanda, registra os produtos consumidos e envia os pedidos à cozinha. É possível acompanhar o consumo, transferir ou unir mesas e consultar a conta antes de finalizar o pagamento no caixa. Isso ajuda a reduzir pedidos esquecidos e a conferência manual de comandas de papel."
+        },
+        {
+          "question": "Os garçons podem lançar pedidos pelo celular ou tablet?",
+          "answer": "Sim. A interface de garçom funciona no navegador de dispositivos autorizados conectados à rede local do estabelecimento, após a configuração pelo administrador. O garçom lança pedidos e solicita o fechamento da comanda sem precisar voltar ao computador do caixa a cada atendimento."
+        },
+        {
+          "question": "O que é KDS e como ele ajuda a cozinha do restaurante?",
+          "answer": "KDS (Kitchen Display System) é um painel digital de pedidos que mostra o que a cozinha precisa preparar. No POSPDV, os pedidos enviados pelo atendimento podem ser organizados por estação, com tempo de preparo, prioridade e status. O painel funciona independentemente da impressão de comandas."
+        },
+        {
+          "question": "Consigo controlar pedidos de delivery e retirada sem depender de aplicativo de entrega?",
+          "answer": "Sim. É possível cadastrar pedidos próprios, clientes, regiões, taxas e entregadores, acompanhar as etapas da entrega e registrar a retirada no balcão. O módulo não deve ser confundido com integração automática a marketplaces de delivery ou rastreamento por GPS."
+        },
+        {
+          "question": "O PDV controla estoque de ingredientes e custo dos pratos?",
+          "answer": "Sim. Você pode cadastrar ingredientes, fichas técnicas e rendimento de receitas, registrar compras e perdas e acompanhar lotes e validade. Ao enviar um produto com ficha técnica à produção, o sistema registra o consumo dos insumos conforme sua composição. O custo calculado ajuda a analisar a margem dos pratos, sem substituir a contabilidade."
+        },
+        {
+          "question": "Posso receber pagamentos em Pix, cartão e dinheiro e acompanhar o faturamento?",
+          "answer": "Sim. O caixa permite registrar pagamentos, inclusive mistos, e acompanhar o movimento por turno. O financeiro inclui receitas, despesas, contas a pagar e receber e relatórios gerenciais. O registro de Pix e cartão não significa que o sistema realiza cobrança automática, conciliação bancária ou integração TEF."
+        },
+        {
+          "question": "O POSPDV emite nota fiscal ou NFC-e?",
+          "answer": "A versão apresentada é um sistema de gestão comercial e operacional, com impressão não fiscal e relatórios gerenciais. Não conte com emissão de NFC-e ou nota fiscal nesta oferta; o estabelecimento deve utilizar uma solução fiscal adequada às suas obrigações."
+        },
+        {
+          "question": "Quais impressoras térmicas, balanças e leitores de código de barras posso utilizar?",
+          "answer": "O POSPDV possui recursos para impressoras térmicas ESC/POS compatíveis, impressão pelo Windows, leitores de código de barras e venda por peso com balanças compatíveis. O modelo, a conexão e o protocolo precisam ser conferidos antes da compra; nem todo equipamento está homologado."
+        },
+        {
+          "question": "Onde ficam os dados do restaurante? Posso fazer backup?",
+          "answer": "Os dados operacionais ficam no computador que executa o sistema. É possível exportar backups e restaurá-los com confirmação. Mantenha cópias protegidas em outro dispositivo ou local para reduzir o risco de perda por falha do computador."
+        },
+        {
+          "question": "Vou perder meus produtos e vendas quando atualizar o sistema?",
+          "answer": "Os dados ficam separados da pasta de instalação do aplicativo. Ao iniciar, o POSPDV verifica a disponibilidade de atualização e pede confirmação antes de abrir o download. Em uma atualização compatível, feita sem apagar a pasta de dados, os registros devem permanecer; faça backup antes de instalar uma nova versão."
         }
       ],
       "featured": true,
