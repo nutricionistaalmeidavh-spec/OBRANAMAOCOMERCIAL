@@ -43,11 +43,48 @@ jobs:
             page=await app.firstWindow({timeout:90000});
             await page.waitForFunction(()=>typeof window.fluxoDre?.demo?.seed==='function',null,{timeout:30000});
             await page.setViewportSize({width:1440,height:900});
-            console.log('Demo seed:',JSON.stringify(await page.evaluate(()=>window.fluxoDre.demo.seed())));
+            const populated=await page.evaluate(async()=>{
+              const api=window.fluxoDre;
+              const seeded=await api.demo.seed();
+              const companies=await api.empresas.list({});
+              const company=companies.find(x=>x.nome_fantasia==='Demo Obras')||companies[0];
+              if(!company?.id||!seeded?.obra_id) throw Error('Demo seed did not return company/work');
+              const workIds=[seeded.obra_id];
+              for(const [name,code,contract,progress] of [['Residencial Jardim das Águas - Torre B','DEMO-TB',58500000,54],['Edifício Vista Verde','DEMO-VV',41200000,26]]){
+                const work=await api.obras.save({empresa_id:company.id,nome:name,codigo:code,valor_contratado_centavos:contract,data_inicio:'2026-08-01',previsao_termino:'2027-06-30',status:'em_execucao',status_operacional:'em_execucao',percentual_fisico:progress});
+                if(!work?.id) throw Error('Work was not saved: '+name);
+                workIds.push(work.id);
+                await api.orcamentos.save({obra_id:work.id,codigo:code+'-01',descricao:'Instalações prediais - execução',unidade:'etapa',quantidade:10,valor_unitario_centavos:Math.round(contract*0.08),tipo:'servico'});
+                await api.medicoes.save({obra_id:work.id,numero:code+'-MED-01',competencia:'2026-11',data:'2026-11-30',status:'faturada',descricao:'Medição de serviços executados',valor_bruto_centavos:Math.round(contract*0.15),valor_liquido_centavos:Math.round(contract*0.15),retencoes_centavos:0,descontos_centavos:0});
+              }
+              const month=new Date().toISOString().slice(0,7);
+              const [year,mm]=month.split('-').map(Number);
+              const history=[[8500000,5200000],[13200000,7800000],[10400000,6600000],[14800000,9100000],[11900000,7200000],[18640000,12843000]];
+              const categories=await api.categorias.list({});
+              const revenue=categories.find(x=>x.natureza==='receita');
+              const expense=categories.find(x=>x.natureza==='despesa');
+              for(let i=0;i<history.length;i++){
+                const comp=new Date(Date.UTC(year,mm-1-(history.length-1-i),1)).toISOString().slice(0,7);
+                for(const [type,total,cat] of [['receber',history[i][0],revenue],['pagar',history[i][1],expense]]){
+                  for(let j=0;j<3;j++){
+                    const amount=j===2?total-2*Math.round(total/3):Math.round(total/3);
+                    const pending=i===5&&j===2;
+                    const account=await api.contas.save({empresa_id:company.id,obra_id:workIds[j],tipo:type,descricao:type==='receber'?'Medição de serviços - '+comp:'Materiais e mão de obra - '+comp,competencia:comp,vencimento:comp+(pending?'-20':'-05'),valor_centavos:amount,...(cat?.id?{categoria_id:cat.id}:{}),status:'pendente'});
+                    if(!account?.id) throw Error('Account not saved '+type+' '+comp);
+                    if(!pending) await api.contas.payment(account.id,{valor_centavos:amount,data:comp+'-05',observacoes:'Pagamento fictício da demonstração'});
+                  }
+                }
+              }
+              const dashboard=await api.relatorios.dashboard({competencia:month});
+              if(!(dashboard.receitas>0&&dashboard.despesas>0&&dashboard.trend?.length>=6&&dashboard.contratos_ativos>=3&&dashboard.total_medido>0)) throw Error('Dashboard not populated: '+JSON.stringify(dashboard));
+              return {month,workIds,dashboard};
+            });
+            console.log('Populated demo verified:',JSON.stringify(populated));
             await page.reload();
             await page.evaluate(()=>{location.hash='#/'});
             await page.getByText('Painel de comando',{exact:true}).first().waitFor({state:'visible',timeout:30000});
-            await page.waitForTimeout(1800);
+            await page.waitForFunction(()=>!document.body.innerText.includes('Carregando...')&&document.body.innerText.includes('186.400'),null,{timeout:30000});
+            await page.waitForTimeout(1200);
             await page.screenshot({path:'qa-artifacts/painel-real.png',animations:'disabled'});
           } catch(e) {
             console.error(e);
