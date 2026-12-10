@@ -1,0 +1,40 @@
+name: Captura isolada do Obra na Mão
+on:
+  push:
+    branches: [qa/carrossel-print-real-20261209]
+    paths: ['.github/workflows/qa-carrossel-print-real.yml']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install and build Desktop
+        working-directory: apps/desktop
+        run: |
+          npm install --workspaces=false --no-audit --no-fund
+          npm run build
+      - name: Install QA runtime
+        run: npm install --prefix qa/runtime --no-audit --no-fund
+      - name: Install Chromium dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg xvfb
+          npx --prefix qa/runtime playwright install-deps chromium
+      - name: Capture real populated demo in Electron Chromium
+        env:
+          OBRA_NA_MAO_DATA_DIR: ${{ runner.temp }}/obra-na-mao-carrossel
+        run: |
+          xvfb-run -a node qa/runtime/artisys-qa.mjs demo --config qa/artisys-qa.config.json --demo quick-30s --preset landscape-16x9 --environment ci --output qa-artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carrossel-print-real
+          path: qa-artifacts/
+          if-no-files-found: error
+          retention-days: 7
