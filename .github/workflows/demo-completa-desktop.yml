@@ -1,0 +1,66 @@
+name: Demo completa desktop 1x e 2x
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/demo-completa-desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Instalar e compilar desktop
+        working-directory: apps/desktop
+        run: |
+          npm install --workspaces=false --no-audit --no-fund --ignore-scripts=false
+          npm run lint
+          npm test
+          npm run build
+          if ! test -x node_modules/electron/dist/electron; then
+            npm rebuild electron --ignore-scripts=false --foreground-scripts
+          fi
+          if ! test -x node_modules/electron/dist/electron; then
+            node node_modules/electron/install.js
+          fi
+          test -x node_modules/electron/dist/electron
+          node -p "require('electron')"
+      - name: Instalar Playwright e FFmpeg
+        run: |
+          npm install --prefix qa/runtime --no-audit --no-fund
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg xvfb
+          npx --prefix qa/runtime playwright install-deps chromium
+      - name: Capturar Chromium Electron com demo isolada
+        env:
+          NODE_ENV: test
+          ARTISYS_QA: '1'
+          OBRA_NA_MAO_DATA_DIR: ${{ runner.temp }}/obranamao-video-demo
+        run: |
+          set -o pipefail
+          mkdir -p demo-output
+          test -x apps/desktop/node_modules/electron/dist/electron
+          ldd apps/desktop/node_modules/electron/dist/electron > demo-output/electron-libraries.txt
+          ! grep -q "not found" demo-output/electron-libraries.txt
+          xvfb-run -a -s "-screen 0 1920x1080x24" node qa/runtime/full-demo-capture.mjs 2>&1 | tee demo-output/capture.log
+      - name: Gerar versao 2x e validar duracoes
+        if: always()
+        run: |
+          test -s demo-output/Obra-na-Mao-1x.mp4
+          ffmpeg -y -i demo-output/Obra-na-Mao-1x.mp4 -vf 'setpts=0.5*PTS' -r 30 -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -movflags +faststart -an demo-output/Obra-na-Mao-2x.mp4
+          d1=$(ffprobe -v error -show_entries format=duration -of csv=p=0 demo-output/Obra-na-Mao-1x.mp4)
+          d2=$(ffprobe -v error -show_entries format=duration -of csv=p=0 demo-output/Obra-na-Mao-2x.mp4)
+          awk -v a="$d1" -v b="$d2" 'BEGIN { if (a < 60 || b < 30 || (b/a < .49 || b/a > .51)) exit 1; print "1x:", a, "2x:", b }'
+      - name: Publicar videos e cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Obra-na-Mao-demo-completa-1x-2x
+          path: demo-output/
+          if-no-files-found: error
+          retention-days: 14
