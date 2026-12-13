@@ -13,7 +13,7 @@ vi.mock('../cloudflare/sdk',()=>{
     },
   };
 });
-import { assembleState, saveSnapshot, SnapshotRevisionConflict } from './project-state';
+import { assembleState, expandPartialSnapshot, isRevisionCurrent, lastWriteStats, saveSnapshot, SnapshotRevisionConflict } from './project-state';
 
 const require=createRequire(import.meta.url);
 const {DatabaseSync}=require('node:sqlite');
@@ -70,4 +70,38 @@ it('selects the requested historical RDO from a history of 1,100 days',async()=>
   expect(snapshot._remote.dayKeys).toHaveLength(1100);
   expect(Object.keys(snapshot.days)).toHaveLength(32);
   expect(snapshot.days['2022-01-01'].note).toBe('Diário 0');
+});
+
+it('rewrites only the day that changed, not every floor and loaded day',async()=>{
+  const floors=Array.from({length:20},(_,number)=>({number,stages:['a']}));
+  const days=Object.fromEntries(Array.from({length:10},(_,i)=>[`2026-12-0${i}`.replace('0'+i,String(i).padStart(2,'0')),{note:'n'+i}]));
+  await saveSnapshot('p',{project:{name:'Obra'},floors,days},'admin');
+  const base:any=await assembleState('p');
+  await saveSnapshot('p',{...base,days:{...base.days,'2026-12-05':{note:'alterada'}}},'admin');
+  expect(lastWriteStats).toEqual({floors:0,days:1});
+  const after:any=await assembleState('p');
+  expect(after.days['2026-12-05'].note).toBe('alterada');expect(after.days['2026-12-04'].note).toBe('n4');expect(after.floors).toHaveLength(20);
+});
+
+it('rebuilds a partial phone snapshot and still loses a stale compare-and-set',async()=>{
+  await saveSnapshot('p',{project:{name:'Obra'},issues:[],floors:[{number:0,stages:['x']},{number:1,stages:['y']}],days:{'2026-12-12':{note:'ontem'},'2026-12-13':{note:''}}},'admin');
+  const base:any=await assembleState('p');
+  const partial={_remote:{revision:base._remote.revision},days:{'2026-12-13':{note:'Choveu'}},floors:[{number:1,stages:['y','ok']}],issues:[{id:'i1'}]};
+  const full:any=await expandPartialSnapshot('p',partial);
+  expect(full.project.name).toBe('Obra');expect(full.days['2026-12-12'].note).toBe('ontem');
+  expect(full.floors.map((f:any)=>f.stages)).toEqual([['x'],['y','ok']]);
+  await saveSnapshot('p',full,'enc');
+  const saved:any=await assembleState('p');
+  expect(saved.days['2026-12-13'].note).toBe('Choveu');expect(saved.issues).toEqual([{id:'i1'}]);expect(saved.floors[0].stages).toEqual(['x']);
+  // Same base revision again: another device that did not see this write must not overwrite it.
+  const stale:any=await expandPartialSnapshot('p',{...partial,days:{'2026-12-13':{note:'outro aparelho'}}});
+  await expect(saveSnapshot('p',stale,'outro')).rejects.toBeInstanceOf(SnapshotRevisionConflict);
+});
+
+it('tells a device when its copy of the obra is still current',async()=>{
+  await saveSnapshot('p',{project:{name:'Obra'},floors:[],days:{}},'admin');
+  const base:any=await assembleState('p');
+  expect(await isRevisionCurrent('p',base._remote.revision)).toBe(true);
+  expect(await isRevisionCurrent('p',base._remote.revision-1)).toBe(false);
+  expect(await isRevisionCurrent('p',undefined)).toBe(false);
 });

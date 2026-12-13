@@ -2,7 +2,7 @@ import { auth, api } from './cloudflare-client';
 import { renderManagementDashboard, managementHtml } from './mobile-dashboard';
 import { snapshotFreshness } from './summary-freshness';
 import './styles.css';
-import { createFieldSync, describeConflicts, syncScope } from './field-sync';
+import { createFieldSync, describeConflicts, partialSnapshot, syncScope } from './field-sync';
 import { fieldAccess, type FieldRole } from './field-role-access';
 import { APP_VERSION, PROJECT_STATE_VERSION } from '../shared/version';
 import { registerFieldLifecycle } from './field-lifecycle-client';
@@ -94,7 +94,7 @@ function messageCard(title:string,text:string){return `<div class="card"><strong
 const PHONE_SESSION='obn-edu-session';
 const phoneToken=()=>localStorage.getItem(PHONE_SESSION)||'';
 const phoneMode=()=>!auth.isSignedIn()&&!!phoneToken();
-async function fieldProject(){return phoneMode()?api.post('/api/phone/project',{token:phoneToken(),date:localISODate()}):api.get('/api/project',{date:localISODate()})}
+async function fieldProject(since?:number){const extra=since?{since}:{};return phoneMode()?api.post('/api/phone/project',{token:phoneToken(),date:localISODate(),...extra}):api.get('/api/project',{date:localISODate(),...extra})}
 async function fieldRdoReceipts(){return phoneMode()?api.post('/api/phone/field/rdo/receipts',{token:phoneToken()}):api.get('/api/field/rdo/receipts')}
 async function fieldRdoCatalog(page=0,version?:string){const params={page:String(page),...(version?{version}:{})};return phoneMode()?api.post('/api/phone/field/rdo/catalog',{token:phoneToken(),...params}):api.get('/api/field/rdo/catalog',params)}
 async function fieldRdoPhotoUpload(value:{date:string;mimeType:string;data:string;clientId?:string}){return phoneMode()?api.post('/api/phone/field/rdo/photos/upload',{token:phoneToken(),...value}):api.post('/api/field/rdo/photos/upload',value)}
@@ -164,8 +164,10 @@ function configureSharedContext(role:Role,b:Bootstrap,state?:ProjectState){
   window.multiuserContext={role,bootstrap:b,projectState:state,online:navigator.onLine,pendingSync:0};
   const key=syncScope(b);
   fieldSync=(role==='admin'||role==='foreman')&&key?createFieldSync({key,storage:localStorage,baseline:state,
-    readRemote:async()=>((await fieldProject()).data as {state:ProjectState}).state,
-    send:next=>phoneMode()?api.post('/api/phone/project/state',{token:phoneToken(),state:next}):api.put('/api/project/state',{state:next}),
+    // Unchanged revision: reuse the copy this device already has instead of downloading the whole obra.
+    readRemote:async known=>{const revision=Number((known as {_remote?:{revision?:number}}|undefined)?._remote?.revision||0),data=(await fieldProject(revision||undefined)).data as {state?:ProjectState;unchanged?:boolean};return data.unchanged&&known?known:data.state},
+    // Only the changed days, floors and parts travel; the server rebuilds and validates the full obra.
+    send:(next,remote)=>{const state=partialSnapshot(remote,next);return phoneMode()?api.post('/api/phone/project/state',{token:phoneToken(),state,partial:true}):api.put('/api/project/state',{state,partial:true})},
     status:value=>{
       const ctx=window.multiuserContext;if(ctx){ctx.pendingSync=value==='idle'?0:1;ctx.online=navigator.onLine;if(value==='idle')ctx.lastSyncedAt=new Date().toISOString()}
       setHeader(role,navigator.onLine,value==='saving'?'syncing':value==='idle'?'idle':'pending');
@@ -247,13 +249,14 @@ async function loadSharedApp(b:Bootstrap){
   setHeader(role,true,pending?'pending':'idle');
   nav().style.display='grid';
   activateRoleUI(role,b.membership?.permissions);
-  const fieldModule='/field.js?v=20261126-locais-celular-1';
+  const fieldModule='/field.js?v=20261213-envio-parcial-1';
   await import(/* @vite-ignore */ fieldModule);
 
   // Refresh only the active screen after each independent request completes.
   // A failed optional endpoint must not block Dias, RDO or navigation.
   const hydrate=(resource:'receipts'|'catalog'|'summary'|'conflicts',request:Promise<unknown>)=>{
-    void request.then(()=>document.dispatchEvent(new CustomEvent('field:aux-data-ready',{detail:{resource}}))).catch(()=>{});
+    // field.js listens on window; a non-bubbling event on document never reached it.
+    void request.then(()=>window.dispatchEvent(new CustomEvent('field:aux-data-ready',{detail:{resource}}))).catch(()=>{});
   };
   if(window.multiuserRefreshReceipts)hydrate('receipts',window.multiuserRefreshReceipts());
   if(projectId&&window.multiuserRefreshCatalog)hydrate('catalog',window.multiuserRefreshCatalog());

@@ -4,7 +4,7 @@ export function syncScope(b: any): string | null {
   const ids = [b?.user?.userId || b?.membership?.email, b?.membership?.companyId || b?.company?.id, b?.membership?.projectId || b?.project?.id];
   return ids.every(Boolean) ? `artisys:field-draft:${ids.map(encodeURIComponent).join(':')}` : null;
 }
-export function createFieldSync(options: { key: string; storage: Storage; baseline: unknown; readRemote: () => Promise<unknown>; send: (state: any) => Promise<unknown>; status: (value: 'saving' | 'pending' | 'conflict' | 'idle') => void }) {
+export function createFieldSync(options: { key: string; storage: Storage; baseline: unknown; readRemote: (known?: unknown) => Promise<unknown>; send: (state: any, remote?: unknown) => Promise<unknown>; status: (value: 'saving' | 'pending' | 'conflict' | 'idle') => void }) {
   let base = options.baseline, running: Promise<void> | null = null, disposed = false;
   // Paths that diverged in the last failed merge, e.g. ['days','2026-12-13','note'].
   let conflictPaths: string[][] = [], preferMine = false;
@@ -50,7 +50,7 @@ export function createFieldSync(options: { key: string; storage: Storage; baseli
         const draft = read(); if (!draft) return;
         options.status('saving');
         try {
-          const remote = await options.readRemote();
+          const remote = await options.readRemote(base);
           if (disposed) return;
           const found: string[][] = [];
           const merged = mergeThreeWay(draft.base, remote, draft.state, [], found, preferMine);
@@ -61,7 +61,7 @@ export function createFieldSync(options: { key: string; storage: Storage; baseli
           // the draft directly, therefore normalize _remote even on that path.
           const next = plainObject(merged.value) && plainObject(remote) && '_remote' in remote
             ? { ...merged.value, _remote: remote._remote } : merged.value;
-          if (!same(remote, next)) await options.send(next);
+          if (!same(remote, next)) await options.send(next, remote);
           if (disposed) return;
           base = same(remote, next) ? remote : await options.readRemote();
           if (disposed) return;
@@ -89,6 +89,7 @@ export function createFieldSync(options: { key: string; storage: Storage; baseli
   };
   return { read, save, flush, keepMine, useRemote, conflicts: () => conflictPaths.map(path => [...path]), dispose: () => { disposed = true; } };
 }
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const DAY_PARTS: Record<string, string> = {
   note: 'Nota do dia', plans: 'Planejamento', sessions: 'Apontamentos', assignments: 'Etapas do dia',
   materials: 'Materiais do RDO', photos: 'Fotos do RDO', events: 'Ocorrências', attendance: 'Presença'
@@ -107,4 +108,27 @@ export function describeConflicts(paths: string[][]): string[] {
     return PROJECT_PARTS[root] || 'Dados da obra';
   });
   return Array.from(new Set(names)).slice(0, 3);
+}
+
+/**
+ * Only what differs from the online version: changed days, changed floors (by number)
+ * and changed top-level parts, plus the base revision for the server's compare-and-set.
+ */
+export function partialSnapshot(remote: unknown, next: unknown): Record<string, unknown> {
+  const r = (remote && typeof remote === 'object' ? remote : {}) as Record<string, any>;
+  const n = (next && typeof next === 'object' ? next : {}) as Record<string, any>;
+  const out: Record<string, unknown> = { _remote: n._remote };
+  for (const key of Object.keys(n)) {
+    if (key === '_remote' || key === 'days' || key === 'floors') continue;
+    if (!same(r[key], n[key])) out[key] = n[key];
+  }
+  const days: Record<string, unknown> = {};
+  for (const [date, day] of Object.entries((n.days || {}) as Record<string, unknown>)) if (!same(r.days?.[date], day)) days[date] = day;
+  if (Object.keys(days).length) out.days = days;
+  if (Array.isArray(n.floors)) {
+    const before = new Map((Array.isArray(r.floors) ? r.floors : []).map((floor: any) => [Number(floor?.number), floor]));
+    const floors = n.floors.filter((floor: any) => !same(before.get(Number(floor?.number)), floor));
+    if (floors.length) out.floors = floors;
+  }
+  return out;
 }
