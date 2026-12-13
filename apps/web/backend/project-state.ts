@@ -11,6 +11,12 @@ const now=()=>new Date().toISOString();
 const safe=(value:string)=>value.replace(/[^a-zA-Z0-9_-]/g,'_');
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 const list=(value:unknown):unknown[]=>Array.isArray(value)?value:[];
+/** Key-order-insensitive comparison, so a re-serialized but identical day or floor is not rewritten. */
+const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value as Record<string,unknown>).sort().map(key=>[key,canonical((value as Record<string,unknown>)[key])])):value;
+const sameJson=(a:unknown,b:unknown)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+const parseDay=(json:string)=>{try{return (JSON.parse(json) as DayRecord).day}catch{return undefined}};
+/** Rows written by the last atomic save (observability and tests). */
+export let lastWriteStats={floors:0,days:0};
 
 const metaTable=(projectId:string)=>'project_meta_'+safe(projectId);
 const floorsTable=(projectId:string)=>'project_floors_'+safe(projectId);
@@ -101,21 +107,29 @@ async function saveSnapshotAtomically(projectId:string,snapshot:Record<string,un
     ON CONFLICT(collection,id) DO UPDATE SET record_json=excluded.record_json,updated_at=excluded.updated_at`)
     .bind(collection,id,JSON.stringify(value),stamp,stamp,meta,metaId,writeId);
   const floorsCollection=floorsTable(projectId),existing=await getFloors(projectId),byNumber=new Map(existing.map(item=>[item.number,item]));
+  let floorsWritten=0,daysWritten=0;
   for(const value of list(snapshot.floors)){
     const floor=record(value),number=Number(floor.number);if(!Number.isFinite(number))continue;
-    statements.push(guarded(floorsCollection,String(byNumber.get(number)?.id||'floor:'+number),{number,floor,updatedAt:stamp,updatedBy:actor}));
+    const stored=byNumber.get(number);
+    // Unchanged parts are not rewritten: a phone edit to one day no longer rewrites every floor.
+    if(stored&&sameJson(stored.floor,floor))continue;
+    floorsWritten++;
+    statements.push(guarded(floorsCollection,String(stored?.id||'floor:'+number),{number,floor,updatedAt:stamp,updatedBy:actor}));
   }
   const dayEntries=Object.entries(record(snapshot.days));
-  const existingDays=new Map<string,string>();
+  const existingDays=new Map<string,{id:string;day:unknown}>();
   for(let start=0;start<dayEntries.length;start+=90){
     const collections=dayEntries.slice(start,start+90).map(([date])=>dayTable(projectId,date));
-    const rows=await DB.prepare(`SELECT collection,id FROM kv_records WHERE collection IN (${collections.map(()=>'?').join(',')}) ORDER BY updated_at DESC,id`).bind(...collections).all();
-    for(const row of rows.results)if(!existingDays.has(row.collection))existingDays.set(row.collection,row.id);
+    const rows=await DB.prepare(`SELECT collection,id,record_json FROM kv_records WHERE collection IN (${collections.map(()=>'?').join(',')}) ORDER BY updated_at DESC,id`).bind(...collections).all();
+    for(const row of rows.results)if(!existingDays.has(row.collection))existingDays.set(row.collection,{id:row.id,day:parseDay(row.record_json)});
   }
   for(const[date,value]of dayEntries){
-    const collection=dayTable(projectId,date);
-    statements.push(guarded(collection,existingDays.get(collection)||'day',{day:record(value),updatedAt:stamp,updatedBy:actor}));
+    const collection=dayTable(projectId,date),stored=existingDays.get(collection);
+    if(stored&&sameJson(stored.day,record(value)))continue;
+    daysWritten++;
+    statements.push(guarded(collection,stored?.id||'day',{day:record(value),updatedAt:stamp,updatedBy:actor}));
   }
+  lastWriteStats={floors:floorsWritten,days:daysWritten};
   const results=await DB.batch(statements);
   if(Number(results?.[0]?.meta?.changes||0)!==1)throw new SnapshotRevisionConflict();
 }
@@ -179,6 +193,38 @@ export async function assembleState(projectId:string,requestedDate?:string){
     }
     return{...meta.state,floors,days,_remote:{revision:meta.revision,dayKeys:keys,updatedAt:meta.updatedAt,schemaVersion:PROJECT_STATE_VERSION}};
   });
+}
+
+/**
+ * A phone sends only what changed: some days, some floors (by number) and the changed
+ * top-level parts. This rebuilds the full snapshot from the stored obra so the same
+ * validation (foreman rules, revision compare-and-set) runs as for a full snapshot.
+ */
+export async function expandPartialSnapshot(projectId:string,partial:Record<string,unknown>){
+  const days=record(partial.days),dates=Object.keys(days).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  const latest=await assembleState(projectId,dates.at(-1));if(!latest)return null;
+  const full:Record<string,unknown>={...latest};
+  for(const[key,value]of Object.entries(partial))if(!['days','floors','_remote','partial'].includes(key))full[key]=value;
+  const mergedDays={...record(latest.days)};
+  for(const date of dates){
+    if(!Object.hasOwn(mergedDays,date)){const stored=await getDay(projectId,date);if(stored)mergedDays[date]=stored}
+    mergedDays[date]=days[date];
+  }
+  full.days=mergedDays;
+  if(Array.isArray(partial.floors)){
+    const byNumber=new Map(list(latest.floors).map(floor=>[Number(record(floor).number),floor]));
+    for(const floor of partial.floors)byNumber.set(Number(record(floor).number),floor);
+    full.floors=[...byNumber].sort(([a],[b])=>a-b).map(([,floor])=>floor);
+  }
+  // The client's base revision, not the server's: a stale partial must lose the compare-and-set.
+  full._remote={...record(latest._remote),...record(partial._remote)};
+  return full;
+}
+/** True when the client already holds this exact revision of the obra. */
+export async function isRevisionCurrent(projectId:string,since:unknown){
+  if(since===undefined||since===null||since==='')return false;
+  const meta=await getMeta(projectId);
+  return !!meta&&Number(since)===Number(meta.revision);
 }
 
 export async function carryForwardActiveAssignments(projectId:string,date:string,actor:string){

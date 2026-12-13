@@ -4,6 +4,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+// Mirrors the server: a partial snapshot carries only changed days, floors and parts.
+const applyPartial=(current,incoming)=>{const next={...structuredClone(current)};for(const[key,value]of Object.entries(incoming))if(!['days','floors','_remote'].includes(key))next[key]=structuredClone(value);next.days={...(current.days||{}),...structuredClone(incoming.days||{})};if(Array.isArray(incoming.floors)){const byNumber=new Map((current.floors||[]).map(floor=>[Number(floor.number),floor]));for(const floor of incoming.floors)byNumber.set(Number(floor.number),structuredClone(floor));next.floors=[...byNumber.values()].sort((a,b)=>a.number-b.number)}return next};
 
 const webRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const desktopRoot=path.resolve(webRoot,'../desktop');
@@ -62,7 +64,7 @@ try{
     if(pathname==='/api/auth/me')return json({user:adminBootstrap().user});
     if(pathname==='/api/bootstrap')return json(adminBootstrap());
     if(pathname==='/api/project'&&request.method()==='GET')return json({state});
-    if(pathname==='/api/project/state'&&request.method()==='PUT'){state=structuredClone(body.state);return json({ok:true,revision:2})}
+    if(pathname==='/api/project/state'&&request.method()==='PUT'){state=body.partial?applyPartial(state,body.state):structuredClone(body.state);return json({ok:true,revision:2})}
     if(pathname==='/api/mobile/summary')return json({summary:{generatedAt:new Date().toISOString(),modules:{rdo:{open:0}}}});
     if(pathname==='/api/mobile/sync/conflicts')return json({conflicts:[]});
     if(pathname==='/api/members'&&request.method()==='GET')return json({members,companyAccess:{modules:['obra360','rdo','documents'],channels:['desktop','mobile']},storageTopology:{mode:'lan-server',serverId}});

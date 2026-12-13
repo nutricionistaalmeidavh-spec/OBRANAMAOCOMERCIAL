@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createFieldSync, syncScope } from './field-sync';
+import { createFieldSync, describeConflicts, partialSnapshot, syncScope } from './field-sync';
 import { focusManagementSection, renderManagementDashboard } from './mobile-dashboard';
 beforeEach(()=>localStorage.clear());
 const key='test-draft';
@@ -10,7 +10,7 @@ it('persists a failed send across restart and clears only after successful retry
  const first=setup({send,status});first.save({n:1});await first.flush();
  expect(first.read()?.state).toEqual({n:1});expect(status).toHaveBeenLastCalledWith('pending');
  const retry=vi.fn();const restarted=setup({send:retry});await restarted.flush();
- expect(retry).toHaveBeenCalledWith({n:1});expect(restarted.read()).toBeNull();
+ expect(retry).toHaveBeenCalledWith({n:1},{n:0});expect(restarted.read()).toBeNull();
 });
 it('does not overwrite divergent remote state and preserves conflict draft',async()=>{
  const status=vi.fn(),send=vi.fn();const sync=setup({send,status,readRemote:async()=>({n:2})});
@@ -61,4 +61,42 @@ it('keeps authoritative remote revision when saving a stale local RDO draft',asy
   expect(send).toHaveBeenCalledTimes(2);
   expect(remote.days['2026-11-15'].note).toBe('segunda');
   expect(sync.read()).toBeNull();
+});
+
+it('names the diverged field and lets the user keep this device version',async()=>{
+ const baseline={days:{'2026-12-13':{note:'',plans:[]}},issues:[]};
+ let remote:any={days:{'2026-12-13':{note:'Engenheiro: liberar laje 2',plans:[]}},issues:[{id:'i1'}]};
+ const status=vi.fn(),send=vi.fn(async(next:any)=>{remote=structuredClone(next)});
+ const sync=setup({baseline,status,send,readRemote:async()=>structuredClone(remote)});
+ sync.save({days:{'2026-12-13':{note:'Mestre: concretagem adiada',plans:[{id:'p1'}]}},issues:[]});
+ await sync.flush();
+ expect(status).toHaveBeenLastCalledWith('conflict');
+ expect(sync.conflicts()).toEqual([['days','2026-12-13','note']]);
+ expect(describeConflicts(sync.conflicts())).toEqual(['Nota do dia de 13/12']);
+ await sync.keepMine();
+ // Only the diverged note follows this device; the other device's pendência and this device's plan both survive.
+ expect(remote.days['2026-12-13'].note).toBe('Mestre: concretagem adiada');
+ expect(remote.days['2026-12-13'].plans).toEqual([{id:'p1'}]);
+ expect(remote.issues).toEqual([{id:'i1'}]);
+ expect(sync.read()).toBeNull();expect(sync.conflicts()).toEqual([]);
+});
+it('discards this device draft when the user adopts the online version',async()=>{
+ const send=vi.fn(),status=vi.fn();const sync=setup({send,status,readRemote:async()=>({n:2})});
+ sync.save({n:1});await sync.flush();expect(status).toHaveBeenLastCalledWith('conflict');
+ expect(await sync.useRemote()).toEqual({n:2});
+ expect(send).not.toHaveBeenCalled();expect(sync.read()).toBeNull();expect(status).toHaveBeenLastCalledWith('idle');
+});
+it('describes project-level divergences without technical paths',()=>{
+ expect(describeConflicts([['issues','3'],['floors','0','stages'],['days','2026-12-01','rdoStatus'],['x']])).toEqual(['Pendências','Pavimentos e checklists','Fechamento do RDO de 01/12']);
+});
+
+it('sends only the changed day, floor and parts with the base revision',()=>{
+ const remote={_remote:{revision:7},project:{name:'Obra'},issues:[],days:{'2026-12-12':{note:'a'},'2026-12-13':{note:''}},floors:[{number:0,stages:[1]},{number:1,stages:[2]}]};
+ const next={...structuredClone(remote),issues:[{id:'i'}],days:{'2026-12-12':{note:'a'},'2026-12-13':{note:'Choveu'}},floors:[{number:0,stages:[1]},{number:1,stages:[2,3]}]};
+ expect(partialSnapshot(remote,next)).toEqual({_remote:{revision:7},issues:[{id:'i'}],days:{'2026-12-13':{note:'Choveu'}},floors:[{number:1,stages:[2,3]}]});
+});
+it('passes the known online copy to readRemote so an unchanged obra is not downloaded again',async()=>{
+ const baseline={_remote:{revision:3},n:0};const readRemote=vi.fn(async(known:any)=>known);const send=vi.fn(async(_next:any,remote:any)=>{expect(remote).toBe(baseline)});
+ const sync=setup({baseline,readRemote,send});sync.save({_remote:{revision:3},n:1});await sync.flush();
+ expect(readRemote.mock.calls[0][0]).toBe(baseline);expect(send).toHaveBeenCalledTimes(1);
 });

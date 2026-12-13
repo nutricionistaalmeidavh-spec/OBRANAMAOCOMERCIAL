@@ -23,7 +23,7 @@ import { createPlatformCoreRoutes } from './platform-core';
 import { type PlatformContext } from './platform-context';
 import { emitIntegrationEvent } from './integration-events';
 import { writePlatformAudit } from './platform-audit';
-import { assembleState, carryForwardActiveAssignments, getCompany, getDay, getMeta, getProject, persistMeta, saveDay, saveSnapshot, type ProjectRecord as Project } from './project-state';
+import { assembleState, carryForwardActiveAssignments, expandPartialSnapshot, getCompany, getDay, getMeta, getProject, isRevisionCurrent, persistMeta, saveDay, saveSnapshot, type ProjectRecord as Project } from './project-state';
 import { appendDesktopSyncChange, deviceByToken, getDesktopAuth, getDesktopSyncHead, indexDeviceToken, saveDesktopAuth, type DesktopAuth, type Device } from './desktop-store';
 import { systemDiagnostics } from './diagnostics';
 import { canReadOverview, projectOverview } from '../shared/portal-overview';
@@ -230,7 +230,7 @@ export const handler=router({
   ...EDUCATION_PRACTICE_ROUTES,
   ...PLATFORM_ACCESS_ROUTES,
   'POST /api/phone/bootstrap':[async(ctx)=>{const gate=await requirePhoneField(String(asRecord(ctx.body).token||''));if('response'in gate)return gate.response;const project=await getProject(gate.phoneAccess.projectId),company=await getCompany(gate.phoneAccess.companyId),meta=await getMeta(gate.phoneAccess.projectId);if(!project||!company)return error('Obra vinculada não encontrada.',404);return json({needsClaim:false,isOwner:false,platformRole:'user',role:'foreman',membership:{projectId:gate.phoneAccess.projectId,companyId:gate.phoneAccess.companyId,employeeId:gate.phoneAccess.employeeId,name:gate.phoneAccess.name,role:'foreman'},project,company,access:gate.access,license:gate.access,projectInitialized:!!meta,phoneAccess:{systems:gate.phoneAccess.systems,employeeId:gate.phoneAccess.employeeId}})}],
-  'POST /api/phone/project':[async(ctx)=>{const body=asRecord(ctx.body),gate=await requirePhoneField(String(body.token||''));if('response'in gate)return gate.response;const requested=String(body.date||new Date().toISOString().slice(0,10));await carryForwardActiveAssignments(gate.phoneAccess.projectId,requested,gate.participant.id);const state=await assembleState(gate.phoneAccess.projectId,requested);if(!state)return error('Obra ainda não inicializada.',404);return json({state,role:'foreman',access:gate.access})}],
+  'POST /api/phone/project':[async(ctx)=>{const body=asRecord(ctx.body),gate=await requirePhoneField(String(body.token||''));if('response'in gate)return gate.response;const requested=String(body.date||new Date().toISOString().slice(0,10));await carryForwardActiveAssignments(gate.phoneAccess.projectId,requested,gate.participant.id);if(await isRevisionCurrent(gate.phoneAccess.projectId,body.since))return json({unchanged:true,revision:Number(body.since),role:'foreman',access:gate.access});const state=await assembleState(gate.phoneAccess.projectId,requested);if(!state)return error('Obra ainda não inicializada.',404);return json({state,role:'foreman',access:gate.access})}],
   'POST /api/phone/field/rdo/photos/upload':[async(ctx)=>{
     const body=asRecord(ctx.body),gate=await requirePhoneField(String(body.token||''));
     if('response'in gate)return gate.response;
@@ -266,7 +266,8 @@ export const handler=router({
   'POST /api/phone/project/state':[async(ctx)=>{
     const body=asRecord(ctx.body),gate=await requirePhoneField(String(body.token||''));
     if('response'in gate)return gate.response;
-    const input=asRecord(body.state);
+    let input=asRecord(body.state);
+    if(body.partial===true){const expanded=await expandPartialSnapshot(gate.phoneAccess.projectId,input);if(!expanded)return error('Obra não inicializada.',404);input=expanded}
     if(!input.project)return error('Estado do RDO inválido.',400);
     const dates=Object.keys(asRecord(input.days));
     if(dates.length>40)return error('Envie no máximo 40 dias por atualização.',400);
@@ -491,12 +492,13 @@ export const handler=router({
     for(const member of items){if(projects.some(p=>p.id===member.projectId))continue;const project=await getProject(member.projectId);if(project&&project.companyId===member.companyId)projects.push({id:member.projectId,name:project.name,role:member.role,current:member.projectId===current?.projectId})}
     return json({projects});
   }],
-  'GET /api/project':[...secured,async(ctx)=>{const gate=await requireMember(ctx.user!,['admin','foreman'], 'mobile','obra360');if(gate.response)return gate.response;const requested=String(ctx.query.date||new Date().toISOString().slice(0,10));await carryForwardActiveAssignments(gate.member!.projectId,requested,ctx.user!.userId);const state=await assembleState(gate.member!.projectId,requested);if(!state)return error('Obra ainda não inicializada.',404);return json({state,role:gate.member!.role,access:gate.access})}],
+  'GET /api/project':[...secured,async(ctx)=>{const gate=await requireMember(ctx.user!,['admin','foreman'], 'mobile','obra360');if(gate.response)return gate.response;const requested=String(ctx.query.date||new Date().toISOString().slice(0,10));await carryForwardActiveAssignments(gate.member!.projectId,requested,ctx.user!.userId);if(await isRevisionCurrent(gate.member!.projectId,ctx.query.since))return json({unchanged:true,revision:Number(ctx.query.since),role:gate.member!.role,access:gate.access});const state=await assembleState(gate.member!.projectId,requested);if(!state)return error('Obra ainda não inicializada.',404);return json({state,role:gate.member!.role,access:gate.access})}],
   'POST /api/project/import':[...secured,async(ctx)=>{const gate=await requireMember(ctx.user!,['admin'],'mobile','obra360');if(gate.response)return gate.response;const body=asRecord(ctx.body),snapshot=asRecord(body.state);if(!snapshot.project||!Array.isArray(snapshot.floors)||!Array.isArray(snapshot.employees))return error('Snapshot local inválido.',400);const revision=await saveSnapshot(gate.member!.projectId,snapshot,ctx.user!.userId,{allowUnversioned:true});await audit(gate.member!,ctx.user!,'local_snapshot_imported',{revision});return json({ok:true,revision})}],
   'PUT /api/project/state':[...secured,async(ctx)=>{
     const gate=await requireMember(ctx.user!,['admin','foreman'],'mobile','obra360');
     if(gate.response)return gate.response;
-    const input=asRecord(asRecord(ctx.body).state);
+    const body=asRecord(ctx.body);let input=asRecord(body.state);
+    if(body.partial===true){const expanded=await expandPartialSnapshot(gate.member!.projectId,input);if(!expanded)return error('Obra não inicializada.',404);input=expanded}
     if(!input.project)return error('Estado inválido.',400);
     let snapshot=input;
     if(gate.member!.role==='foreman'){
