@@ -2,7 +2,8 @@ import { auth, api } from './cloudflare-client';
 import { renderManagementDashboard, managementHtml } from './mobile-dashboard';
 import { snapshotFreshness } from './summary-freshness';
 import './styles.css';
-import { createFieldSync, syncScope } from './field-sync';
+import { createFieldSync, describeConflicts, syncScope } from './field-sync';
+import { fieldAccess, type FieldRole } from './field-role-access';
 import { APP_VERSION, PROJECT_STATE_VERSION } from '../shared/version';
 import { registerFieldLifecycle } from './field-lifecycle-client';
 
@@ -13,7 +14,7 @@ type Bootstrap = {
   isOwner?: boolean;
   license?: { modules?:string[]; channels?:string[]; status?:string; expiresAt?:string } | null;
   role?: Role;
-  membership?: { projectId:string; companyId:string; employeeId?:string; email?:string; modules?:string[]; channels?:string[] };
+  membership?: { projectId:string; companyId:string; employeeId?:string; email?:string; modules?:string[]; channels?:string[]; permissions?:unknown };
   access?: { modules:string[]; channels:string[]; status:string; expiresAt?:string };
   project?: { id?:string; name?:string; customer?:string };
   company?: { id?:string; name?:string };
@@ -169,9 +170,19 @@ function configureSharedContext(role:Role,b:Bootstrap,state?:ProjectState){
       const ctx=window.multiuserContext;if(ctx){ctx.pendingSync=value==='idle'?0:1;ctx.online=navigator.onLine;if(value==='idle')ctx.lastSyncedAt=new Date().toISOString()}
       setHeader(role,navigator.onLine,value==='saving'?'syncing':value==='idle'?'idle':'pending');
       let status=document.getElementById('fieldSyncStatus');if(!status){status=document.createElement('div');status.id='fieldSyncStatus';status.className='field-sync-status';status.setAttribute('role','status');document.querySelector('.top')?.after(status)}
-      status.textContent=value==='conflict'?'Há um conflito de edição. O rascunho permanece neste aparelho para revisão.':value==='pending'?'Salvo neste aparelho · aguardando conexão para enviar à obra online.':value==='saving'?'Enviando alterações para a Web…':'Salvo na obra online. A integração com o Desktop é confirmada separadamente.';
+      status.dataset.state=value;
+      if(value==='conflict'){
+        const what=describeConflicts(fieldSync?.conflicts()||[]);
+        status.textContent=`Outro aparelho alterou o mesmo registro${what.length?`: ${what.join(', ')}`:''}. Escolha qual versão vale; o resto já foi juntado.`;
+        const actions=document.createElement('span');actions.className='field-sync-actions';
+        const mine=document.createElement('button');mine.type='button';mine.textContent='Manter a deste aparelho';mine.onclick=()=>void fieldSync?.keepMine();
+        const online=document.createElement('button');online.type='button';online.textContent='Usar a da obra online';
+        online.onclick=async()=>{try{const next=await fieldSync?.useRemote();if(next){await writeLocalState(next as ProjectState);location.reload()}}catch(e){showStandalone(apiError(e))}};
+        const download=document.createElement('button');download.type='button';download.className='field-sync-secondary';download.textContent='Baixar cópia do rascunho';download.onclick=()=>{const blob=new Blob([JSON.stringify(fieldSync?.read(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='rascunho-obra.json';a.click();URL.revokeObjectURL(url)};
+        actions.append(mine,online,download);status.append(actions);return;
+      }
+      status.textContent=value==='pending'?`${navigator.onLine?'':'Sem internet · '}Salvo neste aparelho · aguardando conexão para enviar à obra online.`:value==='saving'?'Enviando alterações para a obra online…':'Salvo na obra online. A integração com o Desktop é confirmada separadamente.';
       if(value==='pending'){const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar enviar';retry.onclick=()=>void fieldSync?.flush();status.append(retry)}
-      if(value==='conflict'){const download=document.createElement('button');download.type='button';download.textContent='Baixar meu rascunho';download.onclick=()=>{const blob=new Blob([JSON.stringify(fieldSync?.read(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='rascunho-obra.json';a.click();URL.revokeObjectURL(url)};status.append(download)}
     }}):undefined;
   window.multiuserSync=async(next)=>{if(!['admin','foreman'].includes(role))throw new Error('Seu perfil não permite alterar o diário.');if(!fieldSync)throw new Error('Não foi possível identificar a empresa e a obra para salvar com segurança.');fieldSync.save(next);window.clearTimeout(syncTimer);syncTimer=window.setTimeout(()=>void fieldSync?.flush(),650)};
   window.multiuserLoadDay=async(date)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error('Data inválida.');const res=phoneMode()?await api.post('/api/phone/project/day',{token:phoneToken(),date}):await api.get('/api/project/day',{date});return ((res.data as {day?:Record<string,unknown>|null}).day||null)};window.multiuserAttendance=async(employeeId,status)=>{const res=await fieldAttendance(employeeId,status);return res.data as {day:Record<string,unknown>;employee:Record<string,unknown>}};window.multiuserReloadProject=async()=>{const res=await fieldProject(),next=(res.data as {state:ProjectState}).state;await writeLocalState(next);if(window.multiuserContext)window.multiuserContext.projectState=next;return next};window.mobileBridgeUpdate=async(payload)=>{const res=await fieldBridgeUpdate(payload as Record<string,unknown>);return res.data};window.multiuserRefreshReceipts=async()=>{const result=await fieldRdoReceipts();const receipts=(result.data as {receipts?:Record<string,unknown>}).receipts||{};window.mobileRdoReceipts=receipts;return receipts};
@@ -192,20 +203,25 @@ function configureSharedContext(role:Role,b:Bootstrap,state?:ProjectState){
     return catalog;
   };window.mobileResolveConflict=async(conflictId,resolution)=>{const res=await api.post('/api/mobile/sync/conflicts/resolve',{conflictId,resolution});try{window.mobileSyncConflicts=((await api.get('/api/mobile/sync/conflicts')).data as {conflicts:any[]}).conflicts||[]}catch{}return res.data};window.mobileManagementHtml=(summary,access)=>managementHtml(summary,access);window.multiuserInjectAdminSettings=injectAdminSettings;window.multiuserOpenUsers=openUsers}
 
-function activateRoleUI(role:Role){
+let roleClickGuard:((e:Event)=>void)|undefined;
+function activateRoleUI(role:Role,permissions?:unknown){
+  const access=fieldAccess(role as FieldRole,permissions);
   const apply=()=>{
     if(role==='admin'){
       const h=Array.from(document.querySelectorAll('.section-head h2')).find(x=>x.textContent?.trim()==='Configurações');
       if(h)window.multiuserInjectAdminSettings?.();
       return;
     }
-    document.querySelectorAll('[data-screen="settings"],[data-screen="management"],#governancePermissionsBtn').forEach(el=>(el as HTMLElement).style.display='none');
+    document.querySelectorAll(access.hidden).forEach(el=>(el as HTMLElement).style.display='none');
+    if(access.canEdit)return;
     document.querySelectorAll('.front-select').forEach(el=>{(el as HTMLSelectElement).disabled=true});
     const note=document.getElementById('dayNote') as HTMLTextAreaElement|null;if(note)note.disabled=true;
     const dlg=document.getElementById('sheet');if(dlg){dlg.querySelectorAll('input[type="checkbox"]').forEach(el=>{(el as HTMLInputElement).disabled=true});const complete=dlg.querySelector('#complete') as HTMLElement|null;if(complete)complete.style.display='none'}
   };
   apply();roleLifecycleUnsubscribe?.();roleLifecycleUnsubscribe=registerFieldLifecycle({screen:apply,sheet:apply});
-  document.addEventListener('click',e=>{if(role==='admin')return;const t=e.target as Element|null;if(!t)return;const forbidden=t.closest('[data-screen="settings"],[data-screen="more"],[data-screen="issues"],[data-screen="management"],#newPlan,#newSession,[data-field-action],.plan-delete,.plan-start,#compensate,.session-actions');if(forbidden){e.preventDefault();e.stopImmediatePropagation();showStandalone('Acesso não permitido para este perfil.')}},true);
+  if(roleClickGuard)document.removeEventListener('click',roleClickGuard,true);
+  roleClickGuard=e=>{if(!access.blocked)return;const t=e.target as Element|null;if(!t)return;const forbidden=t.closest(access.blocked);if(forbidden){e.preventDefault();e.stopImmediatePropagation();showStandalone('Acesso não permitido para este perfil.')}};
+  document.addEventListener('click',roleClickGuard,true);
 }
 
 async function loadSharedApp(b:Bootstrap){
@@ -230,7 +246,7 @@ async function loadSharedApp(b:Bootstrap){
   try{if(projectId)window.mobileRdoCatalog=JSON.parse(localStorage.getItem('obra-rdo-catalog:'+projectId)||'null')}catch{}
   setHeader(role,true,pending?'pending':'idle');
   nav().style.display='grid';
-  activateRoleUI(role);
+  activateRoleUI(role,b.membership?.permissions);
   const fieldModule='/field.js?v=20261126-locais-celular-1';
   await import(/* @vite-ignore */ fieldModule);
 

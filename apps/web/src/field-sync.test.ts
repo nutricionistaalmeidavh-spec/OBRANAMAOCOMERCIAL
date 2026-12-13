@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createFieldSync, syncScope } from './field-sync';
+import { createFieldSync, describeConflicts, syncScope } from './field-sync';
 import { focusManagementSection, renderManagementDashboard } from './mobile-dashboard';
 beforeEach(()=>localStorage.clear());
 const key='test-draft';
@@ -61,4 +61,31 @@ it('keeps authoritative remote revision when saving a stale local RDO draft',asy
   expect(send).toHaveBeenCalledTimes(2);
   expect(remote.days['2026-11-15'].note).toBe('segunda');
   expect(sync.read()).toBeNull();
+});
+
+it('names the diverged field and lets the user keep this device version',async()=>{
+ const baseline={days:{'2026-12-13':{note:'',plans:[]}},issues:[]};
+ let remote:any={days:{'2026-12-13':{note:'Engenheiro: liberar laje 2',plans:[]}},issues:[{id:'i1'}]};
+ const status=vi.fn(),send=vi.fn(async(next:any)=>{remote=structuredClone(next)});
+ const sync=setup({baseline,status,send,readRemote:async()=>structuredClone(remote)});
+ sync.save({days:{'2026-12-13':{note:'Mestre: concretagem adiada',plans:[{id:'p1'}]}},issues:[]});
+ await sync.flush();
+ expect(status).toHaveBeenLastCalledWith('conflict');
+ expect(sync.conflicts()).toEqual([['days','2026-12-13','note']]);
+ expect(describeConflicts(sync.conflicts())).toEqual(['Nota do dia de 13/12']);
+ await sync.keepMine();
+ // Only the diverged note follows this device; the other device's pendência and this device's plan both survive.
+ expect(remote.days['2026-12-13'].note).toBe('Mestre: concretagem adiada');
+ expect(remote.days['2026-12-13'].plans).toEqual([{id:'p1'}]);
+ expect(remote.issues).toEqual([{id:'i1'}]);
+ expect(sync.read()).toBeNull();expect(sync.conflicts()).toEqual([]);
+});
+it('discards this device draft when the user adopts the online version',async()=>{
+ const send=vi.fn(),status=vi.fn();const sync=setup({send,status,readRemote:async()=>({n:2})});
+ sync.save({n:1});await sync.flush();expect(status).toHaveBeenLastCalledWith('conflict');
+ expect(await sync.useRemote()).toEqual({n:2});
+ expect(send).not.toHaveBeenCalled();expect(sync.read()).toBeNull();expect(status).toHaveBeenLastCalledWith('idle');
+});
+it('describes project-level divergences without technical paths',()=>{
+ expect(describeConflicts([['issues','3'],['floors','0','stages'],['days','2026-12-01','rdoStatus'],['x']])).toEqual(['Pendências','Pavimentos e checklists','Fechamento do RDO de 01/12']);
 });
