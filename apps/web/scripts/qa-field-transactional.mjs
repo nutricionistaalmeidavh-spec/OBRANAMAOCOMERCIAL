@@ -4,6 +4,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+// Mirrors the server: a partial snapshot carries only changed days, floors and parts.
+const applyPartial=(current,incoming)=>{const next={...structuredClone(current)};for(const[key,value]of Object.entries(incoming))if(!['days','floors','_remote'].includes(key))next[key]=structuredClone(value);next.days={...(current.days||{}),...structuredClone(incoming.days||{})};if(Array.isArray(incoming.floors)){const byNumber=new Map((current.floors||[]).map(floor=>[Number(floor.number),floor]));for(const floor of incoming.floors)byNumber.set(Number(floor.number),structuredClone(floor));next.floors=[...byNumber.values()].sort((a,b)=>a.number-b.number)}return next};
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 // Local calendar day (the PWA uses the device's local date, not UTC).
@@ -45,7 +47,7 @@ try{
       if(pathname==='/api/auth/me')return json({user:{userId:'qa-owner',email:'qa.owner@example.test',name:'QA Owner'}});
       if(pathname==='/api/bootstrap')return json({needsClaim:false,isOwner:true,role:'admin',platformRole:'superadmin',projectInitialized:true,user:{userId:'qa-owner',email:'qa.owner@example.test',name:'QA Owner'},company:{id:'company-qa',name:'Empresa QA'},project:{id:'project-qa',name:'Obra QA Integrada',customer:'Cliente QA'},membership:{companyId:'company-qa',projectId:'project-qa',email:'qa.owner@example.test',role:'admin'},access:{licenseId:'owner',modules:['finance','rh','contracts','rdo','obra360','dre','procurement','measurements','documents','universidade','ai'],channels:['desktop','mobile'],status:'active'}});
       if(pathname==='/api/project'&&request.method()==='GET')return json({state});
-      if(pathname==='/api/project/state'&&request.method()==='PUT'){state=structuredClone(body.state);return json({ok:true,state});}
+      if(pathname==='/api/project/state'&&request.method()==='PUT'){state=body.partial?applyPartial(state,body.state):structuredClone(body.state);return json({ok:true,state});}
       if(pathname==='/api/field/rdo/catalog')return json({catalog:{
         schemaVersion:1,workId:8,version:'qa-stock-1',updatedAt:'2026-11-15T13:00:00Z',
         materials:[{id:'mat_aaaaaaaaaaaaaaaaaaaaaaaa',descricao:'Tubo PVC 25 mm',unidade:'m',saldo:40}],
