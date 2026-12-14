@@ -630,6 +630,13 @@ export function router(routes:RouterRoutes){
           response.headers.set('x-app-version',APP_VERSION);
           return response;
         }catch(cause){
+          // A lost compare-and-set is an expected answer, not an internal failure: the client reloads and decides.
+          if((cause as {name?:string})?.name==='SnapshotRevisionConflict'){
+            const response=secureResponse(json({error:(cause as Error).message,code:'revision_conflict',requestId},409));
+            response.headers.set('x-request-id',requestId);
+            response.headers.set('x-app-version',APP_VERSION);
+            return response;
+          }
           await recordUnexpectedError(env,request,requestId,cause);
           const response=secureResponse(json({error:'Erro interno inesperado.',requestId},500));
           response.headers.set('x-request-id',requestId);

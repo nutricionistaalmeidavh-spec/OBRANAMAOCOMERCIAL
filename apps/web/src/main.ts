@@ -153,8 +153,35 @@ function renderClaim(b:Bootstrap){
 }
 function apiError(e:unknown){const x=e as {response?:{data?:{error?:string;message?:string}};message?:string};return x.response?.data?.error||x.response?.data?.message||x.message||'Não foi possível concluir a operação.'}
 
-async function renderMigration(b:Bootstrap){nav().style.display='none';setHeader('admin',true);const local=await readLocalState();const employeeCount=Array.isArray(local?.employees)?local!.employees!.length:0;(root().innerHTML=`<section class="auth-page"><div class="auth-card"><small>${esc(b.project?.name||'Obra')}</small><h2>Ativar dados compartilhados</h2><p>A obra foi criada. Agora escolha como iniciar o banco central.</p>${messageCard('Dados neste aparelho',`${employeeCount} funcionário(s) detectados. O arquivo local será preservado como segurança.`)}<button id="migrateBtn" class="btn auth-btn">Migrar dados deste aparelho</button><button id="freshBtn" class="linkbtn auth-btn">Iniciar com estrutura padrão</button></div></section>`, document.dispatchEvent(new CustomEvent('field:rendered')));document.getElementById('migrateBtn')?.addEventListener('click',()=>importLocal(local||seedState(b)));document.getElementById('freshBtn')?.addEventListener('click',()=>importLocal(seedState(b)))}
-async function importLocal(snapshot:ProjectState){try{const normalized={...snapshot,version:6};await api.post('/api/project/import',{state:normalized});await start();showStandalone('Dados migrados para a obra compartilhada.')}catch(e){showStandalone(apiError(e))}}
+/** Data kept on this device that is worth bringing into a new shared obra (the local copy may belong to another obra). */
+function localMigrationSummary(local:ProjectState|null){
+  if(!local)return null;
+  const employees=Array.isArray(local.employees)?local.employees.length:0;
+  const days=Object.values((local.days||{}) as Record<string,Record<string,unknown>>).filter(day=>(Array.isArray(day?.sessions)&&day.sessions.length)||(Array.isArray(day?.plans)&&day.plans.length)||String(day?.note||'').trim()).length;
+  if(!employees&&!days)return null;
+  return {name:String((local.project as {name?:string}|undefined)?.name||'sem nome'),employees,days};
+}
+async function renderMigration(b:Bootstrap){nav().style.display='none';setHeader('admin',true);const local=await readLocalState(),summary=localMigrationSummary(local);
+  const localCard=summary?messageCard('Dados neste aparelho',`Obra "${esc(summary.name)}": ${summary.employees} funcionário(s) e ${summary.days} dia(s) com registros. Só migre se forem desta obra; o arquivo local continua guardado como segurança.`):'';
+  (root().innerHTML=`<section class="auth-page"><div class="auth-card"><small>${esc(b.project?.name||'Obra')}</small><h2>Ativar dados compartilhados</h2><p>Esta obra ainda não tem dados na web. Se ela é controlada pelo Desktop, conecte o Desktop a ela e ele publica os dados; aqui você também pode começar uma estrutura inicial.</p>${localCard}${summary?'<button id="migrateBtn" class="btn auth-btn">Migrar dados deste aparelho</button>':''}<button id="freshBtn" class="${summary?'linkbtn':'btn'} auth-btn">Iniciar com estrutura padrão</button></div></section>`, document.dispatchEvent(new CustomEvent('field:rendered')));
+  document.getElementById('migrateBtn')?.addEventListener('click',()=>importLocal(local||seedState(b)));document.getElementById('freshBtn')?.addEventListener('click',()=>importLocal(seedState(b)))}
+
+let importing=false;
+async function importLocal(snapshot:ProjectState){
+  if(importing)return;importing=true;
+  const buttons=Array.from(document.querySelectorAll<HTMLButtonElement>('#migrateBtn,#freshBtn'));buttons.forEach(button=>{button.disabled=true});
+  const fresh=document.getElementById('freshBtn');if(fresh)fresh.textContent='Ativando a obra…';
+  try{
+    // A local copy can carry the revision of another obra; an import always starts this obra fresh.
+    const normalized={...snapshot,version:6} as Record<string,unknown>;delete normalized._remote;
+    await api.post('/api/project/import',{state:normalized});await start();showStandalone('Obra ativada na web.');
+  }catch(e){
+    const status=(e as {response?:{status?:number}}).response?.status;
+    // Another tap or device already activated it: just open the obra.
+    if(status===409){await start();showStandalone('Esta obra já estava ativada; abrindo os dados atuais.');return}
+    buttons.forEach(button=>{button.disabled=false});if(fresh)fresh.textContent='Iniciar com estrutura padrão';showStandalone(apiError(e));
+  }finally{importing=false}
+}
 
 let syncTimer:number|undefined;
 let fieldSync:ReturnType<typeof createFieldSync>|undefined;
