@@ -45,7 +45,12 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
       {type:'site_click',product:'home',destination:'evil'},
       {type:'view',product:'home',destination:'links'},
       {type:'checkout_click',product:'home'},
-      {type:'site_click',product:'home',destination:'sistemas',email:'x@y.tld'}
+      {type:'site_click',product:'home',destination:'sistemas',email:'x@y.tld'},
+      {type:'site_click',product:'vitrine',destination:'evil'},
+      {type:'site_click',product:'vitrine',destination:'sistemas'},
+      {type:'view',product:'vitrine',destination:'whatsapp'},
+      {type:'checkout_click',product:'vitrine'},
+      {type:'whatsapp_click',product:'vitrine',cta:'fake'}
     ]) expect((await handlePublicMarketingEvent(post(payload),db as never,fixedNow))?.status).toBe(400);
     expect(db.DB.prepare).not.toHaveBeenCalled();
   });
@@ -82,6 +87,34 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
     expect(body.home.destinations.find((x:any)=>x.id==='sistemas').clicks).toBe(1);
     expect(body.homeDaily.at(-1)).toMatchObject({views:2,clicks:1});
     expect(db.counts.has('2026-11-14:site_click:home:sistemas')).toBe(true);
+    expect(JSON.stringify([...db.counts])).not.toMatch(/cookie|@|utm|ip|referrer/i);
+  });
+  it('mantém a vitrine /vitrine separada de /links, home e catálogo, com destinos fechados',async()=>{
+    const db=env();
+    for(const payload of [
+      {type:'view',product:'vitrine'},
+      {type:'view',product:'vitrine'},
+      {type:'view',product:'vitrine'},
+      {type:'site_click',product:'vitrine',destination:'whatsapp'},
+      {type:'site_click',product:'vitrine',destination:'produto-artisys'},
+      {type:'site_click',product:'vitrine',destination:'github'},
+      {type:'site_click',product:'vitrine',destination:'github'},
+      {type:'whatsapp_click',product:'vitrine',cta:'botao-vitrine'},
+      {type:'view',product:'catalog'},
+      {type:'view',product:'home'}
+    ])expect((await handlePublicMarketingEvent(post(payload),db as never,fixedNow))?.status).toBe(204);
+    const body=await (await handleOwnerMarketingAnalytics(new Request(ownerEndpoint),db as never,authOwner,fixedNow))!.json() as any;
+    expect(body.vitrine).toMatchObject({views:3,clicks:4});
+    expect(body.vitrine.destinations.find((x:any)=>x.id==='github').clicks).toBe(2);
+    expect(body.vitrine.destinations.find((x:any)=>x.id==='whatsapp').clicks).toBe(1);
+    expect(body.vitrine.destinations.find((x:any)=>x.id==='produto-artisys').clicks).toBe(1);
+    expect(body.vitrineDaily.at(-1)).toMatchObject({views:3,clicks:4});
+    expect(body.summary.views).toBe(1);
+    expect(body.catalog.views).toBe(1);
+    expect(body.home.views).toBe(1);
+    expect(body.whatsapp.byButton.find((x:any)=>x.page==='vitrine'&&x.cta==='botao-vitrine')?.clicks).toBe(1);
+    expect(db.counts.has('2026-11-14:view:vitrine')).toBe(true);
+    expect(db.counts.has('2026-11-14:site_click:vitrine:produto-artisys')).toBe(true);
     expect(JSON.stringify([...db.counts])).not.toMatch(/cookie|@|utm|ip|referrer/i);
   });
   it('identifica a origem de cada botão WhatsApp sem contar como visita ou contato duplicado',async()=>{

@@ -8,7 +8,7 @@ const canonical = (path:string):string|null => {
     '/wppprospector/':'wppprospector','/oficina/':'oficina',
     '/gestãoholerites/':'gestao-holerites',
     '/links/':'links','/links/diagnostico/':'diagnostico',
-    '/devkits/':'devkits','/sistemas/':'catalog'
+    '/devkits/':'devkits','/sistemas/':'catalog','/vitrine':'vitrine','/vitrine/':'vitrine'
   };
   const route=decoded.endsWith('/')?decoded:decoded+'/';
   return routes[decoded]||routes[route]||(/^\/sistemas\/([a-z0-9-]+)\/$/.exec(route)?.[1]??null);
@@ -25,7 +25,7 @@ export function validWhatsappEvent(product:unknown,cta:unknown):product is strin
     product==='home'?'/':product==='diagnostico'?'/links/diagnostico/':
     product==='links'?'/links/':product==='devkits'?'/devkits/':
     product==='gestao-holerites'?'/gestãoholerites/':
-    product==='catalog'?'/sistemas/':
+    product==='catalog'?'/sistemas/':product==='vitrine'?'/vitrine/':
     ['oficina','wppprospector'].includes(product)?'/'+product+'/':
     '/sistemas/'+product+'/','wa.me',cta)!==null;
 }

@@ -11,7 +11,7 @@ type Day={date:string;views:number;clicks:number};
 type Home={views:number;clicks:number;destinations:Array<{id:string;label:string;clicks:number}>};
 type Report = { days:number;timezone:string;summary:Summary; catalog:Summary;
   products:Array<{slug:string;name:string}&Summary>;
-  daily:Array<{date:string}&Summary>;home:Home;homeDaily:Day[];
+  daily:Array<{date:string}&Summary>;home:Home;homeDaily:Day[];vitrine:Home;vitrineDaily:Day[];
   whatsapp:{total:number;byButton:Array<{page:string;cta:string;clicks:number}>};
   whatsappDaily:Array<{date:string;clicks:number}>;
   diagnostic:{total:number;stages:Array<{step:string;count:number}>};
@@ -31,11 +31,11 @@ export function ownerMarketingSection() {
     <div class="owner-section-head"><div>
       <span class="owner-eyebrow">ARTISYS · MARKETING</span>
       <h2>Marketing e SEO</h2>
-      <p>Metadados das páginas comerciais e desempenho da vitrine, em uma única área. Nenhuma alteração de layout.</p>
-    </div><a class="owner-secondary" href="/sistemas/" target="_blank" rel="noopener noreferrer">Abrir vitrine</a></div>
+      <p>Metadados das páginas comerciais e desempenho da vitrine /vitrine e do catálogo /sistemas/, em uma única área. Nenhuma alteração de layout.</p>
+    </div><a class="owner-secondary" href="/vitrine" target="_blank" rel="noopener noreferrer">Abrir vitrine /vitrine</a></div>
 
     <div class="owner-marketing-heading">
-      <div><h3>Audiência e resultados por origem</h3><p>Dados separados de artisys.dev, /links e sistemas, sem identificar visitantes.</p></div>
+      <div><h3>Audiência e resultados por origem</h3><p>Dados separados de artisys.dev, /links, /vitrine e /sistemas/, sem identificar visitantes.</p></div>
       <div class="owner-marketing-actions"><label>Período
         <select data-marketing-days aria-label="Período de analytics">
           <option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option>
@@ -45,9 +45,10 @@ export function ownerMarketingSection() {
     <div data-owner-marketing-analytics aria-live="polite" role="region" aria-label="Indicadores de marketing">
       <div data-marketing-home role="region" aria-label="Página inicial artisys.dev"><p role="status">Carregando página inicial…</p></div>
       <div data-marketing-links role="region" aria-label="Central de links"><p role="status">Carregando /links…</p></div>
+      <div data-marketing-vitrine role="region" aria-label="Vitrine ArtiSys"><p role="status">Carregando /vitrine…</p></div>
       <div data-marketing-whatsapp role="region" aria-label="Origem dos cliques no WhatsApp"><p role="status">Carregando cliques de WhatsApp…</p></div>
       <div data-marketing-funnel role="region" aria-label="Etapas do Diagnóstico Gratuito"><p role="status">Carregando funil do diagnóstico…</p></div>
-      <div data-marketing-commerce role="region" aria-label="Landing pages e vitrine"><p role="status">Carregando páginas comerciais…</p></div>
+      <div data-marketing-commerce role="region" aria-label="Catálogo /sistemas/ e landing pages"><p role="status">Carregando páginas comerciais…</p></div>
       <div data-marketing-integrity class="owner-marketing-note" role="status"></div>
     </div>
     <div class="owner-marketing-separator" aria-hidden="true"></div>
@@ -86,23 +87,23 @@ function chart(data:Report) {
 function analyticsView(data:Report) {
   const total=data.summary||{views:0,productClicks:0,checkoutClicks:0,contactClicks:0,galleryClicks:0};
   const values=[
-    ['Aberturas comerciais',fmt(total.views),'Vitrine e landing pages; não são visitantes únicos'],
-    ['Cliques da vitrine',fmt(total.productClicks),'Acessos aos produtos via catálogo'],
+    ['Aberturas comerciais',fmt(total.views),'Catálogo /sistemas/ e landing pages; não são visitantes únicos'],
+    ['Cliques do catálogo',fmt(total.productClicks),'Acessos aos produtos via /sistemas/'],
     ['Intenções de compra',fmt(total.checkoutClicks),'Cliques para comprar; não representam vendas'],
     ['Contatos',fmt(total.contactClicks),'Cliques de contato nas landing pages']
   ];
   const rank=(data.products||[]).slice().sort((a,b)=>b.productClicks-a.productClicks||b.checkoutClicks-a.checkoutClicks);
-  return `<div class="owner-marketing-source-heading"><div><h4>Vitrine e landing pages</h4><p>Origem: /api/owner/marketing-analytics · somente páginas comerciais.</p></div><a href="/sistemas/" target="_blank" rel="noopener noreferrer">Abrir vitrine</a></div>
+  return `<div class="owner-marketing-source-heading"><div><h4>Catálogo /sistemas/ e landing pages</h4><p>Origem: /api/owner/marketing-analytics · somente páginas comerciais. A nova vitrine /vitrine tem seção própria acima.</p></div><a href="/sistemas/" target="_blank" rel="noopener noreferrer">Abrir /sistemas/</a></div>
     <div class="owner-marketing-metrics">${values.map(([name,value,detail])=>`<div class="owner-marketing-metric"><span>${esc(name)}</span><strong>${esc(value)}</strong><small>${esc(detail)}</small></div>`).join('')}</div>
     <div class="owner-marketing-report"><h4>Movimento diário</h4>${chart(data)}
-      <p class="owner-marketing-legend"><span><i class="owner-marketing-keyview"></i>Aberturas</span><span><i class="owner-marketing-keyclick"></i>Cliques na vitrine</span></p>
+      <p class="owner-marketing-legend"><span><i class="owner-marketing-keyview"></i>Aberturas</span><span><i class="owner-marketing-keyclick"></i>Cliques no catálogo</span></p>
     </div>
     <div class="owner-marketing-report"><h4>Desempenho por sistema</h4>
       <div class="owner-marketing-tablewrap"><table><thead><tr><th>Sistema</th><th>Aberturas</th><th>Interesses</th><th>Intenções</th><th>Contatos</th></tr></thead>
         <tbody>${rank.map(p=>`<tr><th scope="row">${esc(p.name)}</th><td>${fmt(p.views)}</td><td>${fmt(p.productClicks)}</td><td>${fmt(p.checkoutClicks)}</td><td>${fmt(p.contactClicks)}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>
-    <p class="owner-marketing-note">As aberturas são carregamentos registrados, não visitantes únicos. Cliques não representam vendas ou leads confirmados. O total comercial não inclui a home nem /links.</p>`;
+    <p class="owner-marketing-note">As aberturas são carregamentos registrados, não visitantes únicos. Cliques não representam vendas ou leads confirmados. O total comercial não inclui a home, /links nem a vitrine /vitrine.</p>`;
 }
 
 
@@ -162,6 +163,27 @@ function linksView(data:LinksReport) {
 }
 
 
+function vitrineView(data:Report) {
+  const vitrine=data.vitrine;
+  if(!vitrine) return '<p role="alert">Métricas da vitrine /vitrine ainda não disponíveis nesta versão do backend.</p>';
+  const top=vitrine.destinations.slice().sort((a,b)=>b.clicks-a.clicks);
+  return `<div class="owner-marketing-source-heading"><div><h4>Vitrine ArtiSys · /vitrine</h4>
+    <p>Fonte: eventos first-party da página /vitrine, separados de /links e do catálogo /sistemas/. Medição desde a instrumentação; aberturas anteriores não foram registradas.</p></div>
+    <a href="/vitrine" target="_blank" rel="noopener noreferrer">Abrir /vitrine</a></div>
+    ${sourceMetrics([
+      ['Aberturas da vitrine',fmt(vitrine.views),'Carregamentos registrados; não são visitantes únicos'],
+      ['Cliques na vitrine',fmt(vitrine.clicks),'WhatsApp, produto ArtiSys e GitHub'],
+      ['Cliques por abertura',vitrine.views?fmt(Math.round(vitrine.clicks/vitrine.views*1000)/10)+'%':'—','Pode superar 100%; não é conversão de usuários'],
+      ['Destino mais clicado',top[0]?.clicks?top[0].label:'—',top[0]?.clicks?fmt(top[0].clicks)+' cliques':'Sem cliques registrados']
+    ])}
+    <div class="owner-marketing-report"><h4>Movimento diário da vitrine</h4>
+      ${simplifiedChart(data.vitrineDaily,data.days,'Vitrine ArtiSys')}</div>
+    <div class="owner-marketing-report"><h4>Cliques por destino · /vitrine</h4>
+      <div class="owner-marketing-tablewrap"><table><thead><tr><th>Destino</th><th>Cliques</th><th>Participação</th></tr></thead>
+        <tbody>${top.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${fmt(x.clicks)}</td><td>${vitrine.clicks?fmt(Math.round(x.clicks/vitrine.clicks*1000)/10)+'%':'—'}</td></tr>`).join('')}</tbody>
+      </table></div></div>
+    <p class="owner-marketing-note">Compare com a seção /links acima para o teste da bio: são fontes separadas, sem soma entre elas. Clique em produto ArtiSys é intenção, não venda confirmada.</p>`;
+}
 function whatsappView(data:Report) {
   const w=data.whatsapp;
   if(!w) return '<p role="alert">Métricas de WhatsApp ainda não disponíveis nesta versão do backend.</p>';
@@ -173,7 +195,7 @@ function whatsappView(data:Report) {
     <table><thead><tr><th>Página</th><th>Botão</th><th>Cliques</th></tr></thead>
     <tbody>${visible.map(x=>`<tr><th scope="row">${esc(x.page)}</th><td>${esc(x.cta.replaceAll('-',' '))}</td><td>${fmt(x.clicks)}</td></tr>`).join('')}</tbody>
     </table></div></div>
-    <p class="owner-marketing-note">Um clique no WhatsApp de /links também permanece na métrica própria dessa página. Não somar as fontes. Mensagem enviada, proposta e pagamento devem ser confirmados no CRM.</p>`;
+    <p class="owner-marketing-note">Um clique no WhatsApp de /links ou da vitrine /vitrine também permanece na métrica própria dessa página. Não somar as fontes. Mensagem enviada, proposta e pagamento devem ser confirmados no CRM.</p>`;
 }
 function diagnosticFunnelView(data:Report) {
   const stages=data.diagnostic?.stages||[];
@@ -268,12 +290,14 @@ export async function bindOwnerMarketing(api:Api) {
     if(button)button.disabled=true;
     const home=panel!.querySelector<HTMLElement>('[data-marketing-home]')!;
     const links=panel!.querySelector<HTMLElement>('[data-marketing-links]')!;
+    const vitrine=panel!.querySelector<HTMLElement>('[data-marketing-vitrine]')!;
     const commerce=panel!.querySelector<HTMLElement>('[data-marketing-commerce]')!;
     const whats=panel!.querySelector<HTMLElement>('[data-marketing-whatsapp]')!;
     const funnel=panel!.querySelector<HTMLElement>('[data-marketing-funnel]')!;
     const integrity=panel!.querySelector<HTMLElement>('[data-marketing-integrity]')!;
     home.innerHTML='<p role="status">Consultando página inicial…</p>';
     links.innerHTML='<p role="status">Consultando /links…</p>';
+    vitrine.innerHTML='<p role="status">Consultando /vitrine…</p>';
     commerce.innerHTML='<p role="status">Consultando páginas comerciais…</p>';
     whats.innerHTML='<p role="status">Consultando os botões de WhatsApp…</p>';
     funnel.innerHTML='<p role="status">Consultando o funil de diagnóstico…</p>';
@@ -290,7 +314,7 @@ export async function bindOwnerMarketing(api:Api) {
       const check=validateConsolidatedSources(marketing,linkData);
       if(!check.valid) {
         const message='Inconsistência de canonicidade: '+check.issues.join('; ')+'. Indicadores ocultos até corrigir a origem.';
-        for(const section of [home,links,commerce,whats,funnel])section.innerHTML='<p role="alert">'+esc(message)+'</p>';
+        for(const section of [home,links,vitrine,commerce,whats,funnel])section.innerHTML='<p role="alert">'+esc(message)+'</p>';
         integrity.textContent='As fontes não foram somadas nem substituídas por zeros.';
         if(button)button.disabled=false;
         return;
@@ -301,11 +325,13 @@ export async function bindOwnerMarketing(api:Api) {
     }
     if(marketing){
       home.innerHTML=homeView(marketing);
+      vitrine.innerHTML=vitrineView(marketing);
       commerce.innerHTML=analyticsView(marketing);
       whats.innerHTML=whatsappView(marketing);
       funnel.innerHTML=diagnosticFunnelView(marketing);
     } else {
       home.innerHTML='<p role="alert">Não foi possível carregar métricas da página inicial. Não substituímos dados ausentes por zero.</p>';
+      vitrine.innerHTML='<p role="alert">Não foi possível carregar métricas da vitrine /vitrine. Não substituímos dados ausentes por zero.</p>';
       commerce.innerHTML='<p role="alert">Não foi possível carregar métricas das landing pages. Tente atualizar.</p>';
       whats.innerHTML='<p role="alert">Os eventos de WhatsApp estão indisponíveis. Não exibimos zero estimado.</p>';
       funnel.innerHTML='<p role="alert">O funil do diagnóstico está indisponível. Não exibimos zero estimado.</p>';

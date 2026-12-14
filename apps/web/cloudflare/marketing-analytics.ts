@@ -13,7 +13,14 @@ export const HOME_DESTINATIONS = [
   {id:'links',label:'Central de links'},
   {id:'contato',label:'Contato'}
 ] as const;
-const destinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));
+const homeDestinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));
+/** Nova Vitrine ArtiSys (/vitrine, Worker artisys-vitrine): origem separada de /links e do catálogo /sistemas/. */
+export const VITRINE_DESTINATIONS = [
+  {id:'whatsapp',label:'WhatsApp'},
+  {id:'produto-artisys',label:'Produto ArtiSys (compra)'},
+  {id:'github',label:'GitHub (sistema gratuito)'}
+] as const;
+const vitrineDestinations=new Set<string>(VITRINE_DESTINATIONS.map(x=>x.id));
 type Type = typeof types[number];
 type Data = {type:Type;product:string;destination?:string;cta?:string;step?:string};
 type CountRow = {id:string;count:number|string};
@@ -46,10 +53,11 @@ function validEvent(raw:unknown): raw is Data {
   if(event.type==='funnel_step')return Object.keys(event).length===3 &&
     event.product==='diagnostico' && typeof event.step==='string' &&
     (DIAGNOSTIC_STEPS as readonly string[]).includes(event.step);
-  if(event.product==='home') {
+  if(event.product==='home' || event.product==='vitrine') {
     if(event.type==='view')return Object.keys(event).length===2;
+    const allowedDestinations=event.product==='home'?homeDestinations:vitrineDestinations;
     return event.type==='site_click' && Object.keys(event).length===3 &&
-      typeof event.destination==='string' && destinations.has(event.destination);
+      typeof event.destination==='string' && allowedDestinations.has(event.destination);
   }
   if(Object.keys(event).length!==2)return false;
   if(event.product==='catalog')return event.type==='view';
@@ -69,6 +77,9 @@ export function summarizeMarketingAnalytics(
   const home={views:0,clicks:0,destinations:HOME_DESTINATIONS.map(x=>({...x,clicks:0}))};
   const homeDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),views:0,clicks:0}));
   const homeDates=new Map(homeDaily.map(x=>[x.date,x]));
+  const vitrine={views:0,clicks:0,destinations:VITRINE_DESTINATIONS.map(x=>({...x,clicks:0}))};
+  const vitrineDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),views:0,clicks:0}));
+  const vitrineDates=new Map(vitrineDaily.map(x=>[x.date,x]));
   const whatsapp={total:0,byButton:Object.entries(WHATSAPP_CTA_ROUTES)
     .flatMap(([page,ctas])=>ctas.map(cta=>({page,cta,clicks:0})))};
   const whatsappDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),clicks:0}));
@@ -94,14 +105,15 @@ export function summarizeMarketingAnalytics(
       if(row&&day){row.count+=value;diagnostic.total+=value;day.events+=value;}
       continue;
     }
-    if(product==='home') {
-      const target=homeDates.get(match[1]);
+    if(product==='home' || product==='vitrine') {
+      const source=product==='home'?home:vitrine;
+      const target=(product==='home'?homeDates:vitrineDates).get(match[1]);
       if(!target)continue;
-      if(type==='view'&&!destination){home.views+=value;target.views+=value;}
+      if(type==='view'&&!destination){source.views+=value;target.views+=value;}
       else if(type==='site_click'&&destination){
-        const item=home.destinations.find(x=>x.id===destination);
+        const item=source.destinations.find(x=>x.id===destination);
         if(!item)continue;
-        item.clicks+=value;home.clicks+=value;target.clicks+=value;
+        item.clicks+=value;source.clicks+=value;target.clicks+=value;
       }
       continue;
     }
@@ -115,10 +127,10 @@ export function summarizeMarketingAnalytics(
     else productCounts.get(product)![field]+=value;
   }
   return {
-    days,timezone:'America/Sao_Paulo',summary,catalog:catalogCounts,home,homeDaily,whatsapp,whatsappDaily,diagnostic,diagnosticDaily,
+    days,timezone:'America/Sao_Paulo',summary,catalog:catalogCounts,home,homeDaily,vitrine,vitrineDaily,whatsapp,whatsappDaily,diagnostic,diagnosticDaily,
     products:[...productCounts.values()].sort((a,b)=>b.productClicks-a.productClicks || b.checkoutClicks-a.checkoutClicks || a.name.localeCompare(b.name,'pt-BR')),
     daily,
-    note:'Dados first-party: aberturas registradas não são pessoas únicas. Cliques em comprar não são vendas. Home, /links e páginas comerciais são conjuntos separados; não equivalem a todo o domínio.'
+    note:'Dados first-party: aberturas registradas não são pessoas únicas. Cliques em comprar não são vendas. Home, /links, /vitrine e páginas comerciais (/sistemas/) são conjuntos separados; não equivalem a todo o domínio.'
   };
 }
 export async function handlePublicMarketingEvent(request:Request,env:Env,now=new Date()): Promise<Response|null> {

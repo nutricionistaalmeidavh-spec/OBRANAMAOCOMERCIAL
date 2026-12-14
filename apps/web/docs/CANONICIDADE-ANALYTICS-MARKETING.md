@@ -5,11 +5,12 @@
 | Origem exibida | Endpoint owner | Coleção D1 `kv_records` | Definição |
 | --- | --- | --- | --- |
 | Página inicial `artisys.dev/` | `/api/owner/marketing-analytics?days=7\|30\|90` | `artisys_marketing_daily_v1` | `view:home` = carregamentos; `site_click:home:<destino>` = cliques em links classificados |
-| Vitrine `/sistemas/` | mesmo endpoint comercial | mesma coleção | `view:catalog` = carregamentos da vitrine |
+| Catálogo `/sistemas/` | mesmo endpoint comercial | mesma coleção | `view:catalog` = carregamentos do catálogo |
+| Vitrine ArtiSys `/vitrine` | mesmo endpoint comercial | mesma coleção | `view:vitrine` = carregamentos da vitrine; `site_click:vitrine:<destino>` = cliques classificados (`whatsapp`, `produto-artisys`, `github`). Página servida por outro Worker (`artisys-vitrine`, repo `artisys-vitrine`), mesmo domínio: o POST same-origin cai no Worker principal. Origem separada, fora de `summary`/`catalog`/`products`/`daily`, para comparar com `/links/` no teste da bio do TikTok |
 | Landing pages | mesmo endpoint comercial | mesma coleção | `view:<slug>` = carregamentos; `product_click:<slug>` = cliques vindos da vitrine; `checkout_click` = intenção, **não pedido nem pagamento**; `contact_click` = clique em contato |
 | `/links/` | `/api/owner/links-analytics?days=7\|30\|90` | `artisys_links_daily_v1` | `view` = carregamento; `click:<linkId>` = clique por destino fixado no código |
 
-As métricas são contagens **de eventos**, não visitantes únicos nem conversões comprovadas. O mesmo percurso pode gerar uma abertura da homepage, um clique para a vitrine e uma abertura da vitrine: são **três eventos de diferentes naturezas**, não três pessoas. **Não somar** as três fontes para declarar visitas totais ao domínio. O monitoramento da página inicial **não substitui** analytics abrangentes de todo o domínio; outras rotas, como DevKits, ainda não são incluídas no contador de aberturas da home.
+As métricas são contagens **de eventos**, não visitantes únicos nem conversões comprovadas. O mesmo percurso pode gerar uma abertura da homepage, um clique para o catálogo e uma abertura do catálogo: são **três eventos de diferentes naturezas**, não três pessoas. **Não somar** as fontes (home, `/links/`, `/vitrine`, catálogo/landings) para declarar visitas totais ao domínio. O monitoramento da página inicial **não substitui** analytics abrangentes de todo o domínio; outras rotas, como DevKits, ainda não são incluídas no contador de aberturas da home.
 
 Há também Cloudflare Web Analytics/Beacon instalado pela infraestrutura existente. Seus dados **não** são misturados ou reclassificados como contadores first-party desta Central. O sistema da Central opera sem bibliotecas pagas e sem dependência do Cloudflare Web Analytics. Umami continua opcional, não obrigatório.
 
@@ -17,14 +18,15 @@ Há também Cloudflare Web Analytics/Beacon instalado pela infraestrutura existe
 
 1. As duas APIs existentes são a fonte de verdade; nenhum dado de `/links/` é replicado nem mesclado na coleção comercial.
 2. Ambas usam a mesma janela: `days=7\|30\|90`, fuso `America/Sao_Paulo`, contagem diária D1 por chave e incremento atômico (UPSERT).
-3. Validação no frontend antes de renderizar: resumo comercial = catálogo + produtos = série diária; home = série diária = destinos; links = série diária = destinos; `interactionRate` de links corresponde a cliques / aberturas × 100.
+3. Validação no frontend antes de renderizar: resumo comercial = catálogo + produtos = série diária; home = série diária = destinos; vitrine `/vitrine` = série diária = destinos; links = série diária = destinos; `interactionRate` de links corresponde a cliques / aberturas × 100.
 4. Uma fonte indisponível gera mensagem explícita, **não 0 falso**; dados de outras fontes podem ser exibidos separadamente com aviso. Fontes retornando valores divergentes ocultam os cartões até correção.
-5. Frontend rotula `product_click` como **clique da vitrine** e `checkout_click` como **intenção de compra**; nunca como vendas confirmadas ou usuários únicos.
-6. Primeira medição da home começa somente após a nova publicação; não há backfill ou estimativa histórica.
+5. Frontend rotula `product_click` como **clique do catálogo** (`/sistemas/`) e `checkout_click` como **intenção de compra**; nunca como vendas confirmadas ou usuários únicos. Na vitrine `/vitrine`, clique em `produto-artisys` também é intenção, não venda.
+6. Primeira medição da home começa somente após a nova publicação; não há backfill ou estimativa histórica. O mesmo vale para `/vitrine`: aberturas anteriores à instrumentação (13/12/2026) não existem nos contadores.
+7. Cliques de WhatsApp da vitrine geram dois eventos de naturezas distintas: `site_click:vitrine:whatsapp` (seção da vitrine) e `whatsapp_click:vitrine:botao-vitrine` (seção "Origem dos contatos via WhatsApp", página `vitrine`). Mesmo padrão de `/links/`; não somar as fontes.
 
 ## SEO e limitações da entrega
 
-- O módulo SEO da Central permanece com D1 de overrides e HTML `<head>` apenas. A instrumentação da home é exclusivamente `<script defer src="/sistemas/home-analytics.js">` no `<head>`, preservando todo o `<body>`.
+- O módulo SEO da Central permanece com D1 de overrides e HTML `<head>` apenas, e só vale para páginas servidas pelo Worker principal. A vitrine `/vitrine` (outro Worker) não entra no editor de SEO por sistema; title/description/canonical/OG dela vivem no repo `artisys-vitrine`. A instrumentação da home é exclusivamente `<script defer src="/sistemas/home-analytics.js">` no `<head>`, preservando todo o `<body>`.
 - As landing pages individuais e a página `/links/` mantêm seus layouts, CTAs, estilos, scripts próprios e canonicals.
 - Nenhuma migração do D1, alteração de secret, login ou licença é necessária.
 - `/api/owner/*` exige `role=owner` pelo mecanismo de autenticação central. A API de eventos públicos aceita somente nomes e destinos previamente listados, sem IP, cookies, UTM ou URL arbitrária persistida.

@@ -10,6 +10,11 @@ const counters = [
   { id:'2026-11-15:view:home',count:30 },
   { id:'2026-11-15:site_click:home:sistemas',count:8 },
   { id:'2026-11-15:site_click:home:devkits',count:4 },
+  { id:'2026-11-15:view:vitrine',count:20 },
+  { id:'2026-11-15:site_click:vitrine:whatsapp',count:5 },
+  { id:'2026-11-15:site_click:vitrine:produto-artisys',count:3 },
+  { id:'2026-11-15:site_click:vitrine:github',count:6 },
+  { id:'2026-11-15:site_click:vitrine:devkits',count:9 },
   { id:'2026-11-15:view:catalog',count:12 },
   { id:'2026-11-15:view:pdv-artisys',count:4 },
   { id:'2026-11-15:product_click:pdv-artisys',count:2 },
@@ -32,6 +37,10 @@ describe('Canonicidade do Analytics ArtiSys unificado',()=>{
     expect(marketing.home.destinations.find(x=>x.id==='sistemas')?.clicks).toBe(8);
     expect(marketing.home.destinations.some(x=>x.id==='devkits')).toBe(false);
     expect(marketing.homeDaily.at(-1)).toMatchObject({views:30,clicks:8});
+    expect(marketing.vitrine).toMatchObject({views:20,clicks:14});
+    expect(marketing.vitrine.destinations.find(x=>x.id==='github')?.clicks).toBe(6);
+    expect(marketing.vitrine.destinations.some(x=>x.id==='devkits')).toBe(false);
+    expect(marketing.vitrineDaily.at(-1)).toMatchObject({views:20,clicks:14});
     expect(links).toMatchObject({views:7,clicks:6});
     expect(validateConsolidatedSources(marketing,links)).toEqual({valid:true,issues:[]});
   });
@@ -42,6 +51,8 @@ describe('Canonicidade do Analytics ArtiSys unificado',()=>{
     expect(validateConsolidatedSources(marketing,{...links,clicks:99}).valid).toBe(false);
     expect(validateConsolidatedSources(marketing,{...links,timezone:'UTC'}).valid).toBe(false);
     expect(validateConsolidatedSources({...marketing,home:{...marketing.home,views:31}},links).valid).toBe(false);
+    expect(validateConsolidatedSources({...marketing,vitrine:{...marketing.vitrine,views:21}},links).valid).toBe(false);
+    expect(validateConsolidatedSources({...marketing,vitrine:{...marketing.vitrine,clicks:15}},links).valid).toBe(false);
     expect(validateConsolidatedSources(marketing,{...links,interactionRate:77}).valid).toBe(false);
     expect(validateConsolidatedSources(marketing,{...links,daily:[...links.daily.slice(0,-1),{...links.daily.at(-1)!,clicks:-1}]}).valid).toBe(false);
   });
@@ -50,6 +61,9 @@ describe('Canonicidade do Analytics ArtiSys unificado',()=>{
     expect(page).toContain('/api/owner/links-analytics');
     expect(page).toContain('Página inicial');
     expect(page).toContain('/links/');
+    expect(page).toContain('Vitrine ArtiSys · /vitrine');
+    expect(page).toContain('Aberturas da vitrine');
+    expect(page).toContain('Catálogo /sistemas/ e landing pages');
     expect(page).toContain('não são visitantes únicos');
     expect(page).toContain('não representam vendas');
     expect(page).not.toContain("['Visitas aos sistemas'");

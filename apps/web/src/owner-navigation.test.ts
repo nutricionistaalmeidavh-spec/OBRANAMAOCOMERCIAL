@@ -43,6 +43,8 @@ async function mount(){
       daily:dates.map((date,i)=>({date,views:last(i)?14:0,productClicks:last(i)?5:0,checkoutClicks:last(i)?3:0,contactClicks:last(i)?1:0,galleryClicks:0})),
       home:{views:9,clicks:4,destinations:[{id:'sistemas',label:'Sistemas',clicks:4}]},
       homeDaily:dates.map((date,i)=>({date,views:last(i)?9:0,clicks:last(i)?4:0})),
+      vitrine:{views:11,clicks:6,destinations:[{id:'whatsapp',label:'WhatsApp',clicks:3},{id:'produto-artisys',label:'Produto ArtiSys (compra)',clicks:2},{id:'github',label:'GitHub (sistema gratuito)',clicks:1}]},
+      vitrineDaily:dates.map((date,i)=>({date,views:last(i)?11:0,clicks:last(i)?6:0})),
       whatsapp:{total:1,byButton:[{page:'home',cta:'contato-projeto',clicks:1}]},
       whatsappDaily:dates.map((date,i)=>({date,clicks:last(i)?1:0})),
       diagnostic:{total:2,stages:[{step:'page_open',count:1},{step:'quick_open',count:1}]},
@@ -125,6 +127,8 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.querySelector('[data-seo-preview-title]')?.textContent).toContain('Sistemas ArtiSys');
     await vi.waitFor(()=>expect(document.querySelector('[data-marketing-home]')?.textContent).toContain('Página inicial'));
     await vi.waitFor(()=>expect(document.querySelector('[data-marketing-links]')?.textContent).toContain('Central de links'));
+    await vi.waitFor(()=>expect(document.querySelector('[data-marketing-vitrine]')?.textContent).toContain('Vitrine ArtiSys · /vitrine'));
+    expect(document.querySelector('[data-marketing-vitrine]')?.textContent).toContain('Aberturas da vitrine');
     expect(document.querySelector('[data-marketing-commerce]')?.textContent).toContain('Intenções de compra');
     expect(document.querySelector('[data-marketing-home]')?.textContent).toContain('9');
     expect(document.querySelector('[data-marketing-links]')?.textContent).toContain('ArtiSys Academy');

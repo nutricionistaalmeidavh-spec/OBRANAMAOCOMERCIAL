@@ -1,11 +1,11 @@
 /* 100% first-party: one canonical WhatsApp click per activation. No cookies or personal identifiers. */
 (() => {
  'use strict';
- const ctas={"home":["contato-projeto","footer-whatsapp","outro-botao"],"wppprospector":["nav-contato","licenca","hero-contato","outro-botao"],"oficina":["nav-contato","licenca","outro-botao"],"gestao-holerites":["nav-licenca","hero-aquisicao","outro-botao"],"links":["social-whatsapp","outro-botao"],"diagnostico":["avaliacao-whatsapp","privacidade","outro-botao"],"catalog":["outro-botao"],"pdv-artisys":["outro-botao"],"pdv-nexus":["outro-botao"],"obra-na-mao":["outro-botao"],"artisys-finance":["outro-botao"],"nutridesk":["outro-botao"]};
+ const ctas={"home":["contato-projeto","footer-whatsapp","outro-botao"],"wppprospector":["nav-contato","licenca","hero-contato","outro-botao"],"oficina":["nav-contato","licenca","outro-botao"],"gestao-holerites":["nav-licenca","hero-aquisicao","outro-botao"],"links":["social-whatsapp","outro-botao"],"diagnostico":["avaliacao-whatsapp","privacidade","outro-botao"],"catalog":["outro-botao"],"vitrine":["botao-vitrine","outro-botao"],"pdv-artisys":["outro-botao"],"pdv-nexus":["outro-botao"],"obra-na-mao":["outro-botao"],"artisys-finance":["outro-botao"],"nutridesk":["outro-botao"]};
  const labels={
  home:'Página inicial',wppprospector:'WppProspector',oficina:'ArtiSys Oficina',
  'gestao-holerites':'Gestão de Holerites',links:'Central de links',
- diagnostico:'Diagnóstico Gratuito',catalog:'Vitrine de sistemas',
+ diagnostico:'Diagnóstico Gratuito',catalog:'Vitrine de sistemas',vitrine:'Vitrine ArtiSys (/vitrine)',
  'pdv-artisys':'PDV ArtiSys','pdv-nexus':'PDV Nexus','obra-na-mao':'Obra na Mão',
  'artisys-finance':'ArtiSys Financeiro',nutridesk:'NutriDesk'
  };
@@ -15,7 +15,7 @@
     '/':'home','/index.html':'home','/wppprospector/':'wppprospector',
     '/oficina/':'oficina','/gestãoholerites/':'gestao-holerites',
     '/links/':'links','/links/diagnostico/':'diagnostico',
-    '/devkits/':'devkits','/sistemas/':'catalog'
+    '/devkits/':'devkits','/sistemas/':'catalog','/vitrine/':'vitrine'
    };
    const normalized=name.endsWith('/')?name:name+'/';
    return routes[name]||routes[normalized]||(/^\/sistemas\/([a-z0-9-]+)\/$/.exec(normalized)?.[1]||null);

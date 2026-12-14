@@ -32,6 +32,10 @@
   "catalog": [
     "outro-botao"
   ],
+  "vitrine": [
+    "botao-vitrine",
+    "outro-botao"
+  ],
   "pdv-artisys": [
     "outro-botao"
   ],
