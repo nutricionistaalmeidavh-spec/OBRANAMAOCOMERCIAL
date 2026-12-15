@@ -6,28 +6,32 @@ import { validWhatsappEvent } from '../cloudflare/whatsapp-attribution';
 import { generateCatalogPages } from '../scripts/generate-product-pages.mjs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const generated = ['pdv-artisys', 'pdv-nexus', 'obra-na-mao', 'artisys-finance', 'nutridesk'];
+const listed = ['pdv-artisys', 'artisys-finance', 'nutridesk'];
+// Sem anúncio confirmado: a venda vai direto para o WhatsApp, não para a loja.
+const whatsappOnly = ['pdv-nexus', 'obra-na-mao'];
 
 describe('Páginas de produto: compra e dúvida em todas', () => {
   beforeAll(() => { generateCatalogPages(); });
 
-  it.each(generated)('%s oferece Mercado Livre e WhatsApp no topo e no final', (slug) => {
+  it.each([...listed, ...whatsappOnly])('%s oferece os canais certos no topo e no final', (slug) => {
     const page = read(`../public/sistemas/${slug}/index.html`);
-    expect(page.match(/href="https:\/\/(?:www|produto)\.mercadolivre\.com\.br\//g)).toHaveLength(2);
+    expect(page.match(/href="https:\/\/(?:www|produto)\.mercadolivre\.com\.br\//g) ?? []).toHaveLength(listed.includes(slug) ? 2 : 0);
     for (const cta of ['duvida-topo', 'duvida-final']) {
       expect(page).toContain(`data-wa-cta="${cta}" href="https://wa.me/5516982338805?text=`);
       expect(validWhatsappEvent(slug, cta)).toBe(true);
     }
-    expect(page.indexOf('data-product-cta')).toBeLessThan(page.indexOf('mercadolivre.com.br'));
+    const channel = listed.includes(slug) ? 'mercadolivre.com.br' : 'wa.me/';
+    expect(page.indexOf('data-product-cta')).toBeLessThan(page.indexOf(channel));
   });
 
-  it.each(['../public/sistemas/pospdv', '../public/oficina', '../public/wppprospector', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
+  it.each(['../public/oficina', '../public/wppprospector', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
     const page = read(`${dir}/index.html`);
     expect(page).toContain('mercadolivre.com.br');
     expect(page).toContain('wa.me/5516982338805');
   });
 
   it('conta os cliques de WhatsApp do POSPDV', () => {
+    expect(read('../public/sistemas/pospdv/index.html')).not.toContain('mercadolivre.com.br');
     for (const cta of ['licenca-topo', 'licenca-final']) {
       expect(read('../public/sistemas/pospdv/index.html')).toContain(`data-wa-cta="${cta}"`);
       expect(validWhatsappEvent('pospdv', cta)).toBe(true);

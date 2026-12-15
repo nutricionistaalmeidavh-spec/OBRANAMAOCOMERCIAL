@@ -6,5 +6,3 @@
 
 /* FAQ editorial: grouped by actual purchase and operating questions. */
 .faq-intro{color:var(--muted);max-width:720px;margin:-12px 0 30px}.faq-group{margin-top:34px}.faq-group h3{font-size:1.25rem;letter-spacing:-.025em;color:#a43c00;margin-bottom:6px}.faq-group details{padding:18px 0}.faq-group summary{line-height:1.45}.faq-group details p{max-width:760px}.faq-contact{margin-top:36px;padding:20px 22px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--muted)}.faq-contact a{color:#a43c00;text-decoration:underline;text-underline-offset:3px;font-weight:700}
-
-.offer-action .btn.secondary{background:transparent;border-color:#8a8580;color:#fff}
