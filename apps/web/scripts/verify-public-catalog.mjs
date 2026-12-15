@@ -114,7 +114,8 @@ for (const [slug, [offerId, price]] of directCheckoutOffers) {
   assert.ok(page.includes('href="'+product.ctaHref+'"'), 'checkout must appear in generated product page: ' + slug);
   // 12/2026: Mercado Livre e WhatsApp são opções extras; o checkout segue sendo o botão principal.
   assert.doesNotMatch(page, /data-product-cta[^>]*mercadolivre/, 'Mercado Livre cannot replace the direct checkout: ' + slug);
-  assert.ok(page.indexOf('data-product-cta') < page.indexOf('mercadolivre.com.br'), 'direct checkout must come first: ' + slug);
+  const marketplaceAt = page.indexOf('mercadolivre.com.br');
+  assert.ok(marketplaceAt === -1 || page.indexOf('data-product-cta') < marketplaceAt, 'direct checkout must come first: ' + slug);
 }
 
 const excluded = ['compatibiliza-bim', 'wpp-prospector', 'republica'];
