@@ -147,3 +147,6 @@ a{color:inherit}
 #preco .checks li{color:#dbe3ee}
 #preco .link{color:#ffb27a}
 .faq details{border-color:#d7dde6}
+
+.btn-whatsapp{background:#10331f;color:#dfffe9;border:1.5px solid #2f9e5b}
+.btn-whatsapp:hover{background:#174a2c}

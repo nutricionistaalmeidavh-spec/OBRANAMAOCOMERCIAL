@@ -1,13 +1,13 @@
 /* 100% first-party: one canonical WhatsApp click per activation. No cookies or personal identifiers. */
 (() => {
  'use strict';
- const ctas={"home":["contato-projeto","footer-whatsapp","outro-botao"],"wppprospector":["nav-contato","licenca","hero-contato","outro-botao"],"oficina":["nav-contato","licenca","outro-botao"],"gestao-holerites":["nav-licenca","hero-aquisicao","outro-botao"],"links":["social-whatsapp","outro-botao"],"diagnostico":["avaliacao-whatsapp","privacidade","outro-botao"],"catalog":["outro-botao"],"vitrine":["botao-vitrine","outro-botao"],"pdv-artisys":["outro-botao"],"pdv-nexus":["outro-botao"],"obra-na-mao":["outro-botao"],"artisys-finance":["outro-botao"],"nutridesk":["outro-botao"]};
+ const ctas={"home":["contato-projeto","footer-whatsapp","outro-botao"],"wppprospector":["nav-contato","licenca","hero-contato","outro-botao"],"oficina":["nav-contato","licenca","outro-botao"],"gestao-holerites":["nav-licenca","hero-aquisicao","outro-botao"],"links":["orcamento","social-whatsapp","outro-botao"],"diagnostico":["avaliacao-whatsapp","privacidade","outro-botao"],"catalog":["outro-botao"],"vitrine":["botao-vitrine","outro-botao"],"pdv-artisys":["duvida-topo","duvida-final","outro-botao"],"pdv-nexus":["duvida-topo","duvida-final","outro-botao"],"obra-na-mao":["duvida-topo","duvida-final","outro-botao"],"artisys-finance":["duvida-topo","duvida-final","outro-botao"],"nutridesk":["duvida-topo","duvida-final","outro-botao"],"pospdv":["licenca-topo","licenca-final","outro-botao"]};
  const labels={
  home:'Página inicial',wppprospector:'WppProspector',oficina:'ArtiSys Oficina',
  'gestao-holerites':'Gestão de Holerites',links:'Central de links',
  diagnostico:'Diagnóstico Gratuito',catalog:'Vitrine de sistemas',vitrine:'Vitrine ArtiSys (/vitrine)',
  'pdv-artisys':'PDV ArtiSys','pdv-nexus':'PDV Nexus','obra-na-mao':'Obra na Mão',
- 'artisys-finance':'ArtiSys Financeiro',nutridesk:'NutriDesk'
+ 'artisys-finance':'ArtiSys Financeiro',nutridesk:'NutriDesk',pospdv:'POSPDV Pro'
  };
  function pageOf(path) {
    let name;try{name=decodeURIComponent(path)}catch{return null}

@@ -2,7 +2,7 @@
  * Home, vitrine (/vitrine) and product counters share the marketing collection but are never summed.
  * Links are sourced from the existing links endpoint, never copied into a new store.
  */
-type Counts={views:number;productClicks:number;checkoutClicks:number;contactClicks:number;galleryClicks:number};
+type Counts={views:number;productClicks:number;checkoutClicks:number;contactClicks:number;galleryClicks:number;marketplaceClicks?:number};
 type Home={views:number;clicks:number;destinations:Array<{id:string;label:string;clicks:number}>};
 type Marketing={
   days:number;timezone:string;summary:Counts;catalog:Counts;
@@ -69,7 +69,7 @@ export function validateConsolidatedSources(marketing:Marketing,links:Links):{va
   fields(marketing.vitrine,['views','clicks'],'vitrine',issues);
   fields(links,['views','clicks'],'links',issues);
   for(const key of keys){
-    const total=marketing.catalog[key as keyof Counts]+sum(marketing.products,key);
+    const total=(marketing.catalog[key as keyof Counts]??0)+sum(marketing.products,key);
     if(marketing.summary[key as keyof Counts]!==total)issues.push(key+': soma catálogo/produtos divergente');
     if(marketing.summary[key as keyof Counts]!==sum(marketing.daily,key))issues.push(key+': série comercial divergente');
   }

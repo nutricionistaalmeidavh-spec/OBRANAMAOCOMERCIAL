@@ -61,7 +61,8 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
     const events=[
       {type:'view',product:'catalog'}, {type:'view',product:'pdv-artisys'},
       {type:'product_click',product:'pdv-artisys'}, {type:'checkout_click',product:'pdv-artisys'},
-      {type:'checkout_click',product:'pdv-artisys'},{type:'contact_click',product:'oficina'}
+      {type:'checkout_click',product:'pdv-artisys'},{type:'contact_click',product:'oficina'},
+      {type:'marketplace_click',product:'pdv-artisys'}
     ];
     for(const e of events) expect((await handlePublicMarketingEvent(post(e),db as never,fixedNow))?.status).toBe(204);
     expect(db.counts.get('2026-11-14:checkout_click:pdv-artisys')).toBe(2);
@@ -69,7 +70,7 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
     const response=await handleOwnerMarketingAnalytics(new Request(ownerEndpoint),db as never,authOwner,fixedNow);
     expect(response?.status).toBe(200);
     const body=await response!.json() as any;
-    expect(body.summary).toMatchObject({views:2,productClicks:1,checkoutClicks:2,contactClicks:1});
+    expect(body.summary).toMatchObject({views:2,productClicks:1,checkoutClicks:2,contactClicks:1,marketplaceClicks:1});
     expect(body.products.find((p:any)=>p.slug==='pdv-artisys')).toMatchObject({views:1,productClicks:1,checkoutClicks:2});
     expect(body.daily.at(-1).date).toBe('2026-11-14');
     expect(body.confirmedSales).toBeUndefined();

@@ -11,7 +11,9 @@ const LINK_LABELS: Record<string, string> = {
   'ml-barbearia': 'Mercado Livre · Barbearia',
   'ml-oficina': 'Mercado Livre · Oficina',
   'tiktok': 'TikTok',
-  'whatsapp-social': 'WhatsApp'
+  'whatsapp-social': 'WhatsApp',
+  'vitrine-artisys': 'Vitrine ArtiSys', // Cards inseridos pelo Worker artisys-links.
+  'kit-artisys': 'Kit ArtiSys (Hotmart)'
 };
 /**
  * Origem de campanha: rótulo curto escolhido pela ArtiSys para cada publicação

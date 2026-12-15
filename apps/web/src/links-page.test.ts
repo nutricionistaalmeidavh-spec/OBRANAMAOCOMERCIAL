@@ -62,19 +62,30 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect((html.match(/data-link-id="tiktok"/g) ?? [])).toHaveLength(1);
   });
 
-  it('mostra um card só da loja no Mercado Livre, no mesmo contador de antes', () => {
-    const products = html.split('<section class="products"')[1]?.split('</section>')[0] ?? '';
-    const ids = [...products.matchAll(/data-link-id="([^"]+)"/g)].map(match => match[1]);
-    expect(ids).toEqual(['mercado-livre']);
-    expect(products).toMatch(/href="https:\/\/www\.mercadolivre\.com\.br\/pagina\/artisys[^"]*" target="_blank" rel="noopener noreferrer" data-link-id="mercado-livre"/);
-    expect(products).toContain('Ver a loja no Mercado Livre');
-    expect(products).not.toMatch(/PDV/);
+  it('abre com duas escolhas: sob medida no WhatsApp e pronto no Mercado Livre', () => {
+    const choices = html.split('<div class="choices"')[1]?.split('<section class="proof"')[0] ?? '';
+    const ids = [...choices.matchAll(/data-link-id="([^"]+)"/g)].map(match => match[1]);
+    expect(ids).toEqual(['diagnostico', 'mercado-livre']);
+    expect(choices).toMatch(/href="https:\/\/www\.mercadolivre\.com\.br\/pagina\/artisys[^"]*" target="_blank" rel="noopener noreferrer" data-link-id="mercado-livre"/);
+    expect(choices).toContain('Ver no Mercado Livre');
     expect(html).not.toMatch(/data-link-id="ml-/);
     // O WhatsApp é um botão com texto, e o topo não tira a pessoa da página.
     expect(html).toMatch(/class="whatsapp-cta"[^>]+data-link-id="whatsapp-social"/);
     expect(html).toContain('Tirar dúvida no WhatsApp');
     expect(html).not.toContain('data-link-id="site-principal"');
-    expect(html.indexOf('class="products"')).toBeLessThan(html.indexOf('class="destinations"'));
+    expect(html.indexOf('class="choices"')).toBeLessThan(html.indexOf('class="destinations"'));
+  });
+
+  it('deixa Vitrine e Kit, inseridos pelo Worker artisys-links, abaixo da prova social', () => {
+    const afterMarket = html.slice(html.indexOf('data-link-id="mercado-livre"'));
+    const inserted = afterMarket.slice(0, afterMarket.indexOf('</section>'));
+    expect(inserted).toContain('class="proof"');
+    for (const rule of ['.products {', '.product-card {', '.product-cta {']) expect(css).toContain(rule);
+  });
+
+  it('identifica cada botão de WhatsApp na contagem', () => {
+    expect(html).toMatch(/data-link-id="diagnostico" data-wa-cta="orcamento"/);
+    expect(html).toMatch(/data-link-id="whatsapp-social" data-wa-cta="social-whatsapp"/);
   });
 
   it('mostra prova social anonimizada, sem nome de cliente', () => {
@@ -83,7 +94,7 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     expect((proof.match(/<figure class="proof-quote">/g) ?? [])).toHaveLength(2);
     expect(proof).toContain('Cliente do Obra na Mão');
     for (const name of ['Josileine', 'Leandro', 'Prestes', 'França']) expect(proof).not.toContain(name);
-    expect(html.indexOf('class="proof"')).toBeGreaterThan(html.indexOf('class="products"'));
+    expect(html.indexOf('class="proof"')).toBeGreaterThan(html.indexOf('class="ready-callout"'));
     expect(html.indexOf('class="proof"')).toBeLessThan(html.indexOf('class="whatsapp-cta"'));
   });
 
