@@ -7,6 +7,11 @@ describe('product shortcut redirect', () => {
     expect(response?.status).toBe(301);
     expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/obra-na-mao/?utm_source=tiktok');
   });
+  it.each(['/comercial', '/comercial/'])('301 %s to the catalog, keeping the query', (path) => {
+    const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?cupom=X'));
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/?cupom=X');
+  });
   it('ignores other paths and non-GET', () => {
     expect(handleProductShortcutRedirect(new Request('https://artisys.dev/sistemas/'))).toBeNull();
     expect(handleProductShortcutRedirect(new Request('https://artisys.dev/obranamao', { method: 'POST' }))).toBeNull();

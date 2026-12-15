@@ -98,7 +98,7 @@ assert.equal(catalog.collections[0].slug, 'agro');
 const directCheckoutOffers = new Map([
   ['pdv-nexus', ['pdv-nexus', 39.90]],
   ['pdv-artisys', ['pdv-artisys-restaurantes', 89.90]],
-  ['artisys-finance', ['artisys-sistema-financeiro', 169.90]],
+  ['artisys-finance', ['artisys-sistema-financeiro', 149.28]],
   ['obra-na-mao', ['obra-na-mao', 299.90]]
 ]);
 for (const [slug, [offerId, price]] of directCheckoutOffers) {

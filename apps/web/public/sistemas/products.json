@@ -357,7 +357,7 @@
       "type": "desktop",
       "status": "available",
       "pageMode": "individual",
-      "priceLabel": "R$ 169,90",
+      "priceLabel": "R$ 149,28",
       "summary": "Gestão financeira e CRM comercial integrados no mesmo aplicativo para Windows. Organize oportunidades, propostas, contas, fluxo de caixa, DRE e conciliação sem assinatura obrigatória.",
       "audience": "Profissionais e pequenas empresas que precisam conectar prospecção e vendas com o controle financeiro, mantendo dados e decisões no próprio computador.",
       "features": [
@@ -411,7 +411,7 @@
         "description": "CRM de vendas e prospecção integrado ao ArtiSys Financeiro para Windows. Leads, funil, propostas, recebíveis com confirmação, fluxo de caixa, DRE e conciliação."
       },
       "checkoutOfferId": "artisys-sistema-financeiro",
-      "priceAmount": 169.9,
+      "priceAmount": 149.28,
       "media": {
         "cover": {
           "src": "/sistemas/artisys-finance/media/dashboard-real.webp",
