@@ -50,5 +50,17 @@
   ],
   "nutridesk": [
     "outro-botao"
+  ],
+  "advocacia": [
+    "topo",
+    "hero",
+    "final",
+    "servico-site",
+    "servico-prazos",
+    "servico-gestao",
+    "servico-documentos",
+    "servico-portal",
+    "servico-crm",
+    "outro-botao"
   ]
 }

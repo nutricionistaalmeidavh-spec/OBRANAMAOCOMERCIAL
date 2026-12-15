@@ -50,7 +50,9 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
       {type:'site_click',product:'vitrine',destination:'sistemas'},
       {type:'view',product:'vitrine',destination:'whatsapp'},
       {type:'checkout_click',product:'vitrine'},
-      {type:'whatsapp_click',product:'vitrine',cta:'fake'}
+      {type:'whatsapp_click',product:'vitrine',cta:'fake'},
+      {type:'site_click',product:'advocacia',destination:'evil'},
+      {type:'whatsapp_click',product:'advocacia',cta:'fake'}
     ]) expect((await handlePublicMarketingEvent(post(payload),db as never,fixedNow))?.status).toBe(400);
     expect(db.DB.prepare).not.toHaveBeenCalled();
   });
@@ -116,6 +118,26 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
     expect(db.counts.has('2026-11-14:view:vitrine')).toBe(true);
     expect(db.counts.has('2026-11-14:site_click:vitrine:produto-artisys')).toBe(true);
     expect(JSON.stringify([...db.counts])).not.toMatch(/cookie|@|utm|ip|referrer/i);
+  });
+  it('mantém a landing /advocacia/ separada, com cliques por serviço e origem WhatsApp',async()=>{
+    const db=env();
+    for(const payload of [
+      {type:'view',product:'advocacia'},
+      {type:'view',product:'advocacia'},
+      {type:'site_click',product:'advocacia',destination:'whatsapp-site'},
+      {type:'site_click',product:'advocacia',destination:'whatsapp-prazos'},
+      {type:'site_click',product:'advocacia',destination:'previa'},
+      {type:'whatsapp_click',product:'advocacia',cta:'servico-site'},
+      {type:'view',product:'vitrine'}
+    ])expect((await handlePublicMarketingEvent(post(payload),db as never,fixedNow))?.status).toBe(204);
+    const body=await (await handleOwnerMarketingAnalytics(new Request(ownerEndpoint),db as never,authOwner,fixedNow))!.json() as any;
+    expect(body.advocacia).toMatchObject({views:2,clicks:3});
+    expect(body.advocacia.destinations.find((x:any)=>x.id==='whatsapp-site').clicks).toBe(1);
+    expect(body.advocacia.destinations.find((x:any)=>x.id==='previa').clicks).toBe(1);
+    expect(body.advocaciaDaily.at(-1)).toMatchObject({views:2,clicks:3});
+    expect(body.vitrine.views).toBe(1);
+    expect(body.summary.views).toBe(0);
+    expect(body.whatsapp.byButton.find((x:any)=>x.page==='advocacia'&&x.cta==='servico-site')?.clicks).toBe(1);
   });
   it('identifica a origem de cada botão WhatsApp sem contar como visita ou contato duplicado',async()=>{
     const db=env();

@@ -21,6 +21,18 @@ export const VITRINE_DESTINATIONS = [
   {id:'github',label:'GitHub (sistema gratuito)'}
 ] as const;
 const vitrineDestinations=new Set<string>(VITRINE_DESTINATIONS.map(x=>x.id));
+/** Landing de serviços para advocacia (/advocacia/): origem própria, cliques por serviço. */
+export const ADVOCACIA_DESTINATIONS = [
+  {id:'whatsapp-geral',label:'WhatsApp geral'},
+  {id:'whatsapp-site',label:'WhatsApp · Site jurídico'},
+  {id:'whatsapp-prazos',label:'WhatsApp · Prazos, agenda e clientes'},
+  {id:'whatsapp-gestao',label:'WhatsApp · Gestão do escritório'},
+  {id:'whatsapp-documentos',label:'WhatsApp · Documentos por modelos'},
+  {id:'whatsapp-portal',label:'WhatsApp · Portal do cliente'},
+  {id:'whatsapp-crm',label:'WhatsApp · Primeiro atendimento'},
+  {id:'previa',label:'Prévia de site jurídico'}
+] as const;
+const advocaciaDestinations=new Set<string>(ADVOCACIA_DESTINATIONS.map(x=>x.id));
 type Type = typeof types[number];
 type Data = {type:Type;product:string;destination?:string;cta?:string;step?:string};
 type CountRow = {id:string;count:number|string};
@@ -53,9 +65,9 @@ function validEvent(raw:unknown): raw is Data {
   if(event.type==='funnel_step')return Object.keys(event).length===3 &&
     event.product==='diagnostico' && typeof event.step==='string' &&
     (DIAGNOSTIC_STEPS as readonly string[]).includes(event.step);
-  if(event.product==='home' || event.product==='vitrine') {
+  if(event.product==='home' || event.product==='vitrine' || event.product==='advocacia') {
     if(event.type==='view')return Object.keys(event).length===2;
-    const allowedDestinations=event.product==='home'?homeDestinations:vitrineDestinations;
+    const allowedDestinations=event.product==='home'?homeDestinations:event.product==='vitrine'?vitrineDestinations:advocaciaDestinations;
     return event.type==='site_click' && Object.keys(event).length===3 &&
       typeof event.destination==='string' && allowedDestinations.has(event.destination);
   }
@@ -80,6 +92,9 @@ export function summarizeMarketingAnalytics(
   const vitrine={views:0,clicks:0,destinations:VITRINE_DESTINATIONS.map(x=>({...x,clicks:0}))};
   const vitrineDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),views:0,clicks:0}));
   const vitrineDates=new Map(vitrineDaily.map(x=>[x.date,x]));
+  const advocacia={views:0,clicks:0,destinations:ADVOCACIA_DESTINATIONS.map(x=>({...x,clicks:0}))};
+  const advocaciaDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),views:0,clicks:0}));
+  const advocaciaDates=new Map(advocaciaDaily.map(x=>[x.date,x]));
   const whatsapp={total:0,byButton:Object.entries(WHATSAPP_CTA_ROUTES)
     .flatMap(([page,ctas])=>ctas.map(cta=>({page,cta,clicks:0})))};
   const whatsappDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),clicks:0}));
@@ -105,9 +120,9 @@ export function summarizeMarketingAnalytics(
       if(row&&day){row.count+=value;diagnostic.total+=value;day.events+=value;}
       continue;
     }
-    if(product==='home' || product==='vitrine') {
-      const source=product==='home'?home:vitrine;
-      const target=(product==='home'?homeDates:vitrineDates).get(match[1]);
+    if(product==='home' || product==='vitrine' || product==='advocacia') {
+      const source=product==='home'?home:product==='vitrine'?vitrine:advocacia;
+      const target=(product==='home'?homeDates:product==='vitrine'?vitrineDates:advocaciaDates).get(match[1]);
       if(!target)continue;
       if(type==='view'&&!destination){source.views+=value;target.views+=value;}
       else if(type==='site_click'&&destination){
@@ -127,10 +142,10 @@ export function summarizeMarketingAnalytics(
     else productCounts.get(product)![field]+=value;
   }
   return {
-    days,timezone:'America/Sao_Paulo',summary,catalog:catalogCounts,home,homeDaily,vitrine,vitrineDaily,whatsapp,whatsappDaily,diagnostic,diagnosticDaily,
+    days,timezone:'America/Sao_Paulo',summary,catalog:catalogCounts,home,homeDaily,vitrine,vitrineDaily,advocacia,advocaciaDaily,whatsapp,whatsappDaily,diagnostic,diagnosticDaily,
     products:[...productCounts.values()].sort((a,b)=>b.productClicks-a.productClicks || b.checkoutClicks-a.checkoutClicks || a.name.localeCompare(b.name,'pt-BR')),
     daily,
-    note:'Dados first-party: aberturas registradas não são pessoas únicas. Cliques em comprar não são vendas. Home, /links, /vitrine e páginas comerciais (/sistemas/) são conjuntos separados; não equivalem a todo o domínio.'
+    note:'Dados first-party: aberturas registradas não são pessoas únicas. Cliques em comprar não são vendas. Home, /links, /vitrine, /advocacia/ e páginas comerciais (/sistemas/) são conjuntos separados; não equivalem a todo o domínio.'
   };
 }
 export async function handlePublicMarketingEvent(request:Request,env:Env,now=new Date()): Promise<Response|null> {

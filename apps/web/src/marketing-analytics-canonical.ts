@@ -9,6 +9,7 @@ type Marketing={
   products:Array<{slug:string;name:string}&Counts>;
   daily:Array<{date:string}&Counts>;home:Home;homeDaily:Array<{date:string;views:number;clicks:number}>;
   vitrine:Home;vitrineDaily:Array<{date:string;views:number;clicks:number}>;
+  advocacia?:Home;advocaciaDaily?:Array<{date:string;views:number;clicks:number}>;
   whatsapp:{total:number;byButton:Array<{page:string;cta:string;clicks:number}>};
   whatsappDaily:Array<{date:string;clicks:number}>;
   diagnostic:{total:number;stages:Array<{step:string;count:number}>};
@@ -75,6 +76,20 @@ export function validateConsolidatedSources(marketing:Marketing,links:Links):{va
   if(marketing.home.views!==sum(marketing.homeDaily,'views'))issues.push('Home: aberturas divergentes');
   if(marketing.home.clicks!==sum(marketing.homeDaily,'clicks')||
       marketing.home.clicks!==sum(marketing.home.destinations,'clicks'))issues.push('Home: cliques divergentes');
+  if(marketing.advocacia||marketing.advocaciaDaily){
+    if(!Array.isArray(marketing.advocaciaDaily)||!Array.isArray(marketing.advocacia?.destinations)||
+       !sameDay(marketing.advocaciaDaily,marketing.days,'Advocacia /advocacia/'))
+      issues.push('Advocacia: série diária inválida');
+    else {
+      for(const row of marketing.advocaciaDaily)fields(row,['views','clicks'],'dia advocacia '+row.date,issues);
+      for(const row of marketing.advocacia!.destinations)fields(row,['clicks'],'destino advocacia '+row.id,issues);
+      fields(marketing.advocacia,['views','clicks'],'advocacia',issues);
+      if(marketing.advocacia!.views!==sum(marketing.advocaciaDaily,'views'))issues.push('Advocacia: aberturas divergentes');
+      if(marketing.advocacia!.clicks!==sum(marketing.advocaciaDaily,'clicks')||
+         marketing.advocacia!.clicks!==sum(marketing.advocacia!.destinations,'clicks'))issues.push('Advocacia: cliques divergentes');
+      for(let i=0;i<marketing.days;i++)if(marketing.advocaciaDaily[i]?.date!==marketing.daily[i]?.date){issues.push('Advocacia: datas fora da janela canônica');break;}
+    }
+  }
   if(marketing.vitrine.views!==sum(marketing.vitrineDaily,'views'))issues.push('Vitrine: aberturas divergentes');
   if(marketing.vitrine.clicks!==sum(marketing.vitrineDaily,'clicks')||
       marketing.vitrine.clicks!==sum(marketing.vitrine.destinations,'clicks'))issues.push('Vitrine: cliques divergentes');

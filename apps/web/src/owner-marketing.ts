@@ -11,7 +11,7 @@ type Day={date:string;views:number;clicks:number};
 type Home={views:number;clicks:number;destinations:Array<{id:string;label:string;clicks:number}>};
 type Report = { days:number;timezone:string;summary:Summary; catalog:Summary;
   products:Array<{slug:string;name:string}&Summary>;
-  daily:Array<{date:string}&Summary>;home:Home;homeDaily:Day[];vitrine:Home;vitrineDaily:Day[];
+  daily:Array<{date:string}&Summary>;home:Home;homeDaily:Day[];vitrine:Home;vitrineDaily:Day[];advocacia:Home;advocaciaDaily:Day[];
   whatsapp:{total:number;byButton:Array<{page:string;cta:string;clicks:number}>};
   whatsappDaily:Array<{date:string;clicks:number}>;
   diagnostic:{total:number;stages:Array<{step:string;count:number}>};
@@ -46,6 +46,7 @@ export function ownerMarketingSection() {
       <div data-marketing-home role="region" aria-label="Página inicial artisys.dev"><p role="status">Carregando página inicial…</p></div>
       <div data-marketing-links role="region" aria-label="Central de links"><p role="status">Carregando /links…</p></div>
       <div data-marketing-vitrine role="region" aria-label="Vitrine ArtiSys"><p role="status">Carregando /vitrine…</p></div>
+      <div data-marketing-advocacia role="region" aria-label="Landing Advocacia"><p role="status">Carregando /advocacia/…</p></div>
       <div data-marketing-whatsapp role="region" aria-label="Origem dos cliques no WhatsApp"><p role="status">Carregando cliques de WhatsApp…</p></div>
       <div data-marketing-funnel role="region" aria-label="Etapas do Diagnóstico Gratuito"><p role="status">Carregando funil do diagnóstico…</p></div>
       <div data-marketing-commerce role="region" aria-label="Catálogo /sistemas/ e landing pages"><p role="status">Carregando páginas comerciais…</p></div>
@@ -184,6 +185,28 @@ function vitrineView(data:Report) {
       </table></div></div>
     <p class="owner-marketing-note">Compare com a seção /links acima para o teste da bio: são fontes separadas, sem soma entre elas. Clique em produto ArtiSys é intenção, não venda confirmada.</p>`;
 }
+function advocaciaView(data:Report) {
+  const advocacia=data.advocacia;
+  if(!advocacia) return '<p role="alert">Métricas da landing /advocacia/ ainda não disponíveis nesta versão do backend.</p>';
+  const top=advocacia.destinations.slice().sort((a,b)=>b.clicks-a.clicks);
+  return `<div class="owner-marketing-source-heading"><div><h4>Advocacia ArtiSys · /advocacia/</h4>
+    <p>Fonte: eventos first-party da landing de serviços para advogados, separados de /vitrine, /links e do catálogo /sistemas/. Medição desde a publicação; aberturas anteriores não foram registradas.</p></div>
+    <a href="/advocacia/" target="_blank" rel="noopener noreferrer">Abrir /advocacia/</a></div>
+    ${sourceMetrics([
+      ['Aberturas da landing',fmt(advocacia.views),'Carregamentos registrados; não são visitantes únicos'],
+      ['Cliques na landing',fmt(advocacia.clicks),'WhatsApp por serviço e prévia de site jurídico'],
+      ['Cliques por abertura',advocacia.views?fmt(Math.round(advocacia.clicks/advocacia.views*1000)/10)+'%':'—','Pode superar 100%; não é conversão de usuários'],
+      ['Serviço mais clicado',top[0]?.clicks?top[0].label:'—',top[0]?.clicks?fmt(top[0].clicks)+' cliques':'Sem cliques registrados']
+    ])}
+    <div class="owner-marketing-report"><h4>Movimento diário da landing de advocacia</h4>
+      ${simplifiedChart(data.advocaciaDaily,data.days,'Advocacia ArtiSys')}</div>
+    <div class="owner-marketing-report"><h4>Cliques por destino · /advocacia/</h4>
+      <div class="owner-marketing-tablewrap"><table><thead><tr><th>Destino</th><th>Cliques</th><th>Participação</th></tr></thead>
+        <tbody>${top.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${fmt(x.clicks)}</td><td>${advocacia.clicks?fmt(Math.round(x.clicks/advocacia.clicks*1000)/10)+'%':'—'}</td></tr>`).join('')}</tbody>
+      </table></div></div>
+    <p class="owner-marketing-note">Clique em WhatsApp por serviço mostra qual oferta despertou interesse; não é conversa iniciada nem contrato. Os mesmos cliques aparecem na origem de WhatsApp abaixo, sem soma entre fontes.</p>`;
+}
+
 function whatsappView(data:Report) {
   const w=data.whatsapp;
   if(!w) return '<p role="alert">Métricas de WhatsApp ainda não disponíveis nesta versão do backend.</p>';
@@ -291,6 +314,7 @@ export async function bindOwnerMarketing(api:Api) {
     const home=panel!.querySelector<HTMLElement>('[data-marketing-home]')!;
     const links=panel!.querySelector<HTMLElement>('[data-marketing-links]')!;
     const vitrine=panel!.querySelector<HTMLElement>('[data-marketing-vitrine]')!;
+    const advocacia=panel!.querySelector<HTMLElement>('[data-marketing-advocacia]')!;
     const commerce=panel!.querySelector<HTMLElement>('[data-marketing-commerce]')!;
     const whats=panel!.querySelector<HTMLElement>('[data-marketing-whatsapp]')!;
     const funnel=panel!.querySelector<HTMLElement>('[data-marketing-funnel]')!;
@@ -298,6 +322,7 @@ export async function bindOwnerMarketing(api:Api) {
     home.innerHTML='<p role="status">Consultando página inicial…</p>';
     links.innerHTML='<p role="status">Consultando /links…</p>';
     vitrine.innerHTML='<p role="status">Consultando /vitrine…</p>';
+    advocacia.innerHTML='<p role="status">Consultando /advocacia/…</p>';
     commerce.innerHTML='<p role="status">Consultando páginas comerciais…</p>';
     whats.innerHTML='<p role="status">Consultando os botões de WhatsApp…</p>';
     funnel.innerHTML='<p role="status">Consultando o funil de diagnóstico…</p>';
@@ -314,7 +339,7 @@ export async function bindOwnerMarketing(api:Api) {
       const check=validateConsolidatedSources(marketing,linkData);
       if(!check.valid) {
         const message='Inconsistência de canonicidade: '+check.issues.join('; ')+'. Indicadores ocultos até corrigir a origem.';
-        for(const section of [home,links,vitrine,commerce,whats,funnel])section.innerHTML='<p role="alert">'+esc(message)+'</p>';
+        for(const section of [home,links,vitrine,advocacia,commerce,whats,funnel])section.innerHTML='<p role="alert">'+esc(message)+'</p>';
         integrity.textContent='As fontes não foram somadas nem substituídas por zeros.';
         if(button)button.disabled=false;
         return;
@@ -326,12 +351,14 @@ export async function bindOwnerMarketing(api:Api) {
     if(marketing){
       home.innerHTML=homeView(marketing);
       vitrine.innerHTML=vitrineView(marketing);
+      advocacia.innerHTML=advocaciaView(marketing);
       commerce.innerHTML=analyticsView(marketing);
       whats.innerHTML=whatsappView(marketing);
       funnel.innerHTML=diagnosticFunnelView(marketing);
     } else {
       home.innerHTML='<p role="alert">Não foi possível carregar métricas da página inicial. Não substituímos dados ausentes por zero.</p>';
       vitrine.innerHTML='<p role="alert">Não foi possível carregar métricas da vitrine /vitrine. Não substituímos dados ausentes por zero.</p>';
+      advocacia.innerHTML='<p role="alert">Não foi possível carregar métricas da landing /advocacia/. Não substituímos dados ausentes por zero.</p>';
       commerce.innerHTML='<p role="alert">Não foi possível carregar métricas das landing pages. Tente atualizar.</p>';
       whats.innerHTML='<p role="alert">Os eventos de WhatsApp estão indisponíveis. Não exibimos zero estimado.</p>';
       funnel.innerHTML='<p role="alert">O funil do diagnóstico está indisponível. Não exibimos zero estimado.</p>';
