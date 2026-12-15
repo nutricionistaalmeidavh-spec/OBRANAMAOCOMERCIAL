@@ -101,16 +101,18 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
       {type:'site_click',product:'vitrine',destination:'produto-artisys'},
       {type:'site_click',product:'vitrine',destination:'github'},
       {type:'site_click',product:'vitrine',destination:'github'},
+      {type:'site_click',product:'vitrine',destination:'segmento-advocacia'},
       {type:'whatsapp_click',product:'vitrine',cta:'botao-vitrine'},
       {type:'view',product:'catalog'},
       {type:'view',product:'home'}
     ])expect((await handlePublicMarketingEvent(post(payload),db as never,fixedNow))?.status).toBe(204);
     const body=await (await handleOwnerMarketingAnalytics(new Request(ownerEndpoint),db as never,authOwner,fixedNow))!.json() as any;
-    expect(body.vitrine).toMatchObject({views:3,clicks:4});
+    expect(body.vitrine).toMatchObject({views:3,clicks:5});
     expect(body.vitrine.destinations.find((x:any)=>x.id==='github').clicks).toBe(2);
     expect(body.vitrine.destinations.find((x:any)=>x.id==='whatsapp').clicks).toBe(1);
     expect(body.vitrine.destinations.find((x:any)=>x.id==='produto-artisys').clicks).toBe(1);
-    expect(body.vitrineDaily.at(-1)).toMatchObject({views:3,clicks:4});
+    expect(body.vitrine.destinations.find((x:any)=>x.id==='segmento-advocacia').clicks).toBe(1);
+    expect(body.vitrineDaily.at(-1)).toMatchObject({views:3,clicks:5});
     expect(body.summary.views).toBe(1);
     expect(body.catalog.views).toBe(1);
     expect(body.home.views).toBe(1);

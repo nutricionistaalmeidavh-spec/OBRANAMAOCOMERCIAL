@@ -173,7 +173,7 @@ function vitrineView(data:Report) {
     <a href="/vitrine" target="_blank" rel="noopener noreferrer">Abrir /vitrine</a></div>
     ${sourceMetrics([
       ['Aberturas da vitrine',fmt(vitrine.views),'Carregamentos registrados; não são visitantes únicos'],
-      ['Cliques na vitrine',fmt(vitrine.clicks),'WhatsApp, produto ArtiSys e GitHub'],
+      ['Cliques na vitrine',fmt(vitrine.clicks),'WhatsApp, produto ArtiSys, GitHub e soluções por segmento'],
       ['Cliques por abertura',vitrine.views?fmt(Math.round(vitrine.clicks/vitrine.views*1000)/10)+'%':'—','Pode superar 100%; não é conversão de usuários'],
       ['Destino mais clicado',top[0]?.clicks?top[0].label:'—',top[0]?.clicks?fmt(top[0].clicks)+' cliques':'Sem cliques registrados']
     ])}

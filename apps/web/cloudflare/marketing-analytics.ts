@@ -18,7 +18,8 @@ const homeDestinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));
 export const VITRINE_DESTINATIONS = [
   {id:'whatsapp',label:'WhatsApp'},
   {id:'produto-artisys',label:'Produto ArtiSys (compra)'},
-  {id:'github',label:'GitHub (sistema gratuito)'}
+  {id:'github',label:'GitHub (sistema gratuito)'},
+  {id:'segmento-advocacia',label:'Soluções por segmento · Advocacia'}
 ] as const;
 const vitrineDestinations=new Set<string>(VITRINE_DESTINATIONS.map(x=>x.id));
 /** Landing de serviços para advocacia (/advocacia/): origem própria, cliques por serviço. */
