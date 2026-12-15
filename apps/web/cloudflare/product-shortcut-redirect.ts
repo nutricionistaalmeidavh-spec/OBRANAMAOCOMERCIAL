@@ -2,6 +2,8 @@
 const SHORTCUTS: Record<string, string> = {
   '/obranamao': '/sistemas/obra-na-mao/',
   '/obra-na-mao': '/sistemas/obra-na-mao/',
+  // Landing antiga: links já divulgados caíam na home.
+  '/comercial': '/sistemas/',
 };
 
 export function handleProductShortcutRedirect(request: Request): Response | null {
