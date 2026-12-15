@@ -149,6 +149,22 @@ export const artisysSeoConfig = defineSeoConfig({
       }]
     },
     {
+      path: '/advocacia',
+      canonical: 'https://artisys.dev/advocacia/',
+      title: 'Site e Sistema para Advogados e Escritórios de Advocacia | ArtiSys',
+      description: 'Site jurídico personalizado, controle de prazos, gestão do escritório, documentos por modelos, portal do cliente e organização do primeiro atendimento, sem mensalidade de sistema.',
+      schemaType: 'WebPage',
+      changeFrequency: 'monthly',
+      priority: 0.8,
+      jsonLd: [{
+        '@context': 'https://schema.org',
+        '@type': 'Service',
+        name: 'Tecnologia para advogados e escritórios de advocacia',
+        url: 'https://artisys.dev/advocacia/',
+        provider: { '@id': 'https://artisys.dev/#organization' }
+      }]
+    },
+    {
       path: '/links',
       canonical: 'https://artisys.dev/links/',
       title: 'Central ArtiSys | Sistemas e canais oficiais',
