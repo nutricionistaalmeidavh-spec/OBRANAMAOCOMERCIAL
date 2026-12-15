@@ -6,7 +6,7 @@ type Page = {
   canonical?:string; robots?:string; hasStructuredData?:boolean;
   original?:Record<string,string>; effective?:{title:string;description:string;ogTitle:string;ogDescription:string;image:string};
 };
-type Summary = {views:number;productClicks:number;checkoutClicks:number;contactClicks:number;galleryClicks:number};
+type Summary = {views:number;productClicks:number;checkoutClicks:number;contactClicks:number;galleryClicks:number;marketplaceClicks?:number};
 type Day={date:string;views:number;clicks:number};
 type Home={views:number;clicks:number;destinations:Array<{id:string;label:string;clicks:number}>};
 type Report = { days:number;timezone:string;summary:Summary; catalog:Summary;
@@ -90,7 +90,8 @@ function analyticsView(data:Report) {
   const values=[
     ['Aberturas comerciais',fmt(total.views),'Catálogo /sistemas/ e landing pages; não são visitantes únicos'],
     ['Cliques do catálogo',fmt(total.productClicks),'Acessos aos produtos via /sistemas/'],
-    ['Intenções de compra',fmt(total.checkoutClicks),'Cliques para comprar; não representam vendas'],
+    ['Intenções de compra',fmt(total.checkoutClicks),'Cliques no checkout do site; não representam vendas'],
+    ['Mercado Livre',fmt(total.marketplaceClicks||0),'Cliques para o Mercado Livre; até 12/2026 entravam em Intenções'],
     ['Contatos',fmt(total.contactClicks),'Cliques de contato nas landing pages']
   ];
   const rank=(data.products||[]).slice().sort((a,b)=>b.productClicks-a.productClicks||b.checkoutClicks-a.checkoutClicks);
@@ -100,8 +101,8 @@ function analyticsView(data:Report) {
       <p class="owner-marketing-legend"><span><i class="owner-marketing-keyview"></i>Aberturas</span><span><i class="owner-marketing-keyclick"></i>Cliques no catálogo</span></p>
     </div>
     <div class="owner-marketing-report"><h4>Desempenho por sistema</h4>
-      <div class="owner-marketing-tablewrap"><table><thead><tr><th>Sistema</th><th>Aberturas</th><th>Interesses</th><th>Intenções</th><th>Contatos</th></tr></thead>
-        <tbody>${rank.map(p=>`<tr><th scope="row">${esc(p.name)}</th><td>${fmt(p.views)}</td><td>${fmt(p.productClicks)}</td><td>${fmt(p.checkoutClicks)}</td><td>${fmt(p.contactClicks)}</td></tr>`).join('')}</tbody>
+      <div class="owner-marketing-tablewrap"><table><thead><tr><th>Sistema</th><th>Aberturas</th><th>Interesses</th><th>Intenções</th><th>Mercado Livre</th><th>Contatos</th></tr></thead>
+        <tbody>${rank.map(p=>`<tr><th scope="row">${esc(p.name)}</th><td>${fmt(p.views)}</td><td>${fmt(p.productClicks)}</td><td>${fmt(p.checkoutClicks)}</td><td>${fmt(p.marketplaceClicks||0)}</td><td>${fmt(p.contactClicks)}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>
     <p class="owner-marketing-note">As aberturas são carregamentos registrados, não visitantes únicos. Cliques não representam vendas ou leads confirmados. O total comercial não inclui a home, /links nem a vitrine /vitrine.</p>`;

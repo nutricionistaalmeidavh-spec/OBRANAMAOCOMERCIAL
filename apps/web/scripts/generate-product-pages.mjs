@@ -1,4 +1,5 @@
 import { renderObraNaMaoPage } from './landings/obra-na-mao.mjs';
+import { renderSalesLinks } from './landings/sales-links.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -170,6 +171,7 @@ function renderProductPage(product) {
   const seo = buildPageSeo(artisysSeoConfig, `/sistemas/${product.slug}`);
   if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
+  const sales = (position) => renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
   const status = product.status === 'available' ? 'Disponível' : 'Integrado à Central';
   return `<!doctype html>
 <html lang="pt-BR">
@@ -196,8 +198,8 @@ function renderProductPage(product) {
   <a class="skip-link" href="#product-title">Ir para o produto</a>
   ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><a class="back-link" href="/sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
-    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ''}" aria-labelledby="product-title">
-      <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a>${access}</div></div>
+    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ''}" aria-labelledby="product-title">
+      <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a>${sales('topo')}${access}</div></div>
       ${product.slug === 'pdv-artisys' ? '<figure class="pdv-featured-picture"><div class="pdv-photo pdv-photo--overview" role="img" aria-label="PDV ArtiSys em notebook com periféricos de caixa, balança, leitor de código e QR Code."></div><figcaption>PDV ArtiSys · visão geral e periféricos</figcaption></figure>' : ''}
       ${product.slug === 'artisys-finance' ? '<figure class="finance-featured-picture"><a href="#financeiro-em-acao" aria-label="Conhecer as capturas reais do ArtiSys Financeiro"><img src="./media/dashboard-real.webp" width="1440" height="900" alt="Dashboard real do ArtiSys Financeiro com saldos, contas a pagar e receber e fluxo de caixa." fetchpriority="high" decoding="async"></a><figcaption>Dashboard real do aplicativo · dados de demonstração</figcaption></figure>' : ''}
       <aside class="product-facts" aria-label="Resumo comercial"><div><span>Status</span><strong>${escapeHtml(status)}</strong></div><div><span>Formato</span><strong>${escapeHtml(typeLabel(product.type))}</strong></div><div><span>Investimento</span><strong>${escapeHtml(product.priceLabel)}</strong></div></aside>
@@ -212,7 +214,7 @@ function renderProductPage(product) {
     <section class="content-section" aria-labelledby="steps-title"><p class="section-kicker">Como funciona</p><h2 id="steps-title">Da configuração ao uso.</h2><ol class="steps-list">${renderSteps(product.steps)}</ol></section>
     <section class="content-section faq-section" aria-labelledby="faq-title"><p class="section-kicker">Perguntas frequentes</p><h2 id="faq-title">Antes de começar.</h2><div class="faq-list">${renderFaq(product.faq)}</div></section>
     </div>
-    <section class="product-cta" aria-labelledby="cta-title"><div><p class="section-kicker">ArtiSys</p><h2 id="cta-title">Quer colocar ${escapeHtml(product.name)} na sua operação?</h2></div><div class="hero-actions"><a class="button primary" data-product-cta href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a>${access}</div></section>
+    <section class="product-cta" aria-labelledby="cta-title"><div><p class="section-kicker">ArtiSys</p><h2 id="cta-title">Quer colocar ${escapeHtml(product.name)} na sua operação?</h2></div><div class="hero-actions"><a class="button primary" data-product-cta href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a>${sales('final')}${access}</div></section>
   </main>
   <footer class="product-footer"><span>ArtiSys</span><a href="/sistemas/">Catálogo de sistemas</a><a href="/">Página inicial</a></footer>
 </body>

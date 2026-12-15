@@ -20,7 +20,8 @@ describe('Central ArtiSys /links e Diagnóstico Gratuito atual',()=>{
    const systemsIndex=links.indexOf('data-link-id="sistemas"');
    const socialIndex=links.indexOf('class="social-nav"');
    expect(diagnosticIndex).toBeGreaterThan(0);
-   const productsIndex=links.indexOf('class="products"');
+   const productsIndex=links.indexOf('class="ready-callout"');
+   expect(productsIndex).toBeGreaterThan(0);
    expect(diagnosticIndex).toBeLessThan(productsIndex);
    expect(diagnosticIndex).toBeGreaterThan(links.indexOf('class="intro"'));
    expect(systemsIndex).toBeGreaterThan(diagnosticIndex);

@@ -5,7 +5,7 @@ import { validWhatsappEvent, WHATSAPP_CTA_ROUTES } from './whatsapp-attribution'
 /** Only daily aggregated counters in existing kv_records. No migrations, IP, UA or cookies. */
 const COLLECTION = 'artisys_marketing_daily_v1';
 const allowed = new Set((catalog.products as Array<{slug:string}>).map(p=>p.slug));
-const types = ['view','product_click','checkout_click','contact_click','gallery_click','site_click','whatsapp_click','funnel_step'] as const;
+const types = ['view','product_click','checkout_click','contact_click','gallery_click','marketplace_click','site_click','whatsapp_click','funnel_step'] as const;
 export const DIAGNOSTIC_STEPS = ['page_open','quick_open','quick_started','quick_submitted','quick_error'] as const;
 export const HOME_DESTINATIONS = [
   {id:'sistemas',label:'Sistemas'},
@@ -40,11 +40,12 @@ type CountRow = {id:string;count:number|string};
 type Db = {prepare:(sql:string)=>{bind:(...values:unknown[])=>{run:()=>Promise<unknown>;all:()=>Promise<{results?:CountRow[]}>}}};
 type Env = {DB:Db};
 type Authorize = ()=>Promise<Response>;
-const emptyCounts = () => ({ views:0,productClicks:0,checkoutClicks:0,contactClicks:0,galleryClicks:0 });
+const emptyCounts = () => ({ views:0,productClicks:0,checkoutClicks:0,contactClicks:0,galleryClicks:0,marketplaceClicks:0 });
 type CommercialType=Exclude<Type,'site_click'|'whatsapp_click'|'funnel_step'>;
 const labels:Record<CommercialType,keyof ReturnType<typeof emptyCounts>> = {
   view:'views',product_click:'productClicks',checkout_click:'checkoutClicks',
-  contact_click:'contactClicks',gallery_click:'galleryClicks'
+  contact_click:'contactClicks',gallery_click:'galleryClicks',
+  marketplace_click:'marketplaceClicks'
 };
 function shiftDay(day:string,days:number) {
   const value=new Date(day+'T00:00:00Z');value.setUTCDate(value.getUTCDate()+days);
@@ -104,7 +105,7 @@ export function summarizeMarketingAnalytics(
   const diagnosticDaily=Array.from({length:days},(_,i)=>({date:shiftDay(today,i+1-days),events:0}));
   const diagnosticDates=new Map(diagnosticDaily.map(x=>[x.date,x]));
   for(const row of rows) {
-    const match=/^(\d{4}-\d{2}-\d{2}):(view|product_click|checkout_click|contact_click|gallery_click|site_click|whatsapp_click|funnel_step):([a-z0-9-]+)(?::([a-z0-9_-]+))?$/.exec(row.id);
+    const match=/^(\d{4}-\d{2}-\d{2}):(view|product_click|checkout_click|contact_click|gallery_click|marketplace_click|site_click|whatsapp_click|funnel_step):([a-z0-9-]+)(?::([a-z0-9_-]+))?$/.exec(row.id);
     if(!match)continue;
     const type=match[2] as Type, product=match[3],destination=match[4];
     const value=Math.max(0,Math.floor(Number(row.count)||0));
@@ -134,7 +135,7 @@ export function summarizeMarketingAnalytics(
       continue;
     }
     const targetDay=dailyByDate.get(match[1]);
-    if(!targetDay || destination || !['view','product_click','checkout_click','contact_click','gallery_click'].includes(type))continue;
+    if(!targetDay || destination || !['view','product_click','checkout_click','contact_click','gallery_click','marketplace_click'].includes(type))continue;
     if(product!=='catalog' && !productCounts.has(product))continue;
     if(product==='catalog' && type!=='view')continue;
     const field=labels[type as CommercialType];

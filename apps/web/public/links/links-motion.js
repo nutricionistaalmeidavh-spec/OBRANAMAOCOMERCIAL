@@ -30,6 +30,7 @@
   reveal(orb, 350, 1100, 28);
   // Sob medida aparece primeiro, logo abaixo do título; os demais cards vêm depois.
   reveal(".diagnostic-callout", 505, 810, 18);
+  reveal(".ready-callout", 560, 810, 18);
   destinationCards.forEach((link, index) => reveal(link, 615 + index * 110, 810, 18));
   socialLinks.forEach((link, index) => reveal(link, 925 + index * 85, 570, 12));
   reveal(".footer", 850, 600, 10);

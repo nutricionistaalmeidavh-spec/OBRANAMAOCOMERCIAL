@@ -7,7 +7,7 @@
   try { config = JSON.parse(configNode.textContent || '{}'); } catch { return; }
   if (!/^(catalog|[a-z0-9-]{2,45})$/.test(config.page || '')) return;
   const endpoint = '/api/marketing/metrics';
-  const valid = new Set(['view','product_click','checkout_click','contact_click','gallery_click']);
+  const valid = new Set(['view','product_click','checkout_click','contact_click','gallery_click','marketplace_click']);
   const destinationMap = new Map();
   for (const item of config.destinations || []) {
     if (!item || typeof item.href !== 'string' || typeof item.slug !== 'string') continue;
@@ -67,8 +67,11 @@
         }
       } catch { /* Ignore invalid checkout config. */ }
     }
-    if (/^(www\.)?mercadolivre\.com\.br$|^produto\.mercadolivre\.com\.br$/.test(href.hostname) ||
-        (href.pathname.startsWith('/comprar') && href.hostname.endsWith('.workers.dev'))) {
+    // Mercado Livre tem contador próprio: não se mistura com o checkout do site.
+    if (/(^|\.)mercadolivre\.com\.br$/.test(href.hostname)) {
+      record('marketplace_click',config.page);return;
+    }
+    if (href.pathname.startsWith('/comprar') && href.hostname.endsWith('.workers.dev')) {
       record('checkout_click',config.page);return;
     }
     if (href.hash==='#contato' ||

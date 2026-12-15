@@ -4,7 +4,8 @@
   const endpoint = '/api/links/metrics';
   const ids = new Set([
     'site-logo', 'site-principal', 'diagnostico', 'sistemas', 'mercado-livre',
-    'ml-obra-na-mao', 'ml-barbearia', 'ml-oficina', 'tiktok', 'whatsapp-social'
+    'ml-obra-na-mao', 'ml-barbearia', 'ml-oficina', 'tiktok', 'whatsapp-social',
+    'vitrine-artisys', 'kit-artisys'
   ]);
   // Rótulo curto da publicação que trouxe a visita (ex.: artisys.dev/links/?s=tt-0142).
   // Não identifica a pessoa: é só o nome da campanha, com alfabeto e tamanho limitados.

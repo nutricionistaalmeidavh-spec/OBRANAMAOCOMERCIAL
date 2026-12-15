@@ -1,0 +1,50 @@
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import ctas from '../public/sistemas/whatsapp-ctas.json';
+import { validWhatsappEvent } from '../cloudflare/whatsapp-attribution';
+// @ts-expect-error módulo de build em JS puro
+import { generateCatalogPages } from '../scripts/generate-product-pages.mjs';
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const generated = ['pdv-artisys', 'pdv-nexus', 'obra-na-mao', 'artisys-finance', 'nutridesk'];
+
+describe('Páginas de produto: compra e dúvida em todas', () => {
+  beforeAll(() => { generateCatalogPages(); });
+
+  it.each(generated)('%s oferece Mercado Livre e WhatsApp no topo e no final', (slug) => {
+    const page = read(`../public/sistemas/${slug}/index.html`);
+    expect(page.match(/href="https:\/\/(?:www|produto)\.mercadolivre\.com\.br\//g)).toHaveLength(2);
+    for (const cta of ['duvida-topo', 'duvida-final']) {
+      expect(page).toContain(`data-wa-cta="${cta}" href="https://wa.me/5516982338805?text=`);
+      expect(validWhatsappEvent(slug, cta)).toBe(true);
+    }
+    expect(page.indexOf('data-product-cta')).toBeLessThan(page.indexOf('mercadolivre.com.br'));
+  });
+
+  it.each(['../public/sistemas/pospdv', '../public/oficina', '../public/wppprospector', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
+    const page = read(`${dir}/index.html`);
+    expect(page).toContain('mercadolivre.com.br');
+    expect(page).toContain('wa.me/5516982338805');
+  });
+
+  it('conta os cliques de WhatsApp do POSPDV', () => {
+    for (const cta of ['licenca-topo', 'licenca-final']) {
+      expect(read('../public/sistemas/pospdv/index.html')).toContain(`data-wa-cta="${cta}"`);
+      expect(validWhatsappEvent('pospdv', cta)).toBe(true);
+    }
+  });
+
+  it('mantém a lista de botões do navegador igual à do servidor', () => {
+    const tracker = read('../public/sistemas/whatsapp-attribution.js');
+    const client = JSON.parse(/const ctas=(\{.*?\});/.exec(tracker)![1]);
+    const { advocacia: _own, ...shared } = ctas;
+    expect(client).toEqual(shared);
+  });
+
+  it('a Central conta Vitrine e Kit no navegador e no servidor', () => {
+    for (const id of ['vitrine-artisys', 'kit-artisys']) {
+      expect(read('../public/links/links-analytics.js')).toContain(`'${id}'`);
+      expect(read('../cloudflare/links-analytics.ts')).toContain(`'${id}'`);
+    }
+  });
+});

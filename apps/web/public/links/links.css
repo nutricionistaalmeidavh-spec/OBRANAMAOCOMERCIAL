@@ -520,3 +520,42 @@ main > .products { margin-top: 22px; }
   .destinations { grid-column: 1 / 4; grid-template-columns: 1fr; }
   .whatsapp-cta { grid-column: 4 / -1; }
 }
+
+/* ===== Duas escolhas no topo (12/2026) =====
+   Sob medida (WhatsApp) e pronto (Mercado Livre) lado a lado; no celular, as duas na primeira tela. */
+.choices { width: min(680px, 100%); margin: 18px auto 0; display: grid; gap: 14px; }
+.choices .diagnostic-callout { width: 100%; margin: 0; }
+.ready-callout {
+  display: flex; flex-direction: column; padding: 26px; border-radius: 24px;
+  border: 1px solid rgba(255, 230, 0, .34);
+  background: linear-gradient(135deg, rgba(255, 230, 0, .1), rgba(19, 21, 33, .88) 62%);
+}
+.ready-callout-kicker { color: #fff1a6; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.ready-callout h2 { margin: 10px 0 0; font-size: clamp(24px, 3.2vw, 30px); letter-spacing: -.035em; line-height: 1.23; }
+.ready-callout p { margin: 8px 0 18px; font-size: 14px; line-height: 1.45; color: #dcd8e8; }
+.ready-callout-link {
+  min-height: 54px; margin-top: auto; padding: 15px 22px; border-radius: 13px;
+  display: flex; justify-content: space-between; align-items: center; gap: 15px;
+  background: #ffe600; color: #1d1b2c; font-size: 15px; font-weight: 750; transition: background .2s;
+}
+.ready-callout-link:hover { background: #fff06a; }
+.ready-callout-link span { font-size: 19px; }
+@media (forced-colors: active) { .ready-callout, .ready-callout-link { border: 1px solid CanvasText; } }
+@media (max-width: 600px) {
+  .choices { margin-top: 14px; gap: 12px; }
+  .choices .diagnostic-callout, .ready-callout { padding: 18px; gap: 14px; border-radius: 20px; }
+  .ready-callout { gap: 0; }
+  .choices h2 { font-size: 21px; margin-top: 6px; }
+  .choices .diagnostic-callout-points { margin-top: 10px; gap: 5px; }
+  .ready-callout p { margin: 6px 0 14px; }
+  .choices .diagnostic-callout-link, .ready-callout-link { min-height: 50px; padding: 12px 18px; }
+}
+@media (min-width: 961px) {
+  main > .choices { grid-column: 1 / -1; width: 100%; max-width: none; margin: 0; grid-template-columns: 3fr 2fr; gap: 18px; }
+  .choices .diagnostic-callout { grid-column: auto; grid-template-columns: 1fr; align-content: space-between; gap: 24px; padding: 34px 38px; }
+  .choices .diagnostic-callout-points { grid-template-columns: 1fr; }
+  .choices .diagnostic-callout-link { justify-self: stretch; justify-content: space-between; }
+  .ready-callout { padding: 34px 32px; }
+  main > .proof { grid-column: 1 / -1; }
+  main > .products { grid-column: span 3; }
+}

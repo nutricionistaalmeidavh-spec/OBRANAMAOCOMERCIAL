@@ -21,6 +21,7 @@
     "outro-botao"
   ],
   "links": [
+    "orcamento",
     "social-whatsapp",
     "outro-botao"
   ],
@@ -37,18 +38,28 @@
     "outro-botao"
   ],
   "pdv-artisys": [
+    "duvida-topo",
+    "duvida-final",
     "outro-botao"
   ],
   "pdv-nexus": [
+    "duvida-topo",
+    "duvida-final",
     "outro-botao"
   ],
   "obra-na-mao": [
+    "duvida-topo",
+    "duvida-final",
     "outro-botao"
   ],
   "artisys-finance": [
+    "duvida-topo",
+    "duvida-final",
     "outro-botao"
   ],
   "nutridesk": [
+    "duvida-topo",
+    "duvida-final",
     "outro-botao"
   ],
   "advocacia": [
@@ -61,6 +72,11 @@
     "servico-documentos",
     "servico-portal",
     "servico-crm",
+    "outro-botao"
+  ],
+  "pospdv": [
+    "licenca-topo",
+    "licenca-final",
     "outro-botao"
   ]
 }

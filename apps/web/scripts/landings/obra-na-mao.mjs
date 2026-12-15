@@ -1,5 +1,7 @@
 // Landing dedicada do Obra na Mão. Gerada por generate-product-pages.mjs no lugar do template genérico.
 // Prints em /sistemas/obra-na-mao-media/ vêm do app real com dados de demonstração.
+import { renderSalesLinks } from './sales-links.mjs';
+
 const MEDIA = '/sistemas/obra-na-mao-media';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -56,7 +58,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <p class="eyebrow">Obra na Mão · gestão de obras</p>
           <h1 id="product-title">O RDO de hoje, o material que chegou e <em>quanto a obra já deu de lucro.</em></h1>
           <p class="lead">Tudo na mesma tela. O Obra na Mão foi feito dentro de uma empresa de instalações hidráulicas, para resolver a bagunça de caderno, WhatsApp e planilha que toda obra tem.</p>
-          <div class="hero-actions">${buy('Comprar por ' + product.priceLabel + '/ano')}${access}</div>
+          <div class="hero-actions">${buy('Comprar por ' + product.priceLabel + '/ano')}${renderSalesLinks(product, 'topo', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}${access}</div>
           <ul class="hero-points"><li>Licença anual, sem mensalidade</li><li>Windows + acesso pelo celular</li><li>Várias obras e empresas</li></ul>
         </div>
         <figure class="hero-shot">
@@ -125,7 +127,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <h2 id="preco-title">${esc(product.priceLabel)} <small>por ano · menos de R$ 25 por mês</small></h2>
           <ul class="checks"><li>RDO, estoque, compras e medições</li><li>Financeiro, fluxo de caixa e DRE por obra</li><li>Várias obras e empresas</li><li>Complemento web para o celular</li><li>Importação de planilhas e relatórios em PDF</li></ul>
         </div>
-        <div class="price-actions">${buy('Comprar Obra na Mão')}<a class="link" href="https://wa.me/5516982338805?text=${encodeURIComponent('Olá, vim pela página do Obra na Mão e tenho uma dúvida.')}" target="_blank" rel="noopener">Tirar dúvida no WhatsApp</a></div>
+        <div class="price-actions">${buy('Comprar Obra na Mão')}${renderSalesLinks(product, 'final', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}</div>
       </div>
     </section>
 
