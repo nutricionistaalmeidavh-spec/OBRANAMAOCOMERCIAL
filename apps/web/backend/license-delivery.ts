@@ -40,6 +40,7 @@ export function buildLicenseWelcome(license:License){
   const to=normalizedEmail(license.email);
   const subject='Seu acesso ao Obra na Mão — código e instalação';
   const limit=Number.isFinite(Number(license.maxDevices))?String(license.maxDevices):'conforme licença';
+  const validity=license.expiresAt?String(license.expiresAt).slice(0,10).split('-').reverse().join('/'):'sem vencimento';
   const lines=[
     'Olá! Seu acesso ao Obra na Mão foi liberado.',
     '',
@@ -47,7 +48,7 @@ export function buildLicenseWelcome(license:License){
     'E-mail vinculado: '+to,
     'Plano: '+String(license.plan||'comercial'),
     'Computadores permitidos: '+limit,
-    'Validade: '+(license.expiresAt||'sem vencimento informado'),
+    'Validade: '+validity,
     '',
     'DOWNLOADS DIRETOS',
     'Windows: '+WIN,
@@ -78,7 +79,7 @@ export function buildLicenseWelcome(license:License){
     '<h2>Seu acesso ao Obra na Mão está liberado</h2>'+
     '<p>Olá! A licença vinculada ao e-mail <strong>'+escaped(to)+'</strong> foi liberada.</p>'+
     '<p><strong>Código de ativação:</strong> <code style="font-size:18px">'+escaped(license.code)+'</code></p>'+
-    '<p><strong>Plano:</strong> '+escaped(license.plan||'comercial')+' · <strong>Computadores:</strong> '+escaped(limit)+'</p>'+
+    '<p><strong>Plano:</strong> '+escaped(license.plan||'comercial')+' · <strong>Computadores:</strong> '+escaped(limit)+' · <strong>Validade:</strong> '+escaped(validity)+'</p>'+
     '<h3>Downloads diretos</h3><ul>'+
     '<li><a href="'+WIN+'">Windows</a></li><li><a href="'+MAC_ARM+'">Mac Apple Silicon</a></li>'+
     '<li><a href="'+MAC_INTEL+'">Mac Intel</a></li></ul>'+

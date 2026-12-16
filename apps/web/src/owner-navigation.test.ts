@@ -355,6 +355,26 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.getElementById('createResult')?.textContent).toContain('Código de contingência');
   });
 
+  it('só libera com o período escolhido por quem ativa',async()=>{
+    await mount();
+    clickView('obra');
+    const form=document.getElementById('companyForm') as HTMLFormElement;
+    const period=form.elements.namedItem('period') as HTMLSelectElement,until=form.elements.namedItem('expiresAt') as HTMLInputElement;
+    (form.elements.namedItem('name') as HTMLInputElement).value='Empresa';
+    (form.elements.namedItem('adminEmail') as HTMLInputElement).value='p@example.test';
+    expect([period.value,until.value]).toEqual(['','']);
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    expect(client.post).not.toHaveBeenCalledWith('/api/owner/companies',expect.anything());
+    expect(document.getElementById('createResult')?.textContent).toContain('Escolha o período');
+    period.value='6';period.dispatchEvent(new Event('change'));
+    expect(until.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    period.value='lifetime';period.dispatchEvent(new Event('change'));
+    expect([until.value,until.disabled]).toEqual(['',true]);
+    client.post.mockResolvedValue({data:{license:{code:'ABC123'}}});
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(client.post).toHaveBeenCalledWith('/api/owner/companies',expect.objectContaining({lifetime:true,expiresAt:undefined})));
+  });
+
   it('exposes plan, expiry and license limits in the company detail',async()=>{
     await mount();
     clickView('clients');

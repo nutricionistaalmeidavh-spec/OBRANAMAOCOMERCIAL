@@ -53,6 +53,17 @@ export async function mutateLicense(id:string,mutator:(current:License)=>License
   if(Number(result.meta?.changes||0)!==1)throw new LicenseConflictError();await indexLicense(id,next,env);await audit(id,action,actor,previousVersion,nextVersion,{status:next.status,plan:next.plan,companyId:next.companyId,expiresAt:next.expiresAt},env);return next
 }
 
+const OPEN_ENDED_PLAN=/^(lifetime|vital[ií]ci|demo)/i
+export const LICENSE_PERIOD_REQUIRED='Escolha o período da licença: uma data de validade ou vitalícia.'
+/** O período é decisão de quem ativa: sem data e sem vitalícia explícita, a licença não é criada. */
+export function chosenLicenseExpiry(input:{plan?:unknown;expiresAt?:unknown;lifetime?:unknown}){
+  if(input.lifetime===true)return undefined
+  const date=String(input.expiresAt||'').trim()
+  if(date){if(!Number.isFinite(new Date(date).getTime()))throw new Error(LICENSE_PERIOD_REQUIRED);return date}
+  if(OPEN_ENDED_PLAN.test(String(input.plan||'').trim()))return undefined
+  throw new Error(LICENSE_PERIOD_REQUIRED)
+}
+
 function extendExpiry(current:string|undefined,interval:'monthly'|'yearly'|'one_time'){if(interval==='one_time')return current;const base=current&&current>now()?new Date(current):new Date(),months=interval==='yearly'?12:1;base.setUTCMonth(base.getUTCMonth()+months);return base.toISOString()}
 async function billingMutationAlreadyApplied(orderId:string,env?:LicenseEnv){if(!orderId)return null;const row=await database(env).prepare(`SELECT license_id FROM license_audit WHERE order_id=? AND source='billing' AND action IN ('billing_created','billing_renewed') ORDER BY created_at DESC LIMIT 1`).bind(orderId).first<{license_id:string}>();return row?.license_id?getLicense(row.license_id,env):null}
 
