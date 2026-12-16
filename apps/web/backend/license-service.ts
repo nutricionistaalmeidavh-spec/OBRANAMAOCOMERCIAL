@@ -54,11 +54,14 @@ export async function mutateLicense(id:string,mutator:(current:License)=>License
 }
 
 const OPEN_ENDED_PLAN=/^(lifetime|vital[ií]ci|demo)/i
-/** Desde 12/2026 o Obra na Mão é vendido por ano. Só vale ao criar: quem comprou vitalício continua sem vencimento. */
-export function newLicenseExpiry(plan:string|undefined,requested:string|undefined,from=new Date()){
-  if(requested)return requested
-  if(OPEN_ENDED_PLAN.test(String(plan||'').trim()))return undefined
-  const end=new Date(from);end.setUTCFullYear(end.getUTCFullYear()+1);return end.toISOString()
+export const LICENSE_PERIOD_REQUIRED='Escolha o período da licença: uma data de validade ou vitalícia.'
+/** O período é decisão de quem ativa: sem data e sem vitalícia explícita, a licença não é criada. */
+export function chosenLicenseExpiry(input:{plan?:unknown;expiresAt?:unknown;lifetime?:unknown}){
+  if(input.lifetime===true)return undefined
+  const date=String(input.expiresAt||'').trim()
+  if(date){if(!Number.isFinite(new Date(date).getTime()))throw new Error(LICENSE_PERIOD_REQUIRED);return date}
+  if(OPEN_ENDED_PLAN.test(String(input.plan||'').trim()))return undefined
+  throw new Error(LICENSE_PERIOD_REQUIRED)
 }
 
 function extendExpiry(current:string|undefined,interval:'monthly'|'yearly'|'one_time'){if(interval==='one_time')return current;const base=current&&current>now()?new Date(current):new Date(),months=interval==='yearly'?12:1;base.setUTCMonth(base.getUTCMonth()+months);return base.toISOString()}

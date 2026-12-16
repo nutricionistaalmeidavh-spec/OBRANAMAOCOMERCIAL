@@ -1,5 +1,5 @@
 import { db, runtimeEnv } from '../cloudflare/sdk';
-import { createLicense, mutateLicense, newLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
+import { createLicense, mutateLicense, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
 import { enqueueLicenseDelivery } from './license-delivery';
 
 type Row=Record<string,any>&{id:string};
@@ -54,6 +54,8 @@ export async function managedCompanyInventory(){
 export async function createManagedCompany(input:Record<string,unknown>,actor:ManagedActor){
   const normalized=normalizeManagedCompanyInput(input);
   const {name,email,modules,channels}=normalized;
+  let expiresAt:string|undefined;
+  try{expiresAt=chosenLicenseExpiry(input)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
   if(!name||!/^\S+@\S+\.\S+$/.test(email)||!modules.length||!channels.length)throw new ManagedAdminError('Informe empresa, e-mail do admin, módulos e canais.',400);
   if(email===norm(runtimeEnv().OWNER_EMAIL)||norm(name)===norm(runtimeEnv().OWNER_COMPANY||'Obra na Mão'))throw new ManagedAdminError('Use uma empresa cliente e um administrador próprio.',409);
   const existing=await runtimeEnv().DB.prepare("SELECT id FROM kv_records WHERE (collection IN ('licenses','platform_accesses') AND lower(json_extract(record_json,'$.email'))=?) OR (collection='companies' AND lower(json_extract(record_json,'$.principalEmail'))=?) LIMIT 1").bind(email,email).first();
@@ -61,7 +63,7 @@ export async function createManagedCompany(input:Record<string,unknown>,actor:Ma
   const stamp=new Date().toISOString(),companyId=crypto.randomUUID().replace(/-/g,''),companyRecord={name,principalEmail:email,createdAt:stamp,createdBy:actor.userId,tenantVersion:1,attendanceTimesheetMode:'disabled'};
   const inserted=await runtimeEnv().DB.prepare("INSERT INTO kv_records(collection,id,record_json,created_at,updated_at) SELECT 'companies',?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM kv_records WHERE (collection IN ('licenses','platform_accesses') AND lower(json_extract(record_json,'$.email'))=?) OR (collection='companies' AND lower(json_extract(record_json,'$.principalEmail'))=?) )").bind(companyId,JSON.stringify(companyRecord),stamp,stamp,email,email).run();
   if(Number(inserted.meta?.changes||0)!==1)throw new ManagedAdminError('Este e-mail já foi reservado por outra criação.',409);
-  const license=await createLicense({email,companyId,modules,channels,status:'active',plan:normalized.plan,expiresAt:newLicenseExpiry(normalized.plan,normalized.expiresAt),maxUsers:normalized.maxUsers,maxProjects:normalized.maxProjects,maxDevices:normalized.maxDevices,advancedServer:normalized.advancedServer},{source:'manual',userId:actor.userId,email:actor.email});
+  const license=await createLicense({email,companyId,modules,channels,status:'active',plan:normalized.plan,expiresAt,maxUsers:normalized.maxUsers,maxProjects:normalized.maxProjects,maxDevices:normalized.maxDevices,advancedServer:normalized.advancedServer},{source:'manual',userId:actor.userId,email:actor.email});
   await db.update('companies',[{id:companyId,record:{...companyRecord,licenseId:license.id,licensedModules:modules,licensedChannels:channels}}]);
   const company=(await managedCompanyInventory()).companies.find(item=>item.id===companyId);
   let delivery:unknown={status:'failed'};

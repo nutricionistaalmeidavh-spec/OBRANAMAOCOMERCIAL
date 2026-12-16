@@ -18,8 +18,8 @@ describe('Central Artisys to real desktop password service',()=>{
  const DB=new TestDB(),env={DB:DB as any,OWNER_EMAIL:'owner@example.com',OWNER_COMPANY:'Artisys'};
  DB.db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?,?,?)').run('owner-session','owner','owner@example.com','Owner','2099-01-01','2026-01-01');
  const call=(path:string,body?:unknown,cookie='owner-session',method=body?'POST':'GET')=>worker.fetch(new Request('https://test.example'+path,{method,headers:{'content-type':'application/json',...(cookie?{cookie:`obn_session=${cookie}`}:{})},body:body?JSON.stringify(body):undefined}),env);
- const create=await call('/api/owner/companies',{name:'Cliente A',adminEmail:'a@example.com',modules:['obra360','finance'],channels:['desktop']});expect(create.status).toBe(201);const a=await create.json() as any;
- const other=await call('/api/owner/companies',{name:'Cliente B',adminEmail:'b@example.com',modules:['obra360'],channels:['desktop']});expect(other.status).toBe(201);const b=await other.json() as any;
+ const create=await call('/api/owner/companies',{name:'Cliente A',adminEmail:'a@example.com',expiresAt:'2099-12-31',modules:['obra360','finance'],channels:['desktop']});expect(create.status).toBe(201);const a=await create.json() as any;
+ const other=await call('/api/owner/companies',{name:'Cliente B',adminEmail:'b@example.com',expiresAt:'2099-12-31',modules:['obra360'],channels:['desktop']});expect(other.status).toBe(201);const b=await other.json() as any;
  expect((await call('/api/owner/companies',undefined,'')).status).toBe(401);
  const dir=mkdtempSync(join(tmpdir(),'desktop-central-'));
  try{
