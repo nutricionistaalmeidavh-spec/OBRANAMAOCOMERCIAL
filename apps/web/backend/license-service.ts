@@ -53,6 +53,14 @@ export async function mutateLicense(id:string,mutator:(current:License)=>License
   if(Number(result.meta?.changes||0)!==1)throw new LicenseConflictError();await indexLicense(id,next,env);await audit(id,action,actor,previousVersion,nextVersion,{status:next.status,plan:next.plan,companyId:next.companyId,expiresAt:next.expiresAt},env);return next
 }
 
+const OPEN_ENDED_PLAN=/^(lifetime|vital[ií]ci|demo)/i
+/** Desde 12/2026 o Obra na Mão é vendido por ano. Só vale ao criar: quem comprou vitalício continua sem vencimento. */
+export function newLicenseExpiry(plan:string|undefined,requested:string|undefined,from=new Date()){
+  if(requested)return requested
+  if(OPEN_ENDED_PLAN.test(String(plan||'').trim()))return undefined
+  const end=new Date(from);end.setUTCFullYear(end.getUTCFullYear()+1);return end.toISOString()
+}
+
 function extendExpiry(current:string|undefined,interval:'monthly'|'yearly'|'one_time'){if(interval==='one_time')return current;const base=current&&current>now()?new Date(current):new Date(),months=interval==='yearly'?12:1;base.setUTCMonth(base.getUTCMonth()+months);return base.toISOString()}
 async function billingMutationAlreadyApplied(orderId:string,env?:LicenseEnv){if(!orderId)return null;const row=await database(env).prepare(`SELECT license_id FROM license_audit WHERE order_id=? AND source='billing' AND action IN ('billing_created','billing_renewed') ORDER BY created_at DESC LIMIT 1`).bind(orderId).first<{license_id:string}>();return row?.license_id?getLicense(row.license_id,env):null}
 
