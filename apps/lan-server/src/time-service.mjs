@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import { ConcurrencyService } from './concurrency-service.mjs'
 
 const { isActiveEmployee, receiptBenefitCredits } = domainCore
-const ALLOWED_TYPES = new Set(['trabalho','falta','ferias','feriado','folga','afastado','sabado','domingo'])
+const ALLOWED_TYPES = new Set(['trabalho','falta','atestado','ferias','feriado','folga','afastado','sabado','domingo'])
 
 function validCompetence(value) {
   const competence = String(value || '')

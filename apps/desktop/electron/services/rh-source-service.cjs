@@ -142,10 +142,21 @@ class RhSourceService {
     )
   }
 
+  // Um servidor anterior gravaria o atestado como dia trabalhado, sem avisar.
+  async requireAtestadoSupport(payload) {
+    if (this.atestadoSupported || !payload?.marks?.some(mark => mark.tipo === 'atestado')) return
+    const capabilities = await this.lanClient.syncSourceCapabilities()
+    if (!capabilities?.features?.includes('ponto-atestado-v1')) {
+      throw Object.assign(new Error('O Obra na Mão Server desta empresa precisa ser atualizado para registrar atestado no ponto. Nada foi salvo.'), { code: 'SERVER_UPDATE_REQUIRED' })
+    }
+    this.atestadoSupported = true
+  }
+
   async timeSave(payload) {
     return this.localOrCentral(
       () => this.localTime.save(payload),
       async () => {
+        await this.requireAtestadoSupport(payload)
         const key = this.timeKey(payload)
         const expectedRevision = payload.expectedRevision ?? this.timeRevisions.get(key)
         const result = await this.lanClient.timeSave({ ...payload, expectedRevision })

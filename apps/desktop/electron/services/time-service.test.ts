@@ -55,6 +55,15 @@ describe('folha de ponto mensal comercial',()=>{
     expect(first.marks.filter((x:any)=>/sabado|domingo/.test(x.tipo)).every((x:any)=>!x.entrada&&!x.saida)).toBe(true)
   })
 
+  it('registra atestado sem horários e o imprime na ficha, separado de falta',()=>{
+    const {employee,time,company,cargo}=setup()
+    const data=time.save({funcionario_id:employee.id,competencia:'2026-08',marks:[{data:'2026-08-03',tipo:'atestado',entrada:'07:00',saida:'17:00'}]})
+    expect(data.marks[0]).toMatchObject({tipo:'atestado',entrada:null,saida:null})
+    const html=time.pointHtml(data,company,cargo)
+    expect(html).toContain('<td>ATESTADO</td>')
+    expect(html).not.toContain('FALTA')
+  })
+
   it('identifica cargo no nome da planilha sem mantê-lo no nome do funcionário',()=>{
     expect(parseEmployeeIdentity('Adenir encanador')).toEqual({name:'Adenir',roleHint:'Encanador'})
     expect(parseEmployeeIdentity('Carlos - ajudante')).toEqual({name:'Carlos',roleHint:'Ajudante de Encanador'})

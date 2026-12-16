@@ -19,7 +19,7 @@ type Generation = { month: string; employeeId?: number; openForPrinting?: boolea
 const paymentMethods = ['PIX', 'Transferência', 'Dinheiro', 'Boleto', 'Cartão']
 type DocumentResult = { point?: { localPath?:string; path?:string }; receipt?: { localPath?:string; path?:string }; unsignedFolder?:string; receiptWarning?:string }
 
-const typeLabels:Record<string,string>={trabalho:'Trabalho',falta:'Falta',ferias:'Férias',feriado:'Feriado',folga:'Folga',afastado:'Afastado',sabado:'Sábado',domingo:'Domingo'}
+const typeLabels:Record<string,string>={trabalho:'Trabalho',falta:'Falta',atestado:'Atestado',ferias:'Férias',feriado:'Feriado',folga:'Folga',afastado:'Afastado',sabado:'Sábado',domingo:'Domingo'}
 
 export default function TimeSheetPage(){
   const { competencia } = useWorkContext()

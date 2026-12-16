@@ -7,7 +7,7 @@ const STATUSES = Object.freeze({
   etapas:['ativa','pausada','concluida'],
   subetapas:['ativa','pausada','concluida']
 })
-const POINT_TYPES=['trabalho','falta','ferias','feriado','folga','afastado','sabado','domingo']
+const POINT_TYPES=['trabalho','falta','atestado','ferias','feriado','folga','afastado','sabado','domingo']
 const positive=z.number().int().positive()
 const text=z.string().trim().min(1).max(255)
 const percentage=z.coerce.number().min(0).max(100).finite()

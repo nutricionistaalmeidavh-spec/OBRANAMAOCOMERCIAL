@@ -81,6 +81,19 @@ describe('RhSourceService',()=>{
     expect(f.lanClient.timeSave).toHaveBeenLastCalledWith(expect.objectContaining({expectedRevision:6}))
   })
 
+  it('só envia atestado a um servidor que conhece o tipo', async()=>{
+    const f=fixture('central-active'),client=f.lanClient as any
+    const payload={funcionario_id:2,competencia:'2026-10',marks:[{data:'2026-10-02',tipo:'atestado'}]}
+    client.syncSourceCapabilities=vi.fn(async()=>({features:['location-batch-v1']}))
+    await expect(f.service.timeSave(payload)).rejects.toMatchObject({code:'SERVER_UPDATE_REQUIRED'})
+    expect(client.timeSave).not.toHaveBeenCalled()
+    client.syncSourceCapabilities.mockResolvedValue({features:['ponto-atestado-v1']})
+    await f.service.timeSave(payload)
+    await f.service.timeSave(payload)
+    expect(client.timeSave).toHaveBeenCalledTimes(2)
+    expect(client.syncSourceCapabilities).toHaveBeenCalledTimes(2)
+  })
+
   it('central-ready bloqueia qualquer fallback local silencioso', async()=>{
     const f=fixture('central-ready')
     await expect(f.service.saveVariable({funcionario_id:3,competencia:'2026-10'})).rejects.toThrow(/nenhum dado será salvo localmente/i)

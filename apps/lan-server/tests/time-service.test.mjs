@@ -104,3 +104,12 @@ test('ponto central rejeita funcionário removido e não cruza empresa', () => {
     assert.throws(() => f.time.get({ funcionario_id: f.employee.id, competencia: '2026-10' }), /Funcionário/i)
   } finally { f.repository.close() }
 })
+
+test('ponto central registra atestado como tipo próprio, sem horários', () => {
+  const f = fixture()
+  try {
+    const state = f.time.save({ funcionario_id: f.employee.id, competencia: '2026-10', marks: [{ data: '2026-10-02', tipo: 'atestado', entrada: '07:00', saida: '17:00' }] })
+    assert.equal(state.marks[0].tipo, 'atestado')
+    assert.equal(state.marks[0].entrada, null)
+  } finally { f.repository.close() }
+})

@@ -6,7 +6,7 @@ import {useAsync} from '../hooks/useAsync'
 
 const pointTypes=[
   {value:'',label:'Sem registro'},{value:'trabalho',label:'Trabalho'},
-  {value:'falta',label:'Falta'},{value:'ferias',label:'Férias'},
+  {value:'falta',label:'Falta'},{value:'atestado',label:'Atestado'},{value:'ferias',label:'Férias'},
   {value:'feriado',label:'Feriado'},{value:'folga',label:'Folga'},
   {value:'afastado',label:'Afastamento'},{value:'sabado',label:'Sábado'},
   {value:'domingo',label:'Domingo'}
