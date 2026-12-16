@@ -70,6 +70,7 @@
       "migrations_dir": "cloudflare/migrations"
     }
   ],
+  "ai": { "binding": "AI" },
   "r2_buckets": [
     {
       "binding": "FILES",

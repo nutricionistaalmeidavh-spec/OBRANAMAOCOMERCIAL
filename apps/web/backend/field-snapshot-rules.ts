@@ -3,6 +3,8 @@ const asList=(value:unknown):Array<Record<string,any>>=>Array.isArray(value)?val
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 const editableDay=new Set(['assignments','events','note','plans','sessions','rdoStatus','rdoDraft','rdoClosedFingerprint','materials','materialsReviewed','photos','photosReviewed','photosReviewedFingerprint','occurrencesReviewed','occurrencesReviewedFingerprint','rdoSubmissionId','rdoIntegration'])
 const editableEmployee=new Set(['frontKey'])
+/** A day created by the server's continuity has null counts; the phone creates the same empty day with 0 and {}. */
+const sameAttendance=(key:string,a:unknown,b:unknown)=>key==='attendance'?same(asRecord(a),asRecord(b)):Number(a||0)===Number(b||0)
 
 /** Preserves server-owned administration, attendance, licensing and bridge data. */
 export function restrictForemanSnapshot(input:Record<string,any>,current:Record<string,any>):Record<string,any>{
@@ -26,7 +28,7 @@ export function restrictForemanSnapshot(input:Record<string,any>,current:Record<
     const previous=asRecord(oldDays[date]),proposed=asRecord(submitted)
     if(!oldDays[date]&&dayKeys.has(date))throw new Error('Histórico do dia não carregado. Consulte antes de editar.')
     for(const key of ['attendance','presentCount','absentCount']){
-      if(Object.prototype.hasOwnProperty.call(proposed,key)&&oldDays[date]&&!same(proposed[key],previous[key]))throw new Error('Presença deve ser alterada pelo registro de equipe autorizado.')
+      if(Object.prototype.hasOwnProperty.call(proposed,key)&&oldDays[date]&&!sameAttendance(key,proposed[key],previous[key]))throw new Error('Presença deve ser alterada pelo registro de equipe autorizado.')
     }
     for(const key of Object.keys(proposed))if(!editableDay.has(key)&&key!=='date'&&!['attendance','presentCount','absentCount'].includes(key)&&oldDays[date]&&!same(proposed[key],previous[key]))
       throw new Error('Campo do RDO não autorizado para encarregado.')

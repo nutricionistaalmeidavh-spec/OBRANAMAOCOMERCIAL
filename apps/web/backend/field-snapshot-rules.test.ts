@@ -44,3 +44,14 @@ describe('Foreman field-only snapshot',()=>{
    expect(()=>restrictForemanSnapshot(submitted,original)).toThrow(/administra|permiss/i)
  })
 })
+
+it('accepts the encarregado first edit on a day the server created by continuity (null vs 0 counts)',()=>{
+  const current={employees:[],days:{'2026-12-16':{date:'2026-12-16',presentCount:null,absentCount:null,attendance:{},assignments:[],events:[],note:''}},_remote:{dayKeys:['2026-12-16']}}
+  const input={employees:[],days:{'2026-12-16':{date:'2026-12-16',presentCount:0,absentCount:0,attendance:{},assignments:[],events:[],note:'Choveu'}}}
+  const out=restrictForemanSnapshot(input,current)
+  expect(out.days['2026-12-16'].note).toBe('Choveu')
+  expect(out.days['2026-12-16'].presentCount).toBeNull()
+  // A real attendance change still belongs to the authorized team record.
+  expect(()=>restrictForemanSnapshot({...input,days:{'2026-12-16':{...input.days['2026-12-16'],presentCount:3}}},current)).toThrow('Presença deve ser alterada')
+  expect(()=>restrictForemanSnapshot({...input,days:{'2026-12-16':{...input.days['2026-12-16'],attendance:{e1:'present'}}}},current)).toThrow('Presença deve ser alterada')
+})

@@ -4,6 +4,7 @@ import { snapshotFreshness } from './summary-freshness';
 import './styles.css';
 import { createFieldSync, describeConflicts, partialSnapshot, syncScope } from './field-sync';
 import { fieldAccess, type FieldRole } from './field-role-access';
+import { initFieldVoice } from './field-voice-ui';
 import { APP_VERSION, PROJECT_STATE_VERSION } from '../shared/version';
 import { registerFieldLifecycle } from './field-lifecycle-client';
 
@@ -276,6 +277,8 @@ async function loadSharedApp(b:Bootstrap){
   setHeader(role,true,pending?'pending':'idle');
   nav().style.display='grid';
   activateRoleUI(role,b.membership?.permissions);
+  // Voz no campo: só para quem pode editar o dia (admin ou encarregado com edição).
+  initFieldVoice({transcribe:async body=>(phoneMode()?await api.post('/api/phone/field/voice/transcribe',{token:phoneToken(),...body}):await api.post('/api/field/voice/transcribe',body)).data,notify:showStandalone},fieldAccess(role as FieldRole,b.membership?.permissions).canEdit);
   const fieldModule='/field.js?v=20261213-envio-parcial-1';
   await import(/* @vite-ignore */ fieldModule);
 

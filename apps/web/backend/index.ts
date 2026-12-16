@@ -30,6 +30,7 @@ import { canReadOverview, projectOverview } from '../shared/portal-overview';
 import { assertDesktopAdmission, desktopBindingForMember, getCompanyStorageTopology, setCompanyStorageTopology, type DesktopStorageBinding } from './company-storage-topology';
 import { assertAdvancedServerEntitlement } from './advanced-server-entitlement';
 import { createRemoteSyncOwnerService } from './remote-sync-owner';
+import { handleFieldVoice, VoiceError } from './field-voice';
 
 type Role = 'admin' | 'foreman' | 'employee';
 type Member = { companyId:string; projectId:string; email:string; userId?:string; name?:string; role:Role; employeeId?:string; projectMemberId?:string; joinCode?:string; modules?:string[]; channels?:string[]; permissions?:PermissionMatrix; desktopStorage?:DesktopStorageBinding; status?:'active'|'revoked'; revokedAt?:string; claimedAt?:string; canonicalOwner?:boolean; createdAt:string; updatedAt:string };
@@ -238,6 +239,12 @@ export const handler=router({
       projectId:gate.phoneAccess.projectId,date:String(body.date||''),mimeType:String(body.mimeType||''),
       data:String(body.data||''),clientId:String(body.clientId||''),userId:String(gate.participant.id)})})}
     catch(e){return error((e as Error).message,400)}
+  }],
+  'POST /api/phone/field/voice/transcribe':[async(ctx)=>{
+    const body=asRecord(ctx.body),gate=await requirePhoneField(String(body.token||''));
+    if('response'in gate)return gate.response;
+    try{return json(await handleFieldVoice(ctx.env as never,`phone:${gate.phoneAccess.projectId}:${gate.participant.id}`,body))}
+    catch(e){if(e instanceof VoiceError)return error(e.message,e.status);throw e}
   }],
   'POST /api/phone/field/rdo/photos/view':[async(ctx)=>{
     const body=asRecord(ctx.body),gate=await requirePhoneField(String(body.token||''));
@@ -521,6 +528,13 @@ export const handler=router({
       projectId:gate.member!.projectId,date:String(body.date||''),mimeType:String(body.mimeType||''),
       data:String(body.data||''),clientId:String(body.clientId||''),userId:ctx.user!.userId})})}
     catch(e){return error((e as Error).message,400)}
+  }],
+  // Voz no campo: devolve só texto/rascunho; o encarregado revisa e salva pelo fluxo normal.
+  'POST /api/field/voice/transcribe':[...secured,async(ctx)=>{
+    const gate=await requireMember(ctx.user!,['admin','foreman'],'mobile','obra360');
+    if(gate.response)return gate.response;
+    try{return json(await handleFieldVoice(ctx.env as never,`member:${gate.member!.projectId}:${ctx.user!.userId}`,asRecord(ctx.body)))}
+    catch(e){if(e instanceof VoiceError)return error(e.message,e.status);throw e}
   }],
   'GET /api/field/rdo/photos':[...secured,async(ctx)=>{
     const gate=await requireMember(ctx.user!,['admin','foreman'],'mobile','obra360');
