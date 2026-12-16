@@ -5,6 +5,8 @@ export type AuthUser = { userId:string; email?:string; name?:string };
 export type RuntimeEnv = {
   DB: D1Database;
   FILES?: R2Bucket;
+  /** Workers AI: transcrição de voz do campo (Whisper) e separação do relato. */
+  AI?: { run(model:string, input:unknown):Promise<unknown> };
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GEMINI_API_KEY?: string;

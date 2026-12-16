@@ -603,4 +603,19 @@ window.addEventListener('field:aux-data-ready',event=>{
     else if(screen==='obra360')renderObra360();
   });
 });
+// Voz no campo: o app principal grava e transcreve; aqui só entra o que o encarregado revisou e aceitou.
+window.fieldVoiceBridge={
+  date:()=>selectedDate,
+  canEdit:()=>{const d=getDay(selectedDate,true);return !d.rdoStatus||d.rdoStatus==='draft'},
+  async applyDay({note='',occurrences=[]}={}){
+    const d=getDay(selectedDate,true);
+    if(d.rdoStatus&&d.rdoStatus!=='draft')throw new Error('O RDO deste dia já foi fechado. Reabra o RDO para incluir o que foi ditado.');
+    const text=String(note||'').trim();if(text)d.note=[String(d.note||'').trim(),text].filter(Boolean).join('\n');
+    const time=nowTime();
+    for(const item of occurrences){const label=String(item?.text||'').trim();if(label)d.events.push({id:`voice-${crypto.randomUUID()}`,time,label,source:'voz'})}
+    await save();if(screen==='today')renderDay();
+    return {note:!!text,occurrences:occurrences.filter(item=>String(item?.text||'').trim()).length};
+  },
+  openIssueDraft({title='',description=''}={}){openIssue();const t=document.getElementById('ititle'),r=document.getElementById('ireason');if(t)t.value=String(title).slice(0,80);if(r)r.value=String(description)}
+};
 state=await load();render();
