@@ -55,6 +55,8 @@ try{
  await page.getByRole('link',{name:'Importar cadastros',exact:true}).click();
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
  await page.getByLabel('Planilha',{exact:true}).setInputFiles({name:'clientes.csv',mimeType:'text/csv',buffer:Buffer.from('nome;documento\nCliente navegador QA;001')});
+ await page.getByText('1 aba(s) carregada(s).',{exact:true}).or(page.getByRole('alert')).first().waitFor();
+ assert.equal(await page.getByRole('alert').count(),0,await page.getByRole('alert').allTextContents().then(x=>x.join('; ')));
  await page.getByRole('button',{name:'Conferir prévia'}).click();
  await page.getByText('1 registros válidos').waitFor();
  await page.getByRole('button',{name:'Confirmar importação de 1 registros'}).click();
@@ -63,5 +65,5 @@ try{
  assert.deepEqual(errors,[]);
  const denied=await browser.newPage();await denied.goto(base+'/premium.html?project=nao-autorizado');await denied.getByRole('alert').waitFor();assert.equal(await denied.locator('nav[aria-label="Módulos Web"]').count(),0);
  console.log('PASS premium browser: renderer Desktop, tarefas, financeiro, upload/download R2, importação atômica, acesso negado');
-}catch(e){console.error(logs.slice(-15000));throw e}
+}catch(e){if(browser){for(const context of browser.contexts())for(const page of context.pages()){console.error('BROWSER',await page.locator('body').innerText().catch(()=>''));await page.screenshot({path:'qa-artifacts/premium-browser/failure.png',fullPage:true}).catch(()=>{})}}console.error(logs.slice(-15000));throw e}
 finally{await browser?.close();server.close();worker.kill('SIGTERM');await Promise.race([new Promise(r=>worker.once('exit',r)),sleep(5000)]);if(worker.exitCode===null)worker.kill('SIGKILL');await rm(folder,{recursive:true,force:true})}
