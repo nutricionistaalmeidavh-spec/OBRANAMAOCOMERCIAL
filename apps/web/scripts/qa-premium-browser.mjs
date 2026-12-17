@@ -53,10 +53,12 @@ try{
  assert.equal(download.suggestedFilename(),'evidencia.txt');
  await page.screenshot({path:'qa-artifacts/premium-browser/documentos.png',fullPage:true});
  await page.getByRole('link',{name:'Importar cadastros',exact:true}).click();
- await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
+ await page.getByRole('heading',{name:'Importação de cadastros'}).waitFor();
  await page.getByLabel('Planilha',{exact:true}).setInputFiles({name:'clientes.csv',mimeType:'text/csv',buffer:Buffer.from('nome;documento\nCliente navegador QA;001')});
  await page.getByText('1 aba(s) carregada(s).',{exact:true}).or(page.getByRole('alert')).first().waitFor();
  assert.equal(await page.getByRole('alert').count(),0,await page.getByRole('alert').allTextContents().then(x=>x.join('; ')));
+ await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
+ await page.getByText('Empresa selecionada: Construtora Horizonte QA',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Conferir prévia'}).click();
  await page.getByText('1 registros válidos').waitFor();
  await page.getByRole('button',{name:'Confirmar importação de 1 registros'}).click();

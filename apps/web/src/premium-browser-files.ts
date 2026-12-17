@@ -58,7 +58,7 @@ function assertSafeWorkbook(bytes:Uint8Array){
  if(pos!==offset+size)throw Error('Diretório XLSX divergente.');
 }
 export type Sheet={name:string;rows:string[][]};
-export async function readBrowserSpreadsheet(file:File):Promise<Sheet[]>{
+export async function readBrowserSpreadsheet(file:File,options:{universal?:boolean}={}):Promise<Sheet[]>{
  if(!file.size||file.size>MAX_SHEET_BYTES)throw Error('Planilha vazia ou acima de 5 MiB.');
  if(/\.csv$/i.test(file.name))return [{name:'CSV',rows:parseCsv(await file.text())}];
  if(!/\.xlsx$/i.test(file.name))throw Error('Selecione CSV ou XLSX sem macros.');
@@ -71,7 +71,7 @@ export async function readBrowserSpreadsheet(file:File):Promise<Sheet[]>{
   const rows:string[][]=[];
   for(let r=1;r<=sheet.rowCount;r++){
    const row=sheet.getRow(r),values:string[]=[];
-   for(let c=1;c<=sheet.columnCount;c++){const cell=row.getCell(c);if(cell.formula)throw Error('Converta fórmulas em valores antes de importar.');values.push(String(cell.text??''))}
+   for(let c=1;c<=sheet.columnCount;c++){const cell=row.getCell(c);if(cell.formula)throw Error('Converta fórmulas em valores antes de importar.');values.push(options.universal&&typeof cell.value==='number'?String(cell.value).replace('.',','):options.universal&&cell.value instanceof Date?cell.value.toISOString().slice(0,10):String(cell.text??''))}
    rows.push(values);
   }
   return {name:String(sheet.name),rows};
