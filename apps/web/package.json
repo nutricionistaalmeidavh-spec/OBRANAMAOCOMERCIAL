@@ -48,7 +48,8 @@
     "pretest": "npm run schema:premium",
     "prebuild": "npm run schema:premium",
     "postinstall": "npm run schema:premium",
-    "qa:premium:schema": "npm run schema:premium && node --test scripts/premium-schema-check.mjs"
+    "qa:premium:schema": "npm run schema:premium && node --test scripts/premium-schema-check.mjs",
+    "qa:premium:runtime": "npm run schema:premium && node scripts/qa-premium-runtime.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",
