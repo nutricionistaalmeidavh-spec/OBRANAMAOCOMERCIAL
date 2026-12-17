@@ -7,7 +7,7 @@ import type {PremiumContractClient} from './premium-contract-client';
 import {createPremiumRendererBridge} from './premium-renderer-bridge';
 import {PremiumDocuments} from './premium-documents';
 import {PremiumRegistryImport} from './premium-registry-import';
-import {toUpload,downloadBytes,exportBrowserSpreadsheet,buildReportPdf} from './premium-browser-files';
+import {toUpload,downloadBytes,exportBrowserSpreadsheet} from './premium-browser-files';
 import {centralWorkOverview} from '../../desktop/electron/services/works-overview-core.mjs';
 import {AREAS} from '../../desktop/electron/services/universal-import-areas.mjs';
 import '../../desktop/src/styles/index.css';
@@ -42,20 +42,20 @@ function workspaceBridge(client:PremiumContractClient,status:any){
  const listeners=new Set<(event:any)=>void>();
  const notifyStock=(result:any)=>{for(const listener of listeners)listener(result?.obra_id?{obra_id:result.obra_id}:{});return result};
  const listAll=async(table:string,filters:Record<string,unknown>)=>{const result:any[]=[];for(let offset=0;offset<=5000;offset+=200){const rows=await client.list(table,{...filters,limit:200,offset});result.push(...rows);if(result.length>5000)throw Error('Consulta ultrapassou o limite do resumo.');if(rows.length<200)return result}throw Error('Consulta ultrapassou o limite do resumo.')};
- const importForWork=async(data:any)=>{const file=await pickFile();if(!file)return null;const work=await client.get('obras',Number(data.obra_id));
+ const importForWork=async(data:any,selected?:File)=>{const file=selected||await pickFile();if(!file)return null;const work=await client.get('obras',Number(data.obra_id));
   if(!work?.empresa_id)throw Error('Obra sem empresa vinculada.');
   const document={empresa_id:Number(work.empresa_id),obra_id:Number(work.id),titulo:String(data.title||data.titulo||file.name),categoria:String(data.categoria||'documento_obra'),...Object.fromEntries(['frente_id','rdo_id','medicao_id','contrato_id','pedido_compra_id'].filter(k=>data[k]).map(k=>[k,Number(data[k])]))};
   return client.uploadDocument({file:await toUpload(file),document});
  };
  const moduleState=(module:string)=>{if(!status.moduleStates||typeof status.moduleStates[module]!=='string')throw Error('Estado do módulo não homologado.');return status.moduleStates[module]};
- const downloadFile=async(path:string)=>{const files=await listAll('arquivos',{});const file=files.find(row=>row.caminho===path||('server://file/'+row.id)===path);if(!file)throw Error('Arquivo não localizado na empresa.');return downloadBytes(await client.downloadFile(file.id),file.nome_original||'documento',file.mime_type||'application/octet-stream')};
+ const downloadFile=async(path:string)=>{const match=/^server:\/\/file\/(\d+)$/.exec(path);const file=match?await client.get('arquivos',Number(match[1])):(await client.list('arquivos',{caminho:path,limit:1}))[0];if(!file)throw Error('Arquivo não localizado na empresa.');return downloadBytes(await client.downloadFile(file.id),file.nome_original||'documento',file.mime_type||'application/octet-stream')};
  const exportStock=async(payload:any)=>{const filters=payload.filters||{},result=await client.procurementStockExport(filters);
   const fields=filters.history===true?[['empresa_nome','Empresa'],['obra_nome','Obra'],['etapa_nome','Etapa'],['descricao','Material'],['unidade','Unidade'],['tipo','Tipo'],['quantidade','Quantidade'],['data','Data']]:[['empresa_nome','Empresa'],['obra_nome','Obra'],['etapa_nome','Etapa'],['descricao','Material'],['unidade','Unidade'],['entradas','Entradas'],['saidas','Saídas'],...(filters.frente_id?[['liquido_etapa','Líquido da etapa']]:[]),['saldo','Saldo físico da obra'],['custo_medio_centavos','Custo médio estimado (R$)'],['saldo_estimado_centavos','Saldo valorizado estimado (R$)']];
   const rows=result.rows.map((row:any)=>Object.fromEntries(fields.map(([key])=>[key,key.endsWith('_centavos')&&row[key]!=null?row[key]/100:row[key]??''])));
   return exportBrowserSpreadsheet({format:payload.format,filename:'estoque',columns:fields.map(([key,label])=>({key,label})),rows});
  };
  const template=async(area:string)=>{const config=(AREAS as Record<string,{fields:string[]}>)[area];if(!config)throw Error('Modelo não homologado.');return {path:downloadBytes('\ufeff'+config.fields.join(';')+'\r\n',area+'.csv','text/csv;charset=utf-8')}};
- const importAttachment=async(data:any)=>{const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)})};
+ const importAttachment=async(data:any)=>{const selected=await pickFile();if(!selected)return null;const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)},selected)};
  return {...base,
   obras:{...base.obras,overview:(id:number)=>centralWorkOverview({get:(table:string,record:number)=>client.get(table,record),list:listAll},moduleState,id)},
   product:{getEdition:async()=>{if(!['empreiteira','construtora'].includes(status.edition))throw Error('Edição não homologada.');return {edition:status.edition}}},

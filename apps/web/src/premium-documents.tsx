@@ -6,6 +6,8 @@ export function PremiumDocuments({client}:{client:PremiumContractClient}){
  const [works,setWorks]=React.useState<Row[]>([]),[companies,setCompanies]=React.useState<Row[]>([]),[docs,setDocs]=React.useState<Row[]>([]),[company,setCompany]=React.useState(''),[work,setWork]=React.useState(''),[category,setCategory]=React.useState('documento_obra'),[search,setSearch]=React.useState(''),[file,setFile]=React.useState<File|null>(null),[images,setImages]=React.useState<File[]>([]),[title,setTitle]=React.useState(''),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[revision,setRevision]=React.useState(0),[remove,setRemove]=React.useState<Row|null>(null);
  const [signedTarget,setSignedTarget]=React.useState<Row|null>(null),[signedConflict,setSignedConflict]=React.useState(false);
  const requestId=React.useRef(crypto.randomUUID());
+ const scanCache=React.useRef<{images:File[];pdf:Promise<Uint8Array>}|null>(null);
+ function scanPdf(){if(scanCache.current?.images!==images)scanCache.current={images,pdf:Promise.all(images.map(async image=>({bytes:new Uint8Array(await image.arrayBuffer()),mime:image.type}))).then(buildScanPdf)};return scanCache.current.pdf;}
  React.useEffect(()=>{requestId.current=crypto.randomUUID()},[company,work,category,title,file,images,signedTarget]);
  React.useEffect(()=>{let active=true;Promise.all([client.list('empresas',{limit:200}),client.list('obras',{limit:200})]).then(([a,b])=>{if(active){setCompanies(a);setWorks(b)}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[client]);
  React.useEffect(()=>{let active=true;setDocs([]);if(company)client.list('documentos',{empresa_id:Number(company),...(work?{obra_id:Number(work)}:{}),limit:200}).then(data=>{if(active)setDocs(data)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[client,company,work,revision]);
@@ -13,14 +15,14 @@ export function PremiumDocuments({client}:{client:PremiumContractClient}){
  const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setError('');setNotice('');try{await fn()}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
  async function upload(){
   if(!company||!title.trim()||(!file&&!images.length))throw Error('Informe empresa, título e conteúdo.');
-  const selected=images.length?new File([new Uint8Array(await buildScanPdf(await Promise.all(images.map(async image=>({bytes:new Uint8Array(await image.arrayBuffer()),mime:image.type})))))],'digitalizacao.pdf',{type:'application/pdf'}):file!;
+  const selected=images.length?new File([new Uint8Array(await scanPdf())],'digitalizacao.pdf',{type:'application/pdf'}):file!;
   const body={file:await toUpload(selected),document:{empresa_id:Number(company),obra_id:work?Number(work):null,categoria:category,titulo:title.trim()}};
   await client.request('POST','/api/v1/documents/upload',{body,requestId:requestId.current});
   setFile(null);setImages([]);setTitle('');setRevision(v=>v+1);setNotice('Documento vinculado com sucesso.');
  }
  async function saveSigned(replace=false){
   if(!signedTarget||!images.length)throw Error('Selecione as páginas digitalizadas.');
-  const pdf=await buildScanPdf(await Promise.all(images.map(async image=>({bytes:new Uint8Array(await image.arrayBuffer()),mime:image.type}))));
+  const pdf=await scanPdf();
   const result=await client.request('POST','/api/v1/documents/'+signedTarget.id+'/signed',{body:{contentBase64:bytesToBase64(pdf),replace},requestId:requestId.current});
   if(result.conflict){setSignedConflict(true);return}
   setSignedTarget(null);setSignedConflict(false);setImages([]);setRevision(v=>v+1);setNotice('Versão assinada '+result.version+' registrada. O original foi preservado.');

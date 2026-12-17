@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, ClipboardCheck, Edit3, Plus, Trash2, FileSpreadsheet } from 'lucide-react'
 import StagesSheetPanel from '../components/StagesSheetPanel'
 import FloorsCard from '../components/FloorsCard'
@@ -13,10 +14,11 @@ const subInitial = { obra_id: '', frente_id: '', nome: '', codigo: '', pavimento
 const checklistInitial = { obra_id: '', frente_id: '', subfrente_id: '', pavimento: 'Geral', descricao: '', tipo: 'execucao', status: 'pendente', responsavel: '', prazo: today(), observacoes: '' }
 
 export default function FrontsPage() {
-  const [work, setWork] = useState(new URLSearchParams(location.search).get('obra') || '')
+  const [params] = useSearchParams()
+  const [work, setWork] = useState(params.get('obra') || '')
   const [selectedFront, setSelectedFront] = useState('')
   const [selectedSub, setSelectedSub] = useState('')
-  const [frontForm, setFrontForm] = useState<any>(() => new URLSearchParams(location.search).get('novaEtapa') === '1' ? { ...frontInitial, obra_id: new URLSearchParams(location.search).get('obra') || '' } : null)
+  const [frontForm, setFrontForm] = useState<any>(() => params.get('novaEtapa') === '1' ? { ...frontInitial, obra_id: params.get('obra') || '' } : null)
   const [saveError,setSaveError]=useState('')
   const [subForm, setSubForm] = useState<any>(null)
   const [checkForm, setCheckForm] = useState<any>(null)

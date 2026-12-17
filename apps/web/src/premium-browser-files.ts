@@ -137,7 +137,7 @@ export async function exportBrowserSpreadsheet(payload:{format?:string;filename?
  const format=payload.format||'xlsx',columns=payload.columns,rows=payload.rows;
  if(!['csv','xlsx'].includes(format)||!Array.isArray(columns)||!columns.length||columns.length>35||!Array.isArray(rows)||rows.length>10000)throw Error('Exportação excede os limites.');
  if(columns.some(column=>typeof column.key!=='string'||!/^[\w.]+$/.test(column.key)||typeof column.label!=='string'||column.label.length>100))throw Error('Coluna inválida.');
- const safe=(value:unknown)=>{if(typeof value==='number'&&Number.isFinite(value))return value;const s=String(value??'');return /^[=+@\t\r\n]/.test(s.trimStart())||(/^\s*-/.test(s)&&!/^\s*-\d+(?:[.,]\d+)?\s*$/.test(s))?"'"+s:s};
+ const safe=(value:unknown)=>{if(typeof value==='number'&&Number.isFinite(value))return value;const s=String(value??'');return /^[\t\r\n]/.test(s)||/^[=+@]/.test(s.trimStart())||(/^\s*-/.test(s)&&!/^\s*-\d+(?:[.,]\d+)?\s*$/.test(s))?"'"+s:s};
  const data=[columns.map(column=>column.label),...rows.map(row=>columns.map(column=>safe(row[column.key])))];
  const filename=safeDownloadName((payload.filename||'planilha')+'.'+format);
  if(format==='csv'){const csv='\ufeff'+data.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\r\n');downloadBytes(csv,filename,'text/csv;charset=utf-8')}

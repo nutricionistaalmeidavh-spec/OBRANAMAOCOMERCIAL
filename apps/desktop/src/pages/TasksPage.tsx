@@ -1,4 +1,5 @@
 import { CheckCircle2, Edit3, Plus, RotateCcw } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { FormEvent, useMemo, useState } from 'react'
 import { Button, Card, Empty, Field, FormActions, Loading, Modal, PageHeader, Status } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
@@ -8,10 +9,11 @@ import { brDate, today } from '../utils/format'
 const blank = { obra_id: '', frente_id: '', local_id: '', titulo: '', descricao: '', responsavel: '', prazo: today(), prioridade: 'normal', status: 'aberta', origem_tipo: 'manual' }
 
 export default function TasksPage() {
-  const [work, setWork] = useState(new URLSearchParams(location.search).get('obra') || '')
+  const [params] = useSearchParams()
+  const [work, setWork] = useState(params.get('obra') || '')
   const [front, setFront] = useState('')
   const [status, setStatus] = useState('ativas')
-  const [place, setPlace] = useState(new URLSearchParams(location.search).get('local') || '')
+  const [place, setPlace] = useState(params.get('local') || '')
   const [form, setForm] = useState<any>(null)
   const works = useAsync(() => window.fluxoDre.obras.list(), [])
   const fronts = useAsync(() => work ? window.fluxoDre.frentes.list({ obra_id: Number(work) }) : Promise.resolve([]), [work])
@@ -40,7 +42,7 @@ export default function TasksPage() {
   return <>
     <PageHeader title="Tarefas e pendencias" description="Acompanhe responsaveis, prazo, origem e prioridade por obra e etapa." actions={<Button icon={<Plus size={16}/>} disabled={!work} onClick={() => open()}>Nova pendencia</Button>}/>
     <div className="filters">
-      <Field label="Obra"><select value={work} onChange={(event) => { setWork(event.target.value); setFront(''); setPlace('') }}><option value="">Selecione</option>{works.data?.map((item: any) => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
+      <Field label="Obra"><select aria-label="Obra" value={work} onChange={(event) => { setWork(event.target.value); setFront(''); setPlace('') }}><option value="">Selecione</option>{works.data?.map((item: any) => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
       <Field label="Etapa"><select value={front} onChange={(event) => setFront(event.target.value)} disabled={!work}><option value="">Todas</option>{fronts.data?.map((item: any) => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
       <Field label="Local"><select value={place} onChange={(event) => setPlace(event.target.value)} disabled={!work}><option value="">Todos</option>{placeOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></Field>
       <Field label="Status"><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="ativas">Ativas</option><option value="aberta">Aberta</option><option value="em_andamento">Em andamento</option><option value="concluida">Concluida</option><option value="todas">Todas</option></select></Field>

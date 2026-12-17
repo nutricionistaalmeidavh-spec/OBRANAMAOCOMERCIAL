@@ -31,7 +31,7 @@ export class QaTenant{
           const work=await operation({method:'POST',path:'/api/v1/obras',body:{empresa_id:company.id,nome:'Residencial Primavera QA'},requestId:'browser-work'});
           await operation({method:'POST',path:'/api/v1/frentes_obra',body:{obra_id:work.id,nome:'Hidráulica'},requestId:'browser-front'});
           await operation({method:'POST',path:'/api/v1/tarefas_obra',body:{obra_id:work.id,titulo:'Conferir tubulação QA',status:'aberta',prioridade:'normal'},requestId:'browser-task'});
-          await operation({method:'POST',path:'/api/v1/contas',body:{empresa_id:company.id,obra_id:work.id,tipo:'pagar',descricao:'Material QA',competencia:'2026-12',vencimento:'2026-12-30',valor_centavos:10000,status:'pendente'},requestId:'browser-account'});
+          await operation({method:'POST',path:'/api/v1/contas',body:{empresa_id:company.id,obra_id:work.id,tipo:'pagar',descricao:'Material QA',competencia:new Date().toISOString().slice(0,7),vencimento:new Date().toISOString().slice(0,10),valor_centavos:10000,status:'pendente'},requestId:'browser-account'});
         }
         return json(await operation(body.input));
       }
@@ -101,7 +101,7 @@ export default {async fetch(request:Request,env:any){
   const path=new URL(request.url).pathname;
   if(path==='/health')return json({ok:true});
   // Exclusively local QA config. Production Worker does not import this module.
-  if(path==='/browser/status')return json({authorized:true,pilotEnabled:true,pilotReadAllowed:true,operationalReady:true,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,'central-active']))});
+  if(path==='/browser/status')return json({authorized:true,pilotEnabled:true,pilotReadAllowed:true,operationalReady:true,edition:'empreiteira',moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,'central-active']))});
   if(path==='/browser/transport'&&request.method==='POST'){
     const input=await request.json();
     const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('browser-fixture'));
