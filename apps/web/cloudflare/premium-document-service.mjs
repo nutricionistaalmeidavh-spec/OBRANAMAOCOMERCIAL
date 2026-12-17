@@ -24,10 +24,11 @@ export function parsePremiumDocumentOperation(input){
   if(method==='POST'&&path==='/api/v1/documents/upload'){action='create';kind='upload'}
   else if(method==='GET'&&path==='/api/v1/documents/pending-files'){action='view';kind='pending'}
   else if(typeof path==='string'){
-    const m=path.match(/^\/api\/v1\/files\/(\d+)\/(content|recover)$/),d=path.match(/^\/api\/v1\/documents\/(\d+)$/);
+    const m=path.match(/^\/api\/v1\/files\/(\d+)\/(content|recover)$/),d=path.match(/^\/api\/v1\/documents\/(\d+)$/),s=path.match(/^\/api\/v1\/documents\/(\d+)\/signed$/);
     if(m&&method==='GET'&&m[2]==='content'){action='view';kind='read';id=idOf(m[1])}
     if(m&&method==='POST'&&m[2]==='recover'){action='edit';kind='recover';id=idOf(m[1])}
     if(d&&method==='DELETE'){action='delete';kind='delete';id=idOf(d[1])}
+    if(s&&method==='POST'){action='create';kind='signed';id=idOf(s[1])}
   }
   if(!kind)fail('Rota documental não homologada',404);
   const requestId=method==='GET'?null:input.requestId;
@@ -36,7 +37,7 @@ export function parsePremiumDocumentOperation(input){
 }
 export function isPremiumDocumentOperation(input){
   const path=input?.path;
-  return typeof path==='string'&&(path==='/api/v1/documents/upload'||path==='/api/v1/documents/pending-files'||/^\/api\/v1\/files\/\d+\/(content|recover)$/.test(path)||(input.method==='DELETE'&&/^\/api\/v1\/documents\/\d+$/.test(path)));
+  return typeof path==='string'&&(path==='/api/v1/documents/upload'||path==='/api/v1/documents/pending-files'||/^\/api\/v1\/documents\/\d+\/signed$/.test(path)||/^\/api\/v1\/files\/\d+\/(content|recover)$/.test(path)||(input.method==='DELETE'&&/^\/api\/v1\/documents\/\d+$/.test(path)));
 }
 export async function executePremiumDocumentOperation(storage,bucket,companyId,input,scope,{allowWrites=false}={}){
   const op=parsePremiumDocumentOperation(input);assertPremiumPermission(op,scope,allowWrites);tenant(storage,companyId);
@@ -62,6 +63,33 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
       for(const table of ['rdo_anexos','medicao_anexos','contrato_anexos','pedido_compra_anexos'])db.prepare('DELETE FROM '+table+' WHERE documento_id=?').run(op.id);
       current.remove('documentos',op.id);return {ok:true,physicalRetained:true};
     }));
+  }
+  if(op.kind==='signed'){
+    const original=repo.get('documentos',op.id);
+    if(!original||original.deleted_at||original.status_assinatura==='assinado'||!original.arquivo_id||!original.funcionario_id)fail('Documento de funcionário inválido para digitalização',409);
+    const source=repo.get('arquivos',Number(original.arquivo_id));
+    if(!source||source.deleted_at||!premiumFileKeyMatches(companyId,source.hash,source.caminho)||!(await bucket.head(source.caminho)))fail('Arquivo original indisponível',409);
+    if(op.body.replace!==undefined&&typeof op.body.replace!=='boolean')fail('Confirmação de nova versão inválida');
+    const latest=(current)=>current.connection().prepare("SELECT id,versao FROM documentos WHERE documento_origem_id=? AND status_assinatura='assinado' AND deleted_at IS NULL ORDER BY versao DESC,id DESC LIMIT 1").get(op.id);
+    const previous=latest(repo);
+    if(previous&&!op.body.replace)return {conflict:true,existingDocumentId:previous.id,version:previous.versao};
+    const data=bytes(op.body.contentBase64);
+    if(data.subarray(0,5).toString('ascii')!=='%PDF-')fail('Digitalização deve ser um PDF válido');
+    const metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
+    return withDurableRepositoryTransaction(storage,db=>{
+      const current=new LanRepositoryCore(db);
+      const replay=readIdempotentReceipt(db,op,scope);if(replay.found)return replay.result;
+      const originalNow=current.get('documentos',op.id);
+      if(!originalNow||originalNow.deleted_at||originalNow.arquivo_id!==original.arquivo_id||originalNow.funcionario_id!==original.funcionario_id)fail('Documento original alterado',409);
+      const active=latest(current);
+      if(active&&!op.body.replace)return {conflict:true,existingDocumentId:active.id,version:active.versao};
+      return executeIdempotentReceipt(db,op,scope,()=>{
+        const version=Number(active?.versao||0)+1;
+        const savedFile=current.save('arquivos',{...metadata,nome_original:'documento-assinado-v'+version+'.pdf',nome_armazenado:randomUUID()+'.pdf',extensao:'.pdf',mime_type:'application/pdf',origem:'digitalizado_web'});
+        const signedDocument=current.save('documentos',{arquivo_id:savedFile.id,empresa_id:originalNow.empresa_id,obra_id:originalNow.obra_id||null,frente_id:originalNow.frente_id||null,funcionario_id:originalNow.funcionario_id,categoria:originalNow.categoria,titulo:originalNow.titulo,status_assinatura:'assinado',documento_origem_id:originalNow.id,versao:version,observacoes:'Versão assinada digitalizada pelo navegador. A imagem não constitui assinatura digital certificada.'});
+        return {conflict:false,document:signedDocument,file:savedFile,version};
+      });
+    });
   }
   if(op.kind==='upload'){
     const doc=op.body.document,file=op.body.file;

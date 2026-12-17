@@ -96,6 +96,15 @@ export async function exerciseP2(storage:any,bucket:any){
   const recovery=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
   const recoveryReplay=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
   assert(recovery.id===recoveryReplay.id&&recovery.hash===hash,'recuperação não idempotente');
+  const original=await docCall('POST','documents/upload',{file:{name:'ficha.txt',mimeType:'text/plain',contentBase64:btoa('original')},document:{empresa_id:a.id,obra_id:work.id,funcionario_id:employee.id,titulo:'Ficha QA',categoria:'rh',status_assinatura:'nao_assinado'}},{},'qa-signed-original');
+  // Minimal PDF header is transport data; PDF generation itself is tested in browser.
+  const signedContent=btoa('%PDF-1.4\nQA');
+  const signed=await docCall('POST','documents/'+original.document.id+'/signed',{contentBase64:signedContent,replace:false},{},'qa-signed-version-1');
+  assert(signed.version===1&&signed.document.documento_origem_id===original.document.id,'vínculo da digitalização inválido');
+  const signedConflict=await docCall('POST','documents/'+original.document.id+'/signed',{contentBase64:signedContent,replace:false},{},'qa-signed-version-2');
+  assert(signedConflict.conflict===true,'nova versão não exigiu confirmação');
+  const secondSigned=await docCall('POST','documents/'+original.document.id+'/signed',{contentBase64:signedContent,replace:true},{},'qa-signed-version-2');
+  assert(secondSigned.version===2&&get('documentos',signed.document.id).status_assinatura==='assinado','versão anterior não preservada');
   const batchInput={table:'clientes',companyId:a.id,rows:[{nome:'Importado A',documento:'001'},{nome:'Importado B',documento:'002'}]};
   const importedBatch=post('import/registries',batchInput,'registry-import-p2');
   assert(importedBatch.imported===2&&post('import/registries',batchInput,'registry-import-p2').ids[0]===importedBatch.ids[0],'importação não idempotente');

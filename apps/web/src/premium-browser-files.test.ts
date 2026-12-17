@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {PDFDocument} from 'pdf-lib';
-import {parseCsv,validateRegistryRows,registryTemplate,buildReportPdf,buildScanPdf,safeDownloadName} from './premium-browser-files';
+import {parseCsv,validateRegistryRows,registryTemplate,buildReportPdf,buildScanPdf,safeDownloadName,readBrowserSpreadsheet} from './premium-browser-files';
 describe('adaptadores portáveis de arquivos',()=>{
  it('lê CSV com aspas, delimitador dentro do campo e quebra de linha',()=>{
   expect(parseCsv('\ufeffnome;documento\r\n"Empresa; A";"001"\r\n"Nome\nComposto";002')).toEqual([['nome','documento'],['Empresa; A','001'],['Nome\nComposto','002']]);
@@ -24,4 +24,13 @@ describe('adaptadores portáveis de arquivos',()=>{
   await expect(buildScanPdf([{bytes:data,mime:'image/svg+xml'}])).rejects.toThrow();
  });
  it('não permite nomes de download com caminhos',()=>expect(safeDownloadName('../a/b.pdf')).toBe('.._a_b.pdf'));
+ it('lê XLSX real sem executar fórmulas e mantém texto com zeros',async()=>{
+  const ExcelJS=(await import('exceljs')).default;
+  const workbook=new ExcelJS.Workbook();const sheet=workbook.addWorksheet('Cadastros');sheet.addRow(['nome','documento']);sheet.addRow(['Empresa QA','0001']);
+  const data=await workbook.xlsx.writeBuffer();
+  const file=new File([new Uint8Array(data)],'cadastros.xlsx');
+  expect(await readBrowserSpreadsheet(file)).toEqual([{name:'Cadastros',rows:[['nome','documento'],['Empresa QA','0001']]}]);
+  sheet.getCell('A2').value={formula:'1+1',result:2};const bad=new File([new Uint8Array(await workbook.xlsx.writeBuffer())],'formula.xlsx');
+  await expect(readBrowserSpreadsheet(bad)).rejects.toThrow('fórmulas');
+ });
 });
