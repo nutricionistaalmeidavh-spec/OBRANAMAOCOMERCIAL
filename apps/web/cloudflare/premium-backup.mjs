@@ -21,6 +21,8 @@ async function verifyFiles(bucket,snapshot){
   }
 }
 export async function writePremiumBackup(port,bucket,companyId,stamp=new Date()){
+  const inventory=await bucket.list({prefix:tenant(companyId)+'backups/',limit:31});
+  if(inventory.truncated||inventory.objects.length>=30)throw Error('Limite de 30 backups do piloto atingido; retenção exige decisão administrativa.');
   const snapshot=captureOperationalSnapshot(port,companyId);
   await verifyFiles(bucket,snapshot);
   const data=new TextEncoder().encode(JSON.stringify(snapshot));
