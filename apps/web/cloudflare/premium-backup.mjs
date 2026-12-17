@@ -5,9 +5,17 @@ const tenant=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id))th
 const validSha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const digest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
 const fileKey=(companyId,hash)=>tenant(companyId)+'files/'+hash;
-export async function stagePremiumFile(bucket,companyId,bytes){
+// A legacy content-addressed key remains valid; each new file record can
+// have its own immutable identity to respect UNIQUE(arquivos.caminho).
+export function premiumFileKeyMatches(companyId,sha,key){
+  if(!validSha(sha)||typeof key!=='string')return false;
+  const base=fileKey(companyId,sha);
+  return key===base||(key.startsWith(base+'/')&&/^[a-f0-9]{64}$/.test(key.slice(base.length+1)));
+}
+export async function stagePremiumFile(bucket,companyId,bytes,objectId){
   if(!(bytes instanceof Uint8Array)||bytes.byteLength>maxFile)throw Error('Arquivo inválido ou limite excedido');
-  const hash=await digest(bytes),key=fileKey(companyId,hash);
+  if(objectId!==undefined&&!validSha(objectId))throw Error('Identificador de arquivo inválido');
+  const hash=await digest(bytes),key=fileKey(companyId,hash)+(objectId===undefined?'':'/'+objectId);
   await bucket.put(key,bytes,{customMetadata:{companyId,sha256:hash}});
   // The business transaction must persist these exact metadata values. Uncommitted objects are harmless orphans.
   return {caminho:key,hash,tamanho:bytes.byteLength};
@@ -16,7 +24,7 @@ async function verifyFiles(bucket,snapshot){
   const rows=snapshot.tables.find(table=>table.name==='arquivos')?.rows;
   if(!Array.isArray(rows)||rows.length>maxFiles||rows.reduce((sum,row)=>sum+Number(row.tamanho),0)>maxFileTotal)throw Error('Manifesto de arquivos acima do limite do piloto');
   for(const row of rows){
-    if(!validSha(row.hash)||row.caminho!==fileKey(snapshot.companyId,row.hash)||!Number.isSafeInteger(row.tamanho)||row.tamanho<0||row.tamanho>maxFile)throw Error('Arquivo ainda não vinculado ao armazenamento R2');
+    if(!premiumFileKeyMatches(snapshot.companyId,row.hash,row.caminho)||!Number.isSafeInteger(row.tamanho)||row.tamanho<0||row.tamanho>maxFile)throw Error('Arquivo ainda não vinculado ao armazenamento R2');
     const object=await bucket.get(row.caminho);
     if(!object||object.size!==row.tamanho||await digest(await object.arrayBuffer())!==row.hash)throw Error('Arquivo R2 ausente ou checksum divergente');
   }

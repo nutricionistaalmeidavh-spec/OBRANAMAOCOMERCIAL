@@ -2,14 +2,13 @@ import {createHash,randomUUID} from 'node:crypto';
 import {LanRepositoryCore} from '../../lan-server/src/repository-core.mjs';
 import {assertDocumentWork,saveDocumentWithLinks} from '../../lan-server/src/document-metadata-core.mjs';
 import {withDurableRepositoryTransaction,durableRepositoryConnection} from './premium-repository-connection.mjs';
-import {stagePremiumFile} from './premium-backup.mjs';
+import {stagePremiumFile,premiumFileKeyMatches} from './premium-backup.mjs';
 import {PremiumOperationError,assertPremiumPermission,executeIdempotentReceipt,readIdempotentReceipt} from './premium-operation-service.mjs';
 const maxFile=4*1024*1024;
 const fail=(message,status=400,code='invalid_document')=>{throw new PremiumOperationError(message,status,code)};
 const safeName=value=>String(value||'arquivo').replace(/[<>:"/\\|?*\x00-\x1F]/g,'-').replace(/[. ]+$/g,'').slice(0,120)||'arquivo';
 const idOf=value=>{if(!/^\d+$/.test(String(value))||!Number.isSafeInteger(Number(value))||Number(value)<1)fail('Identificador inválido');return Number(value)};
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const prefix=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id))fail('Empresa inválida');return 'premium/'+id+'/files/'};
 function bytes(value){
   if(typeof value!=='string'||!value||value.length>Math.ceil(maxFile/3)*4||!(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)))fail('Arquivo inválido ou superior a 4 MiB',413);
   const data=Buffer.from(value,'base64');if(!data.length||data.length>maxFile||data.toString('base64')!==value)fail('Conteúdo base64 inválido');return data;
@@ -45,7 +44,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   if(op.kind==='pending')return repo.connection().prepare("SELECT id,nome_original,tamanho,hash FROM arquivos WHERE caminho LIKE 'missing://file/%' ORDER BY id LIMIT 200").all();
   if(op.kind==='read'){
     const file=repo.get('arquivos',op.id);
-    if(!file||!String(file.caminho||'').startsWith(prefix(companyId))||file.caminho!==prefix(companyId)+file.hash)fail('Arquivo indisponível',404);
+    if(!file||!premiumFileKeyMatches(companyId,file.hash,file.caminho))fail('Arquivo indisponível',404);
     const object=await bucket.get(file.caminho);
     if(!object||object.size!==file.tamanho||object.size>maxFile)fail('Arquivo ausente ou divergente',404);
     const data=Buffer.from(await object.arrayBuffer());
@@ -68,7 +67,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     const doc=op.body.document,file=op.body.file;
     if(!doc||typeof doc!=='object'||Array.isArray(doc)||!file||typeof file!=='object'||doc.id!==undefined||doc.arquivo_id!==undefined)fail('Metadados documentais inválidos');
     assertDocumentWork(repo,doc);
-    const data=bytes(file.contentBase64),metadata=await stagePremiumFile(bucket,companyId,data);
+    const data=bytes(file.contentBase64),metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
     const name=safeName(file.name),extension=(name.match(/\.[a-zA-Z0-9]{1,18}$/)?.[0]||'').toLowerCase();
     return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
       const current=new LanRepositoryCore(db);
@@ -80,7 +79,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   }
   const file=repo.get('arquivos',op.id),data=bytes(op.body.contentBase64);
   if(!file||!String(file.caminho).startsWith('missing://file/')||hash(data)!==String(file.hash||'').toLowerCase())fail('Arquivo histórico não corresponde ao checksum',409);
-  const metadata=await stagePremiumFile(bucket,companyId,data);
+  const metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
   return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
     const current=new LanRepositoryCore(db),latest=current.get('arquivos',op.id);
     if(!latest||!String(latest.caminho).startsWith('missing://file/')||String(latest.hash).toLowerCase()!==metadata.hash)fail('Arquivo histórico mudou',409);
