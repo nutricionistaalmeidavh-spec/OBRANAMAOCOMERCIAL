@@ -1,3 +1,4 @@
+import {exerciseP2} from './premium-p2-fixture';
 import {PremiumTenant, premiumTenantOperation, premiumReadOperation} from '../cloudflare/premium-tenant';
 import {mutateWebAccess} from '../backend/license-service';
 import {durableSqlitePort,initializeTenant} from '../../../packages/domain-core/sqlite-port.mjs';
@@ -19,6 +20,7 @@ export class QaTenant{
         return json({result,names:port.rows('SELECT razao_social FROM empresas ORDER BY id'),clients:port.rows('SELECT COUNT(*) AS total FROM clientes')[0].total,files:port.rows('SELECT COUNT(*) AS total FROM arquivos')[0].total});
       }
       initializeOperationalSchema(port);
+      if(new URL(request.url).pathname==='/p2')return json(exerciseP2(this.ctx.storage));
       const repo=new LanRepositoryCore(durableRepositoryConnection(this.ctx.storage));
       const initialCount=repo.list('empresas').length;
       const a=port.transaction(()=>repo.save('empresas',{razao_social:'Empresa '+companyId}));
@@ -90,6 +92,10 @@ export default {async fetch(request:Request,env:any){
     return json({revoked:true});
   }
   if(path==='/transport/company-a')return premiumReadOperation(env,'company-a',{method:'GET',path:'/api/v1/empresas'},{role:'admin',principal:true,permissions:{core:['view']}});
+  if(path==='/p2'){
+    const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('p2-fixture'));
+    return stub.fetch(new Request('https://qa.internal/p2',{method:'POST',body:JSON.stringify({companyId:'company-p2'})}));
+  }
   const op=path.match(/^\/ops\/(backup|health|restore-check)\/(company-[ab])$/);
   if(op)return premiumTenantOperation(env,op[2],op[1] as 'backup'|'health'|'restore-check',new URL(request.url).searchParams.get('backupId')||undefined);
   const match=path.match(/^\/(initialize|exercise)\/(company-[ab])$/);
