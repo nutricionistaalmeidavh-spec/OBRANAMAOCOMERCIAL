@@ -3,6 +3,7 @@ import { FilePlus, Plus } from 'lucide-react'
 import OperationalSheetGrid, {type SheetColumn,type SheetRow} from '../components/OperationalSheetGrid'
 import NfePreviewSection from '../components/NfePreviewSection'
 import ReceivedNotesSection from '../components/ReceivedNotesSection'
+import NfeCaptureSection from '../components/NfeCaptureSection'
 import { FormEvent, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Button, Card, Empty, Field, FormActions, Loading, Modal, PageHeader, Status } from '../components/ui'
@@ -19,6 +20,7 @@ export default function ProcurementPage() {
   const linkedOrder=query.get('pedido')||''
   const [work, setWork] = useState(query.get('obra') || '')
   const [notesVersion,setNotesVersion]=useState(0)
+  const [sefazXml,setSefazXml]=useState<{name:string;base64:string;token:number}|null>(null)
   useEffect(()=>{setWork(new URLSearchParams(routeLocation.search).get('obra')||'')},[routeLocation.search])
   const [requestForm, setRequestForm] = useState<any>(null)
   const [quoteForm, setQuoteForm] = useState<any>(null)
@@ -130,7 +132,8 @@ export default function ProcurementPage() {
     <Card style={{ marginTop: 14 }}><div className="card-header"><h2>Pedidos</h2><Button variant="secondary" disabled={!work} onClick={() => setOrderForm({ ...orderBlank, obra_id: work })}>Pedido direto</Button></div>{orders.loading ? <Loading/> : orders.data?.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>Pedido</th><th>Etapa</th><th>Status</th><th>Valor</th><th/></tr></thead><tbody>{orders.data.map((item: any) => <tr key={item.id} id={'pedido-'+item.id}><td><strong>{item.descricao}</strong><small>{item.numero || `#${item.id}`}</small></td><td>{fronts.data?.find((front: any) => front.id === item.frente_id)?.nome || 'Obra geral'}</td><td><Status value={item.status}/></td><td>{brl(item.valor_centavos)}</td><td><div className="row-actions"><Button variant="secondary" onClick={()=>void openBatch(item)}>Receber itens</Button><button className="icon-button" disabled={!documentsActive} onClick={() => attachOrder(item)} title={documentsActive ? "Anexar nota/documento" : "Documentos ainda não estão ativos no servidor"}><FilePlus size={15}/></button></div></td></tr>)}</tbody></table></div> : <Empty title="Nenhum pedido" description="Converta solicitacoes ou crie pedido direto."/>}</Card>
     <section id="notas-recebidas" aria-label="Notas recebidas">
       <ReceivedNotesSection key={work+':'+notesVersion} obraId={work ? Number(work) : null}/>
-      {work&&<NfePreviewSection key={work} obraId={Number(work)} onImported={()=>{setNotesVersion(v=>v+1);void orders.reload()}}/>}
+      <NfeCaptureSection key={'sefaz-'+notesVersion} companies={companies.data||[]} defaultCompanyId={Number(works.data?.find((w:any)=>String(w.id)===work)?.empresa_id)||(companies.data?.length===1?companies.data[0].id:null)} onImport={file=>{if(!work){setNotice('Escolha a obra no topo da página para importar a nota.');return}setSefazXml({...file,token:Date.now()})}}/>
+      {work&&<NfePreviewSection key={work} obraId={Number(work)} external={sefazXml} onImported={()=>{setSefazXml(null);setNotesVersion(v=>v+1);void orders.reload()}}/>}
     </section>
     {work&&<Card style={{marginTop:14}}><OperationalSheetGrid key={'quotes-'+work} area="compras" title="Comparativo de cotações" rows={quotesForWork} columns={quoteColumns} filename={'cotacoes-obra-'+work} importArea="compras" companyId={works.data?.find((w:any)=>String(w.id)===work)?.empresa_id} disabledReason={importBlocked}/></Card>}
     <Modal open={!!receiveBatch} title="Receber itens do pedido em lote" onClose={()=>!receivingBatch&&setReceiveBatch(null)} size="lg"><form onSubmit={commitBatch}><div className="modal-body"><p>Confirme as quantidades de cada item. A operação será atômica no banco local, sem gerar entradas duplicadas.</p><div className="form-grid"><Field label="Data"><input type="date" value={receiveBatch?.data||''} onChange={e=>setReceiveBatch({...receiveBatch,data:e.target.value})}/></Field><Field label="Número da nota"><input value={receiveBatch?.nota_fiscal||''} onChange={e=>setReceiveBatch({...receiveBatch,nota_fiscal:e.target.value})}/></Field></div><div className="table-wrap"><table className="data-table"><thead><tr><th>Item</th><th>Restante</th><th>Receber agora</th></tr></thead><tbody>{receiveBatch?.items.map((row:any,index:number)=><tr key={row.id}><td>{row.descricao}</td><td>{Number(row.quantidade_pedida)-Number(row.quantidade_recebida)}</td><td><input type="number" min="0" max={Number(row.quantidade_pedida)-Number(row.quantidade_recebida)} step="any" value={row.quantidade} onChange={e=>setReceiveBatch((old:any)=>({...old,items:old.items.map((item:any,i:number)=>i===index?{...item,quantidade:e.target.value}:item)}))}/></td></tr>)}</tbody></table></div></div><FormActions loading={receivingBatch} onCancel={()=>setReceiveBatch(null)} submitLabel="Registrar recebimento em lote"/></form></Modal>

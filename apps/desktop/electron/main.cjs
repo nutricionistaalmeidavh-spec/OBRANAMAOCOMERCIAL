@@ -48,6 +48,8 @@ const { FieldService } = require('./services/field-service.cjs')
 const { FieldSourceService } = require('./services/field-source-service.cjs')
 const { ProcurementService } = require('./services/procurement-service.cjs')
 const { ProcurementSourceService } = require('./services/procurement-source-service.cjs')
+const { NfeCaptureService } = require('./services/nfe-capture-service.cjs')
+const { createSefazTransport } = require('./services/sefaz-transport.cjs')
 const { createReceivedNotesService } = require('./services/domain-core.cjs')
 const { ContractsService } = require('./services/contracts-service.cjs')
 const { ContractsSourceService } = require('./services/contracts-source-service.cjs')
@@ -135,6 +137,7 @@ function createServices() {
   const product = new ProductService({ db })
   const localProcurement = new ProcurementService({ db })
   const procurement = new ProcurementSourceService({ local: localProcurement, lanClient: dataAccess.remote, moduleStorage, notes: createReceivedNotesService(db.db) })
+  const nfeCapture = new NfeCaptureService({ db, dataDir: paths.dataDir, safeStorage, transport: createSefazTransport() })
   const localContracts = new ContractsService({ db, product })
   const contracts = new ContractsSourceService({ local: localContracts, lanClient: dataAccess.remote, moduleStorage, dataAccess, product })
   const uiPreferences = new UiPreferencesService({ db })
@@ -174,7 +177,7 @@ function createServices() {
     operationalSheet: new OperationalSheetService({ db, moduleStorage, dialog }),
     operationalSheetP1: new OperationalSheetP1Service({db,moduleStorage,timeService:localTime}),
     works: new WorksService({ db, dataAccess, moduleStorage }), planning, field, finance, bankFinance, measurements,
-    product, uiPreferences, procurement, contracts, demo: new DemoDataService({ db, product }), online, sync
+    product, uiPreferences, procurement, nfeCapture, contracts, demo: new DemoDataService({ db, product }), online, sync
   }
 }
 
@@ -408,6 +411,20 @@ function registerIpc() {
   ipcMain.handle('received-notes:report', envelope(filters => services.procurement.receivedCostsReport(filters)))
   ipcMain.handle('received-notes:create', envelope(payload => services.procurement.createReceivedNote(payload)))
   ipcMain.handle('received-notes:attach', envelope(({ id,documento_id }) => services.procurement.attachReceivedNote(id,documento_id)))
+  const nfeCaptureChanged=empresa_id=>{if(mainWindow&&!mainWindow.isDestroyed())mainWindow.webContents.send('nfe-capture:changed',{empresa_id})}
+  ipcMain.handle('nfe-capture:state', envelope(({ empresa_id }) => services.nfeCapture.state(empresa_id)))
+  ipcMain.handle('nfe-capture:configure', envelope(payload => services.nfeCapture.configure(payload)))
+  ipcMain.handle('nfe-capture:remove-certificate', envelope(({ empresa_id }) => services.nfeCapture.removeCertificate(empresa_id)))
+  ipcMain.handle('nfe-capture:sync', envelope(async ({ empresa_id }) => { const result = await services.nfeCapture.sync({ empresa_id, force: true }); nfeCaptureChanged(empresa_id); return result }))
+  ipcMain.handle('nfe-capture:list', envelope(filters => services.nfeCapture.list(filters)))
+  ipcMain.handle('nfe-capture:xml', envelope(({ id }) => services.nfeCapture.xml(id)))
+  ipcMain.handle('nfe-capture:export-month', envelope(async ({ empresa_id, competencia }) => {
+    const result = await services.nfeCapture.exportMonth({ empresa_id, competencia })
+    const target = await dialog.showSaveDialog(mainWindow, { title: 'Salvar notas do mês', defaultPath: result.fileName, filters: [{ name: 'Arquivo ZIP', extensions: ['zip'] }] })
+    if (target.canceled || !target.filePath) return { saved: false }
+    require('node:fs').writeFileSync(target.filePath, Buffer.from(result.base64, 'base64'))
+    return { saved: true, path: target.filePath, notas: result.notas, com_xml: result.com_xml }
+  }))
   ipcMain.handle('procurement:stock-export', envelope(async ({filters,format})=>{
     const result=await services.procurement.stockExport(filters)
     const history=filters?.history===true
@@ -651,6 +668,21 @@ async function createWindow() {
   catch (error) { await mainWindow.loadURL(fallbackPage('A interface não pôde ser carregada.', error.stack)); mainWindow.show() }
 }
 
+// Busca automática das notas na SEFAZ: respeita o intervalo que a própria SEFAZ exige entre consultas.
+let nfeCaptureTimer = null
+function startNfeCaptureSchedule() {
+  const run = async () => {
+    for (const empresa_id of services.nfeCapture.configuredCompanies()) {
+      try {
+        const result = await services.nfeCapture.sync({ empresa_id })
+        if (!result.skipped && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('nfe-capture:changed', { empresa_id, novas: result.novas })
+      } catch (error) { console.warn('Busca de notas na SEFAZ:', error?.message || error) }
+    }
+  }
+  setTimeout(() => { void run() }, 30 * 1000)
+  nfeCaptureTimer = setInterval(() => { void run() }, 5 * 60 * 1000)
+}
+
 app.whenReady().then(async () => {
   try {
     services = createServices()
@@ -671,6 +703,7 @@ app.whenReady().then(async () => {
     await refreshModuleCapabilitiesSafe()
     await createWindow()
     services.sync.start()
+    startNfeCaptureSchedule()
   }
   catch (error) { console.error(error); mainWindow = new BrowserWindow({ icon: trayIcon(), width: 900, height: 650, backgroundColor: '#f3f5f8' }); await mainWindow.loadURL(fallbackPage('Não foi possível abrir o Obra na Mão.', error.stack)) }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else showMainWindow() })

@@ -1,6 +1,6 @@
 import HelpTip from './HelpTip'
 import './nfe-import.css'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FilePlus } from 'lucide-react'
 import { Button, Card, Field } from './ui'
 import OperationalSheetGrid, { type SheetColumn } from './OperationalSheetGrid'
@@ -18,7 +18,7 @@ const columns:SheetColumn[]=[
   {key:'quantidade',label:'Quantidade'},{key:'valor_unitario',label:'Preço unitário (R$)'},
   {key:'valor_produto',label:'Total (R$)'}
 ]
-export default function NfePreviewSection({obraId,onImported}:{obraId:number|null;onImported?:()=>void}){
+export default function NfePreviewSection({obraId,onImported,external}:{obraId:number|null;onImported?:()=>void;external?:{name:string;base64:string;token:number}|null}){
   const input=useRef<HTMLInputElement>(null)
   const [preview,setPreview]=useState<NfePreview|null>(null)
   const [fileName,setFileName]=useState('')
@@ -104,21 +104,32 @@ export default function NfePreviewSection({obraId,onImported}:{obraId:number|nul
     finally{lock.current=false;setBusy(false)}
   }
   const read=async(file:File|undefined)=>{
-    if(!file||busy||lock.current)return
+    if(!file)return
+    if(!/\.xml$/i.test(file.name)||!file.size||file.size>MAX_NFE_BYTES){setError('Selecione um XML de NF-e de até 8 MB.');if(input.current)input.current.value='';return}
+    await load(file.name,new Uint8Array(await file.arrayBuffer()))
+  }
+  // Nota trazida da SEFAZ pela busca automática: entra no mesmo fluxo de conferência do arquivo escolhido à mão.
+  useEffect(()=>{
+    if(!external||!obraId)return
+    const raw=atob(external.base64),bytes=new Uint8Array(raw.length)
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+    void load(external.name,bytes)
+  },[external?.token])
+  const load=async(name:string,bytes:Uint8Array)=>{
+    if(busy||lock.current)return
     lock.current=true;setBusy(true);setError('')
     // A new file invalidates the entire previous authorization/draft, even when parsing fails.
     setDraft(null);setPreview(null);setXmlBase64('');setFileName('');setRecognition(null);setRecognitionError('');setReview(null);setPage(0)
     try{
-      if(!/\.xml$/i.test(file.name)||!file.size||file.size>MAX_NFE_BYTES)throw new Error('Selecione um XML de NF-e de até 8 MB.')
-      const bytes=new Uint8Array(await file.arrayBuffer())
+      if(!bytes.length||bytes.length>MAX_NFE_BYTES)throw new Error('Selecione um XML de NF-e de até 8 MB.')
       const data=parseNfePreview(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
       let raw='';for(let start=0;start<bytes.length;start+=8192)raw+=String.fromCharCode(...bytes.subarray(start,start+8192))
       const source=btoa(raw)
-      setXmlBase64(source);setPreview(data);setFileName(file.name);await recognize(source)
+      setXmlBase64(source);setPreview(data);setFileName(name);await recognize(source)
     }catch(e){setError(e instanceof Error?e.message:'Não foi possível ler o XML.')}
     finally{lock.current=false;setBusy(false);if(input.current)input.current.value=''}
   }
-  return <Card style={{marginTop:14}}>
+  return <Card style={{marginTop:14}} id="importar-xml">
     <div className="card-header"><div><div className="help-heading"><h2>Importar nota fiscal (XML)</h2><HelpTip label="Sobre a importação de XML" text="Confira a nota e os vínculos do catálogo antes de escolher os destinos e revisar o lançamento."/></div><p>Leia o XML, confira os materiais, escolha obra, etapa e subetapa e confirme para lançar no estoque e no financeiro. Nada é gravado antes da sua confirmação.</p></div><Button type="button" variant="secondary" icon={<FilePlus size={16}/>} disabled={!obraId||busy} onClick={()=>input.current?.click()}>{busy?'Lendo XML...':'Selecionar XML'}</Button></div>
     <input ref={input} type="file" accept=".xml,application/xml,text/xml" hidden onChange={e=>void read(e.target.files?.[0])}/>
     <div className="card-body">
