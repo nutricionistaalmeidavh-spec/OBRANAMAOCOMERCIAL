@@ -84,6 +84,8 @@ jobs:
         run: npx playwright install --with-deps webkit
       - name: Build production web assets for P0 browser benchmark
         run: npm run build
+      - name: Test premium renderer in Chromium with local SQLite and R2
+        run: node scripts/qa-premium-browser.mjs
       - name: Measure P0 login, navigation and delayed data with Chromium and WebKit
         run: node scripts/qa-p0-navigation-performance.mjs
       - name: Run capability-gated P2 release QA

@@ -1,3 +1,5 @@
+import {executePremiumOperation} from '../cloudflare/premium-operation-service.mjs';
+import {executePremiumDocumentOperation,isPremiumDocumentOperation} from '../cloudflare/premium-document-service.mjs';
 import {exerciseP2} from './premium-p2-fixture';
 import {PremiumTenant, premiumTenantOperation, premiumReadOperation} from '../cloudflare/premium-tenant';
 import {mutateWebAccess} from '../backend/license-service';
@@ -21,6 +23,18 @@ export class QaTenant{
       }
       initializeOperationalSchema(port);
       if(new URL(request.url).pathname==='/p2')return json(await exerciseP2(this.ctx.storage,this.env.FILES));
+      if(new URL(request.url).pathname==='/browser'){
+        const scope={role:'admin',principal:true,actorId:'browser-qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,['view','create','edit','delete','approve']]))};
+        const operation=(input:any)=>isPremiumDocumentOperation(input)?executePremiumDocumentOperation(this.ctx.storage,this.env.FILES,companyId,input,scope,{allowWrites:true}):executePremiumOperation(this.ctx.storage,input,scope,{allowWrites:true});
+        if(!port.rows('SELECT COUNT(*) AS total FROM empresas')[0].total){
+          const company=await operation({method:'POST',path:'/api/v1/empresas',body:{razao_social:'Construtora Horizonte QA'},requestId:'browser-company'});
+          const work=await operation({method:'POST',path:'/api/v1/obras',body:{empresa_id:company.id,nome:'Residencial Primavera QA'},requestId:'browser-work'});
+          await operation({method:'POST',path:'/api/v1/frentes_obra',body:{obra_id:work.id,nome:'Hidráulica'},requestId:'browser-front'});
+          await operation({method:'POST',path:'/api/v1/tarefas_obra',body:{obra_id:work.id,titulo:'Conferir tubulação QA',status:'aberta',prioridade:'normal'},requestId:'browser-task'});
+          await operation({method:'POST',path:'/api/v1/contas',body:{empresa_id:company.id,obra_id:work.id,tipo:'pagar',descricao:'Material QA',competencia:'2026-12',vencimento:'2026-12-30',valor_centavos:10000,status:'pendente'},requestId:'browser-account'});
+        }
+        return json(await operation(body.input));
+      }
       const repo=new LanRepositoryCore(durableRepositoryConnection(this.ctx.storage));
       const initialCount=repo.list('empresas').length;
       const a=port.transaction(()=>repo.save('empresas',{razao_social:'Empresa '+companyId}));
@@ -86,6 +100,13 @@ async function licenseCheck(env:any){
 export default {async fetch(request:Request,env:any){
   const path=new URL(request.url).pathname;
   if(path==='/health')return json({ok:true});
+  // Exclusively local QA config. Production Worker does not import this module.
+  if(path==='/browser/status')return json({authorized:true,pilotEnabled:true,pilotReadAllowed:true,operationalReady:true,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,'central-active']))});
+  if(path==='/browser/transport'&&request.method==='POST'){
+    const input=await request.json();
+    const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('browser-fixture'));
+    return stub.fetch(new Request('https://qa.internal/browser',{method:'POST',body:JSON.stringify({companyId:'company-browser',input})}));
+  }
   if(path==='/license-check')try{return await licenseCheck(env)}catch(error){return json({error:String(error)},500)}
   if(path==='/revoke/company-a'){
     await mutateWebAccess('license-company-a','company-a',{enabled:false,expiresAt:null},{source:'manual',userId:'general-panel',email:'qa@example.test'},{DB:env.DB});
