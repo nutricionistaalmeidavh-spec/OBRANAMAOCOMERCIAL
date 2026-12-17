@@ -26,7 +26,7 @@ try {
     for(const seed of ready){ordered.push(seed);remaining.delete(seed.table)}
   }
   const schema={version:result.version,entries,seeds:ordered};
-  schema.hash=createHash('sha256').update(JSON.stringify(schema)).digest('hex');
+  schema.hash=createHash('sha256').update(JSON.stringify({version:result.version,entries})).digest('hex');
   writeFileSync(new URL('../cloudflare/premium-schema.generated.json',import.meta.url),JSON.stringify(schema,null,2)+'\n');
   console.log('Schema LAN validado:',schema.version,entries.length,schema.hash);
 } finally {db.close()}
