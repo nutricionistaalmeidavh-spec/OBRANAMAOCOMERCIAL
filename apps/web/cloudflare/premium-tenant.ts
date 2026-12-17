@@ -25,11 +25,18 @@ export class PremiumTenant {
     const [row]=this.port().rows('SELECT company_id FROM premium_tenant WHERE singleton=1');
     return String(row?.company_id||'');
   }
+  private backupInFlight:Promise<any>|null=null;
   private async backup(companyId:string){
+    if(this.backupInFlight)return this.backupInFlight;
+    const task=this.performBackup(companyId);
+    this.backupInFlight=task;
+    try{return await task}finally{if(this.backupInFlight===task)this.backupInFlight=null}
+  }
+  private async performBackup(companyId:string){
     if(!this.env.FILES)throw Error('R2 indisponível');
     try{
       const result=await writePremiumBackup(this.port(),this.env.FILES,companyId);
-      await this.state.storage.put('backupHealth',{lastSuccessAt:new Date().toISOString(),backup:result,lastError:null});
+      await this.state.storage.put('backupHealth',{lastSuccessAt:new Date().toISOString(),backup:result,lastError:result.retentionPending?'retention_pending':null});
       console.info('[premium-backup] completed',{schemaVersion:result.schemaVersion,bytes:result.bytes});
       return result;
     }catch(error){

@@ -1,7 +1,7 @@
 import schema from './premium-schema.generated.json' with {type:'json'};
 const quote=name=>{if(!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name))throw Error('Identificador inválido');return '"'+name+'"'};
 const tables=schema.entries.filter(x=>x.type==='table').map(x=>x.name);
-const maxRows=5000,maxBytes=2*1024*1024;
+const maxRows=20000,maxBytes=8*1024*1024;
 const byteSize=value=>new TextEncoder().encode(JSON.stringify(value)).length;
 const columns=(port,name)=>port.rows('PRAGMA table_info('+quote(name)+')').map(row=>row.name);
 function scalar(value){
