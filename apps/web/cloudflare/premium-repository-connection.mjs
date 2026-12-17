@@ -20,3 +20,27 @@ export function durableRepositoryConnection(storage){
     }};
   }};
 }
+
+// Adapt legacy synchronous service BEGIN/COMMIT/ROLLBACK to one workerd
+// transactionSync. A caught rollback poisons the outer transaction: partial
+// writes cannot be committed by a later successful return.
+export function withDurableRepositoryTransaction(storage,callback){
+  return storage.transactionSync(()=>{
+    const connection=durableRepositoryConnection(storage);
+    let opened=false,rolledBack=false;
+    connection.exec=command=>{
+      const sql=String(command).trim().replace(/;$/,'').trim().toUpperCase();
+      if(sql==='BEGIN IMMEDIATE'||sql==='BEGIN'||sql==='BEGIN TRANSACTION'){
+        if(opened||rolledBack)throw Error('Transação interna incompatível');
+        opened=true;return;
+      }
+      if(sql==='COMMIT'){if(!opened||rolledBack)throw Error('Commit interno inválido');opened=false;return}
+      if(sql==='ROLLBACK'){rolledBack=true;opened=false;return}
+      throw Error('Comando transacional não permitido no adaptador');
+    };
+    const result=callback(connection);
+    if(result&&typeof result.then==='function')throw Error('Operação transacional deve ser síncrona');
+    if(opened||rolledBack)throw Error('Operação interna não confirmou a transação');
+    return result;
+  });
+}

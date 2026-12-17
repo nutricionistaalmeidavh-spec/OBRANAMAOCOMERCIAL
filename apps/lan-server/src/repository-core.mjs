@@ -1,6 +1,6 @@
 import { validateCoreOperationOwnership } from './domain-integrity.mjs'
 
-const TABLE_FIELDS = {
+export const TABLE_FIELDS = {
   empresas: new Set(['razao_social', 'nome_fantasia', 'cnpj', 'telefone', 'email', 'endereco', 'observacoes', 'status', 'politica_recibos']),
   clientes: new Set(['empresa_id', 'nome', 'documento', 'telefone', 'email', 'observacoes']),
   obras: new Set(['empresa_id', 'cliente_id', 'nome', 'codigo', 'endereco', 'responsavel', 'valor_contratado_centavos', 'data_inicio', 'previsao_termino', 'status', 'percentual_fisico', 'observacoes']),

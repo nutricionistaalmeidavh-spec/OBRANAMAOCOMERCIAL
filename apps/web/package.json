@@ -65,7 +65,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-parallax-tilt": "^1.7.345",
-    "tailwind-merge": "^3.4.0"
+    "tailwind-merge": "^3.4.0",
+    "saxes": "5.0.1"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "^4.0.0"
