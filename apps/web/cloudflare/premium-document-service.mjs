@@ -1,3 +1,6 @@
+import {ADMISSION_DOCUMENTS} from '../../desktop/electron/services/admission-documents.mjs';
+import {validateAdmissionDocuments} from '../../desktop/electron/services/admission-policy.mjs';
+import {ConcurrencyService} from '../../lan-server/src/concurrency-service.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {createHash,randomUUID} from 'node:crypto';
 import {LanRepositoryCore} from '../../lan-server/src/repository-core.mjs';
@@ -22,7 +25,8 @@ export function parsePremiumDocumentOperation(input){
   const method=input?.method,path=input?.path,body=input?.body??{},query=input?.query??{};
   if(!body||typeof body!=='object'||Array.isArray(body)||!query||typeof query!=='object'||Array.isArray(query))fail('Corpo documental inválido');
   let action,id=null,kind;
-  if(method==='POST'&&path==='/api/v1/documents/upload'){action='create';kind='upload'}
+  if(method==='POST'&&path==='/api/v1/documents/admission-batch'){action='create';kind='admission'}
+  else if(method==='POST'&&path==='/api/v1/documents/upload'){action='create';kind='upload'}
   else if(method==='GET'&&path==='/api/v1/documents/pending-files'){action='view';kind='pending'}
   else if(typeof path==='string'){
     const m=path.match(/^\/api\/v1\/files\/(\d+)\/(content|recover)$/),d=path.match(/^\/api\/v1\/documents\/(\d+)$/),s=path.match(/^\/api\/v1\/documents\/(\d+)\/signed$/);
@@ -38,7 +42,7 @@ export function parsePremiumDocumentOperation(input){
 }
 export function isPremiumDocumentOperation(input){
   const path=input?.path;
-  return typeof path==='string'&&(path==='/api/v1/documents/upload'||path==='/api/v1/documents/pending-files'||/^\/api\/v1\/documents\/\d+\/signed$/.test(path)||/^\/api\/v1\/files\/\d+\/(content|recover)$/.test(path)||(input.method==='DELETE'&&/^\/api\/v1\/documents\/\d+$/.test(path)));
+  return typeof path==='string'&&(path==='/api/v1/documents/admission-batch'||path==='/api/v1/documents/upload'||path==='/api/v1/documents/pending-files'||/^\/api\/v1\/documents\/\d+\/signed$/.test(path)||/^\/api\/v1\/files\/\d+\/(content|recover)$/.test(path)||(input.method==='DELETE'&&/^\/api\/v1\/documents\/\d+$/.test(path)));
 }
 export async function executePremiumDocumentOperation(storage,bucket,companyId,input,scope,{allowWrites=false}={}){
   const op=parsePremiumDocumentOperation(input);assertPremiumPermission(op,scope,allowWrites);tenant(storage,companyId);
@@ -55,6 +59,34 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   }
   const existing=readIdempotentReceipt(repo.connection(),op,scope);
   if(existing.found)return existing.result;
+  if(op.kind==='admission'){
+    if(!scope.permissions?.rh?.includes('view'))fail('Permissão RH necessária',403);
+    const employeeId=idOf(op.body.funcionario_id),documents=op.body.documents;
+    if(!Array.isArray(documents)||documents.length<2||documents.length>7)fail('Lote admissional inválido');
+    const keys=documents.map(row=>row?.category),allowed=new Set(ADMISSION_DOCUMENTS.map(row=>row.key));
+    if(new Set(keys).size!==keys.length||!keys.includes('dossie_admissao')||keys.some(key=>key!=='dossie_admissao'&&!allowed.has(key)))fail('Categorias admissionais inválidas');
+    const employee=repo.get('funcionarios',employeeId);
+    if(!employee||employee.deleted_at||!validateAdmissionDocuments(employee,keys.filter(key=>key!=='dossie_admissao')).ok)fail('Cadastro admissional incompleto');
+    const staged=[];let total=0;
+    for(const document of documents){
+      const data=bytes(document.contentBase64);total+=data.length;if(total>12*1024*1024)fail('Dossiê excede limite',413);
+      let pdf;try{pdf=await PDFDocument.load(data,{updateMetadata:false})}catch{fail('PDF admissional inválido')}
+      if(!pdf.getPageCount()||pdf.getPageCount()>60)fail('PDF admissional fora do limite');
+      staged.push({document,metadata:await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId+':'+document.category)))});
+    }
+    return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
+      const current=new LanRepositoryCore(db),latest=current.get('funcionarios',employeeId);
+      if(!latest||latest.deleted_at)fail('Funcionário não encontrado',404);
+      new ConcurrencyService({db}).assertExpected('funcionarios',employeeId,op.body.expectedRevision,latest);
+      return {documents:staged.map(({document,metadata})=>{
+        const profile=current.list('empresa_documentos_admissionais',{empresa_id:latest.empresa_id,documento_key:document.category})[0];
+        if(profile?.ativo===0)fail('Documento inativo',409);
+        const version=Number(db.prepare('SELECT COALESCE(MAX(versao),0)+1 AS version FROM documentos WHERE funcionario_id=? AND categoria=?').get(employeeId,document.category).version);
+        const file=current.save('arquivos',{...metadata,nome_original:safeName(document.name),nome_armazenado:randomUUID()+'.pdf',extensao:'.pdf',mime_type:'application/pdf',origem:'gerado_admissional_web'});
+        return current.save('documentos',{arquivo_id:file.id,empresa_id:latest.empresa_id,obra_id:latest.obra_atual_id||null,funcionario_id:employeeId,categoria:document.category,titulo:String(document.title||document.category).slice(0,160),status_assinatura:'nao_assinado',versao:version});
+      })};
+    }));
+  }
   if(op.kind==='delete'){
     // Immutable R2 bytes remain available to existing verified backups. No
     // physical deletion until the retention/reference collector is implemented.

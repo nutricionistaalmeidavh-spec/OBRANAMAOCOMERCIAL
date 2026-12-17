@@ -8,7 +8,7 @@ const PRIVATE_HTML = ['sistema.html', 'gestao.html', 'obra.html', 'universidade.
 
 export default defineConfig({
   base: './',
-  resolve: { dedupe: ['react','react-dom','react-router','react-router-dom','lucide-react','recharts','saxes','pdf-lib','exceljs'] },
+  resolve: { dedupe: ['react','react-dom','react-router','react-router-dom','lucide-react','recharts','saxes','pdf-lib','exceljs','jszip'] },
   esbuild: { jsx: 'automatic' },
   plugins: [
     {

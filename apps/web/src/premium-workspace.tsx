@@ -8,6 +8,8 @@ import {createPremiumRendererBridge} from './premium-renderer-bridge';
 import {PremiumDocuments} from './premium-documents';
 import {PremiumRegistryImport} from './premium-registry-import';
 import {PremiumUniversalImport} from './premium-universal-import';
+import {createRhAdapters} from './premium-rh-adapters';
+import {PremiumTimePage} from './premium-time-page';
 import {toUpload,downloadBytes,exportBrowserSpreadsheet} from './premium-browser-files';
 import {centralWorkOverview} from '../../desktop/electron/services/works-overview-core.mjs';
 import {AREAS} from '../../desktop/electron/services/universal-import-areas.mjs';
@@ -16,6 +18,9 @@ import '../../desktop/src/styles/enhancements.css';
 import '../../desktop/src/modules/command-center/command-center.css';
 import './premium-workspace.css';
 const screens=[
+ {path:'/rh/funcionarios',label:'Funcionários',page:React.lazy(()=>import('../../desktop/src/pages/EmployeesPage'))},
+ {path:'/rh/admissoes',label:'Admissões',page:React.lazy(()=>import('../../desktop/src/pages/EmployeeRegistrationPage'))},
+ {path:'/rh/folha',label:'Folha',page:React.lazy(()=>import('../../desktop/src/pages/PayrollPage'))},
  {path:'/',label:'Painel',page:React.lazy(()=>import('../../desktop/src/modules/command-center/DashboardPage'))},
  {path:'/obras',label:'Obras',page:React.lazy(()=>import('../../desktop/src/pages/WorksPage'))},
  {path:'/orcamento',label:'Orçamento',page:React.lazy(()=>import('../../desktop/src/pages/BudgetPage'))},
@@ -57,7 +62,8 @@ function workspaceBridge(client:PremiumContractClient,status:any){
  };
  const template=async(area:string)=>{const config=(AREAS as Record<string,{fields:string[]}>)[area];if(!config)throw Error('Modelo não homologado.');return {path:downloadBytes('\ufeff'+config.fields.join(';')+'\r\n',area+'.csv','text/csv;charset=utf-8')}};
  const importAttachment=async(data:any)=>{const selected=await pickFile();if(!selected)return null;const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)},selected)};
- return {...base,
+ const rh=createRhAdapters(client,base,listAll,pickFile);
+ return {...base,...rh,
   obras:{...base.obras,overview:(id:number)=>centralWorkOverview({get:(table:string,record:number)=>client.get(table,record),list:listAll},moduleState,id)},
   product:{getEdition:async()=>{if(!['empreiteira','construtora'].includes(status.edition))throw Error('Edição não homologada.');return {edition:status.edition}}},
   importadorUniversal:{template},
@@ -66,7 +72,7 @@ function workspaceBridge(client:PremiumContractClient,status:any){
   compras:{...base.compras,stockExport:exportStock,moveStock:async(data:any)=>notifyStock(await base.compras.moveStock(data)),receiveMaterial:async(data:any)=>notifyStock(await base.compras.receiveMaterial(data)),receiveMany:async(data:any)=>notifyStock(await client.request('POST','/api/v1/procurement/receive-many',{body:data})),onStockChanged:(listener:(event:any)=>void)=>{listeners.add(listener);return()=>listeners.delete(listener)}},
   storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
   return {state:moduleState(module)};
- }},documentos:{...base.documentos,importForWork,open:downloadFile}};
+ }},documentos:{...base.documentos,importForWork,open:downloadFile,generate:rh.admission}};
 }
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.
@@ -85,5 +91,5 @@ export function PremiumWorkspace({client,onClose}:{client:PremiumContractClient;
  },[client]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status">Validando ambiente operacional…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><nav aria-label="Módulos Web">{screens.map(screen=><NavLink key={screen.path} end to={screen.path}>{screen.label}</NavLink>)}<NavLink to="/documentos">Documentos</NavLink><NavLink to="/importacao">Importar cadastros</NavLink><NavLink to="/importacao/universal">Importador universal</NavLink></nav><WorkContextBar/><ErrorBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/importacao" element={<PremiumRegistryImport client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ErrorBoundary></WorkContextProvider></MemoryRouter></div>
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><nav aria-label="Módulos Web">{screens.map(screen=><NavLink key={screen.path} end to={screen.path}>{screen.label}</NavLink>)}<NavLink to="/rh/ponto">Ponto</NavLink><NavLink to="/documentos">Documentos</NavLink><NavLink to="/importacao">Importar cadastros</NavLink><NavLink to="/importacao/universal">Importador universal</NavLink></nav><WorkContextBar/><ErrorBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/importacao" element={<PremiumRegistryImport client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ErrorBoundary></WorkContextProvider></MemoryRouter></div>
 }

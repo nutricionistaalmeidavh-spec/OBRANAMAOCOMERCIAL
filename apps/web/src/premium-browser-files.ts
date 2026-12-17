@@ -148,3 +148,25 @@ export async function exportBrowserSpreadsheet(payload:{format?:string;filename?
  }
  return {path:filename,rows:rows.length,format,canceled:false};
 }
+
+/** Render the actual shared admission templates as a portable PDF. HTML stays
+ * inert (template content is never mounted); styles are not executed. */
+export async function renderTemplatePdf(html:string,title:string){
+ const holder=document.createElement('template');holder.innerHTML=html;
+ holder.content.querySelectorAll('script,style,head,iframe,object,embed,link,meta,svg,video,audio,img').forEach(node=>node.remove());
+ const blocks:string[]=[];
+ const collect=(node:Node)=>{
+  if(node.nodeType===Node.TEXT_NODE){const value=node.textContent?.trim();if(value)blocks.push(value);return}
+  if(node.nodeType!==Node.ELEMENT_NODE&&node.nodeType!==Node.DOCUMENT_FRAGMENT_NODE)return;
+  const element=node as HTMLElement;
+  if(['H1','H2','H3','P','LI','TR'].includes(element.tagName)){
+   const value=element.tagName==='TR'?Array.from(element.children).map(child=>child.textContent?.trim()||'').join(' | '):element.textContent?.trim();
+   if(value)blocks.push(value);return;
+  }
+  if(element.classList?.contains('signature')||element.classList?.contains('sign'))blocks.push('________________________________________');
+  for(const child of Array.from(node.childNodes))collect(child);
+ };
+ collect(holder.content);
+ if(!blocks.length)throw Error('Modelo sem conteúdo textual.');
+ return buildReportPdf(title,['Documento'],blocks.map(text=>[text]));
+}
