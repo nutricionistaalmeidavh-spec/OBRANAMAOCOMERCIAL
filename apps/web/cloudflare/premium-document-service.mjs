@@ -1,3 +1,4 @@
+import {PDFDocument} from 'pdf-lib';
 import {createHash,randomUUID} from 'node:crypto';
 import {LanRepositoryCore} from '../../lan-server/src/repository-core.mjs';
 import {assertDocumentWork,saveDocumentWithLinks} from '../../lan-server/src/document-metadata-core.mjs';
@@ -75,6 +76,8 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     if(previous&&!op.body.replace)return {conflict:true,existingDocumentId:previous.id,version:previous.versao};
     const data=bytes(op.body.contentBase64);
     if(data.subarray(0,5).toString('ascii')!=='%PDF-')fail('Digitalização deve ser um PDF válido');
+    let pdf;try{pdf=await PDFDocument.load(data,{updateMetadata:false})}catch{fail('Digitalização PDF inválida ou criptografada')}
+    if(pdf.getPageCount()<1||pdf.getPageCount()>12)fail('Digitalização deve conter de 1 a 12 páginas');
     const metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
     return withDurableRepositoryTransaction(storage,db=>{
       const current=new LanRepositoryCore(db);

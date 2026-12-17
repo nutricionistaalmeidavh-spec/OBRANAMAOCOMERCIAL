@@ -105,8 +105,17 @@ export async function buildReportPdf(title:string,headers:string[],rows:unknown[
   headers.forEach((name,i)=>page.drawText(fit(name,bold,10,col-8),{x:margin+i*col,y:height-64,size:10,font:bold}));y=height-84;};
  header();
  for(const row of rows){if(y<margin+18){page=doc.addPage([width,height]);header()}
-  headers.forEach((_,i)=>page.drawText(fit(cleanText(row[i]),font,9,col-8),{x:margin+i*col,y,size:9,font}));
-  y-=18;
+  const cells=headers.map((_,i)=>{
+    let remaining=cleanText(row[i]),lines:string[]=[];
+    while(remaining.length){const line=fit(remaining,font,9,col-8);if(!line)throw Error('Coluna estreita demais.');lines.push(line);remaining=remaining.slice(line.length)}
+    return lines.length?lines:[''];
+  });
+  const heightLines=Math.max(...cells.map(cell=>cell.length));
+  for(let line=0;line<heightLines;line++){
+    if(y<margin+18){page=doc.addPage([width,height]);header()}
+    cells.forEach((cell,i)=>page.drawText(cell[line]||'',{x:margin+i*col,y,size:9,font}));y-=12;
+  }
+  y-=6;
  }
  const pages=doc.getPages();pages.forEach((p,i)=>p.drawText('Página '+(i+1)+' / '+pages.length,{x:margin,y:16,font,size:8}));
  return doc.save();

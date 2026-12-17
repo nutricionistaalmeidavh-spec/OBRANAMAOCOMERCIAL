@@ -1,3 +1,4 @@
+import {PDFDocument} from 'pdf-lib';
 import {executePremiumDocumentOperation} from '../cloudflare/premium-document-service.mjs';
 import {createHash} from 'node:crypto';
 import {executePremiumOperation} from '../cloudflare/premium-operation-service.mjs';
@@ -97,8 +98,8 @@ export async function exerciseP2(storage:any,bucket:any){
   const recoveryReplay=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
   assert(recovery.id===recoveryReplay.id&&recovery.hash===hash,'recuperação não idempotente');
   const original=await docCall('POST','documents/upload',{file:{name:'ficha.txt',mimeType:'text/plain',contentBase64:btoa('original')},document:{empresa_id:a.id,obra_id:work.id,funcionario_id:employee.id,titulo:'Ficha QA',categoria:'rh',status_assinatura:'nao_assinado'}},{},'qa-signed-original');
-  // Minimal PDF header is transport data; PDF generation itself is tested in browser.
-  const signedContent=btoa('%PDF-1.4\nQA');
+  const signedPdf=await PDFDocument.create();signedPdf.addPage();
+  const signedContent=Buffer.from(await signedPdf.save()).toString('base64');
   const signed=await docCall('POST','documents/'+original.document.id+'/signed',{contentBase64:signedContent,replace:false},{},'qa-signed-version-1');
   assert(signed.version===1&&signed.document.documento_origem_id===original.document.id,'vínculo da digitalização inválido');
   const signedConflict=await docCall('POST','documents/'+original.document.id+'/signed',{contentBase64:signedContent,replace:false},{},'qa-signed-version-2');
