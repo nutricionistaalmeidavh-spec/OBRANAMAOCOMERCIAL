@@ -2,6 +2,7 @@ import { durableSqlitePort, initializeTenant } from '../../../packages/domain-co
 import { initializeOperationalSchema } from './premium-operational-schema.mjs';
 import { writePremiumBackup, restorePremiumBackupToEmpty } from './premium-backup.mjs';
 import { effectiveWebAccess } from '../backend/web-premium-entitlement';
+import {readPremiumData,PremiumReadError} from './premium-read-service.mjs';
 type State={storage:any};
 type Namespace={idFromName(name:string):unknown;get(id:unknown):{fetch(request:Request):Promise<Response>}};
 type Env={WEB_PREMIUM_PILOT_ENABLED?:unknown;PREMIUM_TENANTS?:Namespace;DB?:D1Database;FILES?:R2Bucket};
@@ -50,8 +51,8 @@ export class PremiumTenant {
   }
   async fetch(request:Request){
     const path=new URL(request.url).pathname;
-    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check'].includes(path))return json({error:'not_found'},404);
-    const body=await request.json().catch(()=>null) as {companyId?:unknown;backupId?:unknown}|null;
+    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/data'].includes(path))return json({error:'not_found'},404);
+    const body=await request.json().catch(()=>null) as {companyId?:unknown;backupId?:unknown;input?:unknown;scope?:unknown}|null;
     if(!validCompany(body?.companyId))return json({error:'invalid_company'},400);
     const companyId=body.companyId;
     try{
@@ -71,6 +72,11 @@ export class PremiumTenant {
         finally{await this.state.storage.deleteAll()}
       }
       if(this.companyId()!==companyId)return json({error:'tenant_mismatch'},403);
+      if(path==='/data'){
+        if(!this.env.DB)return json({error:'premium_authority_unavailable'},503);
+        try{return json(readPremiumData(this.state.storage,body.input,body.scope))}
+        catch(error){if(error instanceof PremiumReadError)return json({error:error.message},error.status);throw error}
+      }
       if(path==='/health')return json({provisioned:true,backup:await this.state.storage.get('backupHealth')||null});
       return json({backup:await this.backup(companyId)});
     }catch(error){console.warn('[premium-tenant] operation failed',{operation:path});return json({error:path==='/initialize'?'tenant_initialization_failed':'premium_operation_failed'},409)}
@@ -87,4 +93,12 @@ export async function premiumTenantOperation(env:Env,companyId:string,operation:
   const name=operation==='restore-check'?'restore:'+companyId+':'+crypto.randomUUID():'company:'+companyId;
   const stub=env.PREMIUM_TENANTS.get(env.PREMIUM_TENANTS.idFromName(name));
   return stub.fetch(new Request('https://premium.internal/'+operation,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({companyId,...(backupId===undefined?{}:{backupId})})}));
+}
+
+/** No arbitrary upstream URLs or methods. Only internal DO data dispatcher. */
+export async function premiumReadOperation(env:Env,companyId:string,input:unknown,scope:unknown){
+  if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.PREMIUM_TENANTS)return json({error:'premium_pilot_disabled'},503);
+  if(!validCompany(companyId))return json({error:'invalid_company'},400);
+  const stub=env.PREMIUM_TENANTS.get(env.PREMIUM_TENANTS.idFromName('company:'+companyId));
+  return stub.fetch(new Request('https://premium.internal/data',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({companyId,input,scope})}));
 }

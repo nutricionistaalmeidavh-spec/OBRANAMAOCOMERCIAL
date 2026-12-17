@@ -1,6 +1,6 @@
 import { webPremiumCapability } from '../../../packages/contracts/src/web-premium';
 import { effectiveWebAccess } from './web-premium-entitlement';
-import { provisionPremiumTenant, premiumTenantOperation } from '../cloudflare/premium-tenant';
+import { provisionPremiumTenant, premiumTenantOperation, premiumReadOperation } from '../cloudflare/premium-tenant';
 import { createCompanyRoutes } from './owner-companies';
 import { restrictForemanSnapshot } from './field-snapshot-rules';
 import { touchDesktopPresence, desktopSeenAt } from './desktop-presence';
@@ -226,39 +226,58 @@ async function premiumBrowserContext(user:{userId:string;email?:string},projectI
   if(!(platform.companyIds||[]).includes(member.companyId)||!(platform.projectIds||[]).includes(member.projectId))return null;
   const licenseId=String(company.licenseId||'');
   const license=licenseId&&licenseId!=='owner'?await getManagedLicense(licenseId):null;
-  return {member,enabled:effectiveWebAccess(license,member.companyId)};
+  // Until P4 maps canonical work identifiers, only the principal administrator
+  // may read the company-wide tenant. Other admin/foreman roles cannot inherit this scope.
+  const principal=!!norm(String(company.principalEmail||''))&&norm(String(company.principalEmail||''))===email&&member.role==='admin';
+  const access=await memberEntitlements(member);
+  const permissions=effectivePermissions({role:member.role,customPermissions:member.permissions,modules:access.modules,companyModules:access.modules,channels:access.channels,companyChannels:access.channels});
+  return {member,enabled:effectiveWebAccess(license,member.companyId),principal,permissions};
 }
 export const handler=router({
   'GET /api/v1/web-premium/status':[...secured,async(ctx)=>{
     const projectId=String(runtimeRequest()?.headers.get('x-obn-project')||'').trim();
     const scope=await premiumBrowserContext(ctx.user!,projectId);
     if(!scope)return error('Vínculo autenticado não autorizado.',403);
-    return json(webPremiumCapability(scope.enabled,(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS));
+    return json({...webPremiumCapability(scope.enabled,(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS),pilotReadAllowed:scope.enabled&&scope.principal});
   }],
   'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
-    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
     return provisionPremiumTenant(runtimeEnv() as any,scope.member.companyId);
+  }],
+  'POST /api/v1/web-premium/transport':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions});
+  }],
+  'POST /api/desktop/web-premium/transport':[async(ctx)=>{
+    const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
+    if(!session?.member||!session.device.projectId||session.member.status==='revoked')return error('Dispositivo não autorizado.',403);
+    const scope=await premiumBrowserContext({userId:String(session.device.userId||''),email:session.device.email},session.device.projectId);
+    if(!scope?.enabled||!scope.principal||scope.member.companyId!==session.device.companyId)return error('Web premium não autorizada.',403);
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions});
   }],
   'GET /api/v1/web-premium/health':[...secured,async(ctx)=>{
     const request=runtimeRequest(),scope=await premiumBrowserContext(ctx.user!,String(request?.headers.get('x-obn-project')||'').trim());
-    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
     return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'health');
   }],
   'POST /api/v1/web-premium/backup':[...secured,async(ctx)=>{
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
-    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
     return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'backup');
   }],
   'POST /api/v1/web-premium/restore-check':[...secured,async(ctx)=>{
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
-    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
     const backupId=String(asRecord(ctx.body).backupId||'');
     if(!/^[A-Za-z0-9_-]{20,120}$/.test(backupId))return error('Identificador inválido.',400);
     return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'restore-check',backupId);

@@ -290,6 +290,11 @@ class OnlineService {
     return token
   }
 
+  async premiumRead(input) {
+    if(input?.method!=='GET'||typeof input.path!=='string')throw new Error('Piloto Web somente leitura.')
+    return this.request('/api/desktop/web-premium/transport',{deviceToken:this.requireToken(),input})
+  }
+
   async session() {
     return this.request('/api/desktop/session', { deviceToken: this.requireToken() })
   }

@@ -130,7 +130,7 @@ interface Window { fluxoDre: {
     memberStatus(memberId:string,status:'active'|'revoked',projectId?:string):Promise<{member:{id:string;email:string;role:string;status:'active'|'revoked'}}>;
     companyDevices():Promise<{devices:Array<{id:string;name:string;platform?:string;email?:string;status:'active'|'revoked';lastSeenAt?:string;installationId?:string}>}>;
     revokeCompanyDevice(deviceId:string):Promise<{ok:boolean}>;
-    session():Promise<any>;disconnect():Promise<any>;syncPull(sinceRevision?:number):Promise<any>;syncPush(changes:any[]):Promise<any>;
+    session():Promise<any>;premiumRead(input:{method:'GET';path:string;query?:Record<string,string|number>}):Promise<unknown>;disconnect():Promise<any>;syncPull(sinceRevision?:number):Promise<any>;syncPush(changes:any[]):Promise<any>;
     publishMobileSummary(summary:any):Promise<any>;financeRead(view:string):Promise<any>;financeWrite(action:string,input:any):Promise<any>;
     publishFinanceReference(obligations:any[]):Promise<any>;aiAnalyze(input:any):Promise<any>;conflicts():Promise<any>;resolveConflict(conflictId:string,resolution:'accept_desktop'|'keep_mobile'):Promise<any>
   };
