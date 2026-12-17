@@ -215,7 +215,7 @@ export class LanRepositoryCore {
     return Object.fromEntries(Object.entries(data || {}).filter(([key]) => allowed.has(key)))
   }
 
-  list(table, filters = {}) {
+  list(table, filters = {}, page = null) {
     this.assertTable(table)
     const allowed = TABLE_FIELDS[table]
     const meta = TABLE_META[table]
@@ -227,7 +227,12 @@ export class LanRepositoryCore {
       values.push(value)
     }
     const select = table === 'contas' ? "contas.*,COALESCE((SELECT SUM(p.valor_centavos) FROM pagamentos_conta p WHERE p.conta_id=contas.id),0) AS pago_centavos" : '*'
-    return this.db.prepare(`SELECT ${select} FROM ${table} WHERE ${where.join(' AND ')} ORDER BY ${meta.order}`).all(...values)
+    let pagination = ''
+    if (page !== null) {
+      if (!Number.isSafeInteger(page.limit) || page.limit < 1 || page.limit > 501 || !Number.isSafeInteger(page.offset) || page.offset < 0) throw new Error('Paginação inválida.')
+      pagination = ' LIMIT ? OFFSET ?'; values.push(page.limit,page.offset)
+    }
+    return this.db.prepare(`SELECT ${select} FROM ${table} WHERE ${where.join(' AND ')} ORDER BY ${meta.order}${pagination}`).all(...values)
   }
 
   get(table, id) {
