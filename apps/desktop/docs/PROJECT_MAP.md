@@ -275,3 +275,14 @@ Ao adicionar ou mudar uma operação pública, mantenha sincronizados:
 A tela de ponto consolida os PDFs gerados em `Lotes RH/<competência>` na raiz gerenciada dos documentos, na sequência ficha e recibos de cada funcionário. Ela abre o PDF no visualizador do Windows para conferência e impressão. Os recibos dos dois modos leem os créditos da folha. A baixa por lançamento é opcional e registrada após confirmação explícita pela API de folha. No servidor, a operação usa POST /api/v1/rh/payroll/confirm-receipt-credits.
 
 Sincronização multiobra e RDO: a equipe, os conflitos e a junção manual usam o vínculo da obra selecionada. O coordenador reprocessa consumos pendentes no SQLite local ou pela rota autenticada LAN `POST /api/v1/field/rdo/retry-materials`. A migração SQLite conclui o backup antes de aplicar mudanças de esquema.
+
+## Adendo 2026-12-17 — captura de notas na SEFAZ
+
+- `electron/services/sefaz-dfe.cjs`: protocolo NFeDistribuicaoDFe (consulta por NSU e por chave) e evento 210210 (Ciência da Operação) assinado; funções puras.
+- `electron/services/sefaz-certificate.cjs`: leitura do certificado A1 (.pfx/.p12) com `node-forge`, CNPJ do titular e assinatura RSA-SHA1.
+- `electron/services/sefaz-transport.cjs`: HTTPS com TLS mútuo para o Ambiente Nacional.
+- `electron/services/nfe-capture-service.cjs`: configuração por empresa (certificado cifrado com `safeStorage` em `certificados/`, fora do SQLite), busca com espera de 1 hora após cStat 137/656, ciência automática, download do XML completo, lista e exportação mensal em ZIP para a contabilidade.
+- Migration `042_nfe_captura_sefaz.sql`: `nfe_captura_config`, `nfe_captura_documentos` (um registro por NSU) e `nfe_captura_notas` (uma linha por chave).
+- IPC `nfe-capture:*` e `window.fluxoDre.nfeCapture`; evento `nfe-capture:changed`. Busca automática agendada em `main.cjs` (verifica a cada 5 minutos; consulta a SEFAZ só quando o intervalo exigido passou).
+- Tela: `src/components/NfeCaptureSection.tsx` em Compras; "Importar" entrega o XML ao `NfePreviewSection` (prop `external`), que segue o fluxo de conferência existente.
+- Testes: `tests/nfe-captura-sefaz.test.ts`.

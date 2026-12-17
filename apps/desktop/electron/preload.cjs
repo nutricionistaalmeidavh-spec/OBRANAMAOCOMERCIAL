@@ -109,6 +109,16 @@ contextBridge.exposeInMainWorld('fluxoDre', {
     discard: (data) => call('scanner:discard', data),
     saveSigned: (data) => call('scanner:save-signed', data)
   },
+  nfeCapture: {
+    state: empresa_id => call('nfe-capture:state', { empresa_id }),
+    configure: data => call('nfe-capture:configure', data),
+    removeCertificate: empresa_id => call('nfe-capture:remove-certificate', { empresa_id }),
+    sync: empresa_id => call('nfe-capture:sync', { empresa_id }),
+    list: filters => call('nfe-capture:list', filters),
+    xml: id => call('nfe-capture:xml', { id }),
+    exportMonth: data => call('nfe-capture:export-month', data),
+    onChanged: listener => { const handler = (_event, data) => listener(data); ipcRenderer.on('nfe-capture:changed', handler); return () => ipcRenderer.removeListener('nfe-capture:changed', handler) }
+  },
   planejamento: { overview: (obra_id) => call('planning:overview', { obra_id }) }, campo: { materials:(rdoId,update)=>call('field:rdo-materials',{rdoId,update}), saveRdo: (data) => call('field:save-rdo', data) }, tarefas: entity('tarefas_obra'), compras: { ...entity('solicitacoes_compra'), notas: {
     list: obra_id => call('received-notes:list', { obra_id }),
     get: id => call('received-notes:get', { id }),
