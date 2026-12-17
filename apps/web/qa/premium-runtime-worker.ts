@@ -1,4 +1,5 @@
-import {PremiumTenant} from '../cloudflare/premium-tenant';
+import {PremiumTenant, premiumTenantOperation} from '../cloudflare/premium-tenant';
+import {mutateWebAccess} from '../backend/license-service';
 import {durableSqlitePort,initializeTenant} from '../../../packages/domain-core/sqlite-port.mjs';
 import {initializeOperationalSchema} from '../cloudflare/premium-operational-schema.mjs';
 import {durableRepositoryConnection} from '../cloudflare/premium-repository-connection.mjs';
@@ -38,9 +39,41 @@ export class QaTenant{
     }catch(error){return json({error:String(error)},500)}
   }
 }
+async function licenseCheck(env:any){
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS kv_records(collection TEXT NOT NULL,id TEXT NOT NULL,record_json TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(collection,id))"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS license_audit(id TEXT PRIMARY KEY,license_id TEXT,action TEXT,source TEXT,actor_user_id TEXT,actor_email TEXT,order_id TEXT,previous_version INTEGER,next_version INTEGER,details_json TEXT,created_at TEXT)"),
+    env.DB.prepare("CREATE TRIGGER IF NOT EXISTS deny_qa_audit BEFORE INSERT ON license_audit WHEN NEW.actor_email='deny@example.test' BEGIN SELECT RAISE(ABORT,'audit rejected'); END")
+  ]);
+  const stamp=new Date().toISOString(),actor={source:'manual' as const,userId:'general-panel',email:'qa@example.test'};
+  const baseline={status:'active',channels:['desktop','mobile'],modules:['finance','rdo'],advancedServer:true,version:1,code:'qa',createdAt:stamp,updatedAt:stamp};
+  for(const id of ['company-a','company-b']){
+    const licenseId='license-'+id;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO kv_records VALUES('companies',?,?,?,?)").bind(id,JSON.stringify({licenseId}),stamp,stamp),
+      env.DB.prepare("INSERT INTO kv_records VALUES('licenses',?,?,?,?)").bind(licenseId,JSON.stringify({...baseline,companyId:id}),stamp,stamp)
+    ]);
+    const result=await mutateWebAccess(licenseId,id,{enabled:true,expiresAt:null},actor,{DB:env.DB});
+    if(!result.webAccess?.enabled||JSON.stringify(result.channels)!==JSON.stringify(baseline.channels)||result.advancedServer!==true)throw Error('Base Desktop alterada');
+  }
+  let auditRejected=false,actorRejected=false;
+  try{await mutateWebAccess('license-company-a','company-a',{enabled:false,expiresAt:null},{...actor,email:'deny@example.test'},{DB:env.DB})}catch{auditRejected=true}
+  try{await mutateWebAccess('license-company-a','company-a',{enabled:false,expiresAt:null},{...actor,userId:'client'},{DB:env.DB})}catch{actorRejected=true}
+  const row=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id='license-company-a'").first();
+  const audit=await env.DB.prepare("SELECT count(*) AS total FROM license_audit").first();
+  if(!auditRejected||!actorRejected||JSON.parse(row.record_json).webAccess.enabled!==true||audit.total!==2)throw Error('Auditoria atômica não comprovada');
+  return json({licenseAtomic:true});
+}
 export default {async fetch(request:Request,env:any){
   const path=new URL(request.url).pathname;
   if(path==='/health')return json({ok:true});
+  if(path==='/license-check')try{return await licenseCheck(env)}catch(error){return json({error:String(error)},500)}
+  if(path==='/revoke/company-a'){
+    await mutateWebAccess('license-company-a','company-a',{enabled:false,expiresAt:null},{source:'manual',userId:'general-panel',email:'qa@example.test'},{DB:env.DB});
+    return json({revoked:true});
+  }
+  const op=path.match(/^\/ops\/(backup|health|restore-check)\/(company-[ab])$/);
+  if(op)return premiumTenantOperation(env,op[2],op[1] as 'backup'|'health'|'restore-check',new URL(request.url).searchParams.get('backupId')||undefined);
   const match=path.match(/^\/(initialize|exercise)\/(company-[ab])$/);
   if(!match)return json({error:'not_found'},404);
   const companyId=match[2],namespace=match[1]==='initialize'?env.PREMIUM_TENANTS:env.QA_TENANTS;
