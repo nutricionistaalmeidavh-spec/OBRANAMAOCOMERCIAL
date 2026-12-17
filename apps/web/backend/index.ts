@@ -1,3 +1,5 @@
+import { effectiveWebAccess } from './web-premium-entitlement';
+import { provisionPremiumTenant } from '../cloudflare/premium-tenant';
 import { createCompanyRoutes } from './owner-companies';
 import { restrictForemanSnapshot } from './field-snapshot-rules';
 import { touchDesktopPresence, desktopSeenAt } from './desktop-presence';
@@ -202,7 +204,33 @@ async function remoteSyncOwnerError(session:RemoteSyncSession):Promise<Response|
   return null;
 }
 
+// Premium is separate from the legacy mobile/desktop channels. Resolve only claimed membership.
+async function premiumBrowserContext(user:{userId:string;email?:string},projectId:string){
+  const email=norm(user.email);
+  if(!email||!projectId)return null;
+  const member=(await findAccess(email)).find(m=>m.projectId===projectId&&m.userId===user.userId&&m.status!=='revoked');
+  if(!member)return null;
+  const [project,company,platform]=await Promise.all([getProject(member.projectId),getCompany(member.companyId),getPlatformAccess(email)]);
+  if(!project||project.companyId!==member.companyId||!company||!platform||platform.status!=='active')return null;
+  if(!(platform.companyIds||[]).includes(member.companyId)||!(platform.projectIds||[]).includes(member.projectId))return null;
+  const licenseId=String(company.licenseId||'');
+  const license=licenseId&&licenseId!=='owner'?await getManagedLicense(licenseId):null;
+  return {member,enabled:effectiveWebAccess(license,member.companyId)};
+}
 export const handler=router({
+  'GET /api/v1/web-premium/status':[...secured,async(ctx)=>{
+    const projectId=String(runtimeRequest()?.headers.get('x-obn-project')||'').trim();
+    const scope=await premiumBrowserContext(ctx.user!,projectId);
+    if(!scope)return error('Vínculo autenticado não autorizado.',403);
+    return json({compatible:true,authorized:scope.enabled,pilotEnabled:false});
+  }],
+  'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    return provisionPremiumTenant(runtimeEnv() as any,scope.member.companyId);
+  }],
   'GET /api/portal/overview':[...secured,async(ctx)=>{
     if(!ctx.user)return error('Autenticação necessária.',401);
     const gate=await requireMember(ctx.user,['admin'],'mobile');
@@ -348,7 +376,7 @@ export const handler=router({
     await audit({...(session.member as Member),projectId},{userId:session.device.userId,email:session.device.email},'project_created_from_desktop',{name,localWorkId,deviceId:session.device.id});
     return json({project:{id:projectId,name,localWorkId},created:true},201);
   }],
-  'POST /api/desktop/session':[async(ctx)=>{const token=String(asRecord(ctx.body).deviceToken||''),session=await deviceContext(token);if(!session)return error('Dispositivo não autorizado, revogado ou sem licença Desktop.',403);const project=session.device.projectId?await getProject(session.device.projectId):null,company=session.device.companyId?await getCompany(session.device.companyId):null,storageTopology=session.device.companyId?await getCompanyStorageTopology(session.device.companyId):null,desktopStorage=session.member?.desktopStorage??(storageTopology&&storageTopology.mode!=='local-single'?desktopBindingForMember(storageTopology,session.access.channels):null);return json({authorized:true,needsClaim:!session.device.companyId,device:{id:session.device.id,name:session.device.name,status:session.device.status,lastSeenAt:session.device.lastSeenAt},user:{userId:session.device.userId,email:session.device.email},role:session.member?.role||'admin',company,project,access:session.access,storageTopology,desktopStorage})}],
+  'POST /api/desktop/session':[async(ctx)=>{const token=String(asRecord(ctx.body).deviceToken||''),session=await deviceContext(token);if(!session)return error('Dispositivo não autorizado, revogado ou sem licença Desktop.',403);const project=session.device.projectId?await getProject(session.device.projectId):null,company=session.device.companyId?await getCompany(session.device.companyId):null,storageTopology=session.device.companyId?await getCompanyStorageTopology(session.device.companyId):null,desktopStorage=session.member?.desktopStorage??(storageTopology&&storageTopology.mode!=='local-single'?desktopBindingForMember(storageTopology,session.access.channels):null);return json({authorized:true,needsClaim:!session.device.companyId,device:{id:session.device.id,name:session.device.name,status:session.device.status,lastSeenAt:session.device.lastSeenAt},user:{userId:session.device.userId,email:session.device.email},role:session.member?.role||'admin',company,project,access:session.access,webPremium:{compatible:true,authorized:!!session.member&&effectiveWebAccess(session.access.licenseId&&session.access.licenseId!=='owner'?await getManagedLicense(session.access.licenseId):null,String(session.device.companyId||''))},storageTopology,desktopStorage})}],
   'POST /api/desktop/bootstrap/claim':[async(ctx)=>{const body=asRecord(ctx.body),token=String(body.deviceToken||''),session=await deviceContext(token);if(!session)return error('Dispositivo não autorizado.',403);if(session.device.companyId)return error('Este Desktop já está vinculado a uma operação.',409);const companyName=String(body.companyName||'').trim(),projectName=String(body.projectName||'').trim(),customer=String(body.customer||'').trim();if(!companyName||!projectName)return error('Informe empresa e obra.',400);if(norm(session.device.email)!==ownerEmail()&&norm(companyName)===norm(ownerCompany()))return error('Nome reservado à operação Artisys.',409);const licenseId=String(session.access.licenseId||'');const lic=licenseId&&licenseId!=='owner'?await getLicense(licenseId):null;let companyId=lic?.companyId;if(companyId){const linked=await getCompany(companyId);if(!linked||!(String(linked.createdBy||'')===session.device.userId||(norm(String(linked.principalEmail||''))===norm(session.device.email)&&String(linked.licenseId||'')===lic?.id)))return error('Esta licença pertence a outra operação.',409)}else{const [created]=await db.add('companies',[{name:companyName,createdAt:now(),createdBy:session.device.userId,tenantVersion:1,financeWebAddon:false,attendanceTimesheetMode:'disabled',licenseId:licenseId||'owner',licensedModules:session.access.modules,licensedChannels:session.access.channels}]);companyId=created||undefined}if(!companyId)return error('Não foi possível criar a empresa.',500);const projectRecord:Project={companyId,name:projectName,customer:customer||undefined,createdAt:now(),createdBy:session.device.userId},[projectId]=await db.add('projects',[projectRecord as unknown as Record<string,unknown>]);if(!projectId)return error('Não foi possível criar a obra.',500);await upsertMember(projectId,companyId,{email:session.device.email,role:'admin',modules:session.access.modules,channels:session.access.channels});if(lic?.id)await db.update('licenses',[{id:lic.id,record:{...lic,companyId,claimedBy:session.device.userId,updatedAt:now()} as unknown as Record<string,unknown>}]);await db.update('devices',[{id:session.device.id,record:{...session.device,companyId,projectId,updatedAt:now()} as unknown as Record<string,unknown>}]);return json({ok:true,company:{id:companyId,name:companyName},project:{id:projectId,...projectRecord}} ,201)}],
   'POST /api/desktop/members/list':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await projectScoped(await deviceContext(String(body.deviceToken||'')),body.projectId);
