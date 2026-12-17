@@ -1,9 +1,10 @@
-import {PremiumTenant, premiumTenantOperation} from '../cloudflare/premium-tenant';
+import {PremiumTenant, premiumTenantOperation, premiumReadOperation} from '../cloudflare/premium-tenant';
 import {mutateWebAccess} from '../backend/license-service';
 import {durableSqlitePort,initializeTenant} from '../../../packages/domain-core/sqlite-port.mjs';
 import {initializeOperationalSchema} from '../cloudflare/premium-operational-schema.mjs';
 import {durableRepositoryConnection} from '../cloudflare/premium-repository-connection.mjs';
 import {LanRepositoryCore} from '../../lan-server/src/repository-core.mjs';
+import {readPremiumData} from '../cloudflare/premium-read-service.mjs';
 import {writePremiumBackup,restorePremiumBackupToEmpty,stagePremiumFile} from '../cloudflare/premium-backup.mjs';
 export {PremiumTenant};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
@@ -15,7 +16,7 @@ export class QaTenant{
       initializeTenant(port,companyId);
       if(new URL(request.url).pathname==='/restore'){
         const result=await restorePremiumBackupToEmpty(port,this.env.FILES,companyId,body.backupId);
-        return json({result,names:port.rows('SELECT razao_social FROM empresas ORDER BY id')});
+        return json({result,names:port.rows('SELECT razao_social FROM empresas ORDER BY id'),clients:port.rows('SELECT COUNT(*) AS total FROM clientes')[0].total,files:port.rows('SELECT COUNT(*) AS total FROM arquivos')[0].total});
       }
       initializeOperationalSchema(port);
       const repo=new LanRepositoryCore(durableRepositoryConnection(this.ctx.storage));
@@ -27,6 +28,21 @@ export class QaTenant{
       try{port.transaction(()=>repo.save('obras',{empresa_id:b.id,cliente_id:client.id,nome:'Inválida'}))}catch{foreignRejected=true}
       try{port.transaction(()=>{repo.save('obras',{empresa_id:a.id,cliente_id:client.id,nome:'Rollback'});throw Error('rollback')})}catch{rollback=repo.list('obras').length===0}
       const work=port.transaction(()=>repo.save('obras',{empresa_id:a.id,cliente_id:client.id,nome:'Obra QA'}));
+      const scope={role:'admin',principal:true,permissions:{core:['view'],planning:['view'],finance:['view']}};
+      const read=(path:string,query:Record<string,string|number>={})=>readPremiumData(this.ctx.storage,{method:'GET',path,query},scope);
+      const works=read('/api/v1/obras',{empresa_id:a.id,limit:20});
+      const planning=read('/api/v1/planning/overview',{obra_id:work.id});
+      const dashboard=read('/api/v1/finance/dashboard',{empresa_id:a.id,competencia:'2026-12'});
+      const dre=read('/api/v1/finance/dre',{empresa_id:a.id,ano:'2026'});
+      const readParity=works.length===1&&works[0].id===work.id&&planning.budget_centavos===0&&dashboard.contratos_ativos===1&&Array.isArray(dre);
+      let readDenied=false;try{readPremiumData(this.ctx.storage,{method:'GET',path:'/api/v1/obras'},{...scope,principal:false})}catch{readDenied=true}
+      // Representative synthetic operational history; never real customers.
+      port.transaction(()=>{for(let i=0;i<10000;i++)port.run('INSERT INTO clientes(empresa_id,nome,observacoes) VALUES (?,?,?)',a.id,'Cliente '+i,'Histórico sintético de cadastro '+i)});
+      for(let i=0;i<32;i++){
+        const bytes=new TextEncoder().encode('anexo sintético '+companyId+' '+i);
+        const file=await stagePremiumFile(this.env.FILES,companyId,bytes);
+        port.run('INSERT INTO arquivos(nome_original,nome_armazenado,caminho,tamanho,hash) VALUES (?,?,?,?,?)','anexo-'+i+'.txt','anexo-'+companyId+'-'+i,file.caminho,file.tamanho,file.hash);
+      }
       const data=new TextEncoder().encode('arquivo sintético '+companyId);
       const file=await stagePremiumFile(this.env.FILES,companyId,data);
       port.run('INSERT INTO arquivos(nome_original,nome_armazenado,caminho,tamanho,hash) VALUES (?,?,?,?,?)','qa.txt','qa-'+companyId,file.caminho,file.tamanho,file.hash);
@@ -35,7 +51,7 @@ export class QaTenant{
       const response=await restored.fetch(new Request('https://qa.internal/restore',{method:'POST',body:JSON.stringify({companyId,backupId:backup.id})}));
       const result=await response.json() as any;
       if(!response.ok)throw Error('Restore QA: '+JSON.stringify(result));
-      return json({companyId,initialCount,foreignRejected,rollback,isolated:repo.list('obras',{empresa_id:b.id}).length===0&&repo.get('obras',work.id).nome==='Obra QA',backupVerified:result.names?.length===2&&result.names[0]?.razao_social==='Empresa '+companyId});
+      return json({companyId,initialCount,foreignRejected,rollback,readParity,readDenied,volumeVerified:result.clients===10001&&result.files===33,isolated:repo.list('obras',{empresa_id:b.id}).length===0&&repo.get('obras',work.id).nome==='Obra QA',backupVerified:result.names?.length===2&&result.names[0]?.razao_social==='Empresa '+companyId});
     }catch(error){return json({error:String(error)},500)}
   }
 }
@@ -72,6 +88,7 @@ export default {async fetch(request:Request,env:any){
     await mutateWebAccess('license-company-a','company-a',{enabled:false,expiresAt:null},{source:'manual',userId:'general-panel',email:'qa@example.test'},{DB:env.DB});
     return json({revoked:true});
   }
+  if(path==='/transport/company-a')return premiumReadOperation(env,'company-a',{method:'GET',path:'/api/v1/empresas'},{role:'admin',principal:true,permissions:{core:['view']}});
   const op=path.match(/^\/ops\/(backup|health|restore-check)\/(company-[ab])$/);
   if(op)return premiumTenantOperation(env,op[2],op[1] as 'backup'|'health'|'restore-check',new URL(request.url).searchParams.get('backupId')||undefined);
   const match=path.match(/^\/(initialize|exercise)\/(company-[ab])$/);

@@ -14,7 +14,7 @@ const child=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev
 let logs='';child.stdout.on('data',chunk=>{logs+=chunk});child.stderr.on('data',chunk=>{logs+=chunk});
 const base='http://127.0.0.1:'+port;
 async function call(path){
-  const res=await fetch(base+path,{signal:AbortSignal.timeout(12000)});
+  const res=await fetch(base+path,{signal:AbortSignal.timeout(60000)});
   const body=await res.json();
   assert.equal(res.status,200,JSON.stringify(body));
   return body;
@@ -39,14 +39,19 @@ try{
   assert.equal(result.rollback,true);
   assert.equal(result.isolated,true);
   assert.equal(result.backupVerified,true);
+  assert.equal(result.readParity,true);
+  assert.equal(result.readDenied,true);
+  assert.equal(result.volumeVerified,true);
   const other=await call('/exercise/company-b');
   assert.equal(other.companyId,'company-b');
   assert.equal(other.initialCount,0);
+  assert.deepEqual(await call('/transport/company-a'),[]);
   const actual=await call('/ops/backup/company-a');
   assert.equal((await call('/ops/health/company-a')).backup.backup.id,actual.backup.id);
   assert.equal((await call('/ops/restore-check/company-a?backupId='+actual.backup.id)).verified,true);
   assert.equal((await call('/revoke/company-a')).revoked,true);
   assert.equal((await fetch(base+'/ops/health/company-a')).status,403);
+  assert.equal((await fetch(base+'/transport/company-a')).status,403);
   console.log('PASS: workerd SQLite real, isolamento, CRUD LAN, rollback e backup R2 local');
 }catch(e){console.error(logs.slice(-15000));throw e}
 finally{child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(5000)]);if(child.exitCode===null)child.kill('SIGKILL');await rm(folder,{recursive:true,force:true})}
