@@ -111,6 +111,17 @@ export async function exerciseP2(storage:any,bucket:any){
   assert(importedBatch.imported===2&&post('import/registries',batchInput,'registry-import-p2').ids[0]===importedBatch.ids[0],'importação não idempotente');
   const beforeBatch=count('clientes');
   assert(rejects(()=>post('import/registries',{...batchInput,rows:[{nome:'Válido'},{nome:'',id:42}]}))&&count('clientes')===beforeBatch,'importação inválida deixou registros parciais');
+  const universal={area:'financeiro',companyId:a.id,sheet:'Dados',rows:[['descricao','valor'],['Importação universal QA','12,50']]};
+  const checked=post('import/universal/preview',universal);
+  assert(checked.importable===1&&checked.invalid===0,'prévia universal inválida');
+  const universalCount=count('contas');
+  const committed=post('import/universal/commit',universal,'universal-finance-qa');
+  assert(committed.imported===1&&post('import/universal/commit',universal,'universal-finance-qa').importacao_id===committed.importacao_id&&count('contas')===universalCount+1,'importação universal não atômica');
+  const malformed={...universal,rows:[['descricao','valor'],['Válido','10,00'],['Inválido','0']]};
+  assert(rejects(()=>post('import/universal/commit',malformed))&&count('contas')===universalCount+1,'importação inválida gravou linhas');
+  const stockImport={area:'estoque',companyId:a.id,sheet:'Estoque',rows:[['obra','descricao','unidade','quantidade','tipo'],['Obra P2','Material importado','un','2','entrada'],['Obra P2','Material importado','un','5','saida']]};
+  const stockCount=count('movimentacoes_estoque');
+  assert(rejects(()=>post('import/universal/commit',stockImport))&&count('movimentacoes_estoque')===stockCount,'importação estoque permitiu saldo negativo ou lote parcial');
   const deletion=create('clientes',{empresa_id:a.id,nome:'Cadastro descartável'});
   assert(op('DELETE','clientes/'+deletion.id,{}, {expectedRevision:deletion.revision}).ok,'exclusão falhou');
   assert(rejects(()=>get('clientes',deletion.id)),'registro removido voltou');

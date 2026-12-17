@@ -33,6 +33,7 @@ function fixture(dataRows: any[][]) {
   const source = readFileSync(resolve(here, '../electron/services/universal-import-service.cjs'), 'utf8')
   const mod = { exports: {} as any }
   const fakeRequire = (id: string): any => {
+    if (id === './universal-import-core.mjs') return localRequire(resolve(here,'../electron/services/universal-import-core.mjs'))
     if (id === './universal-import-areas.mjs') return localRequire('../electron/services/universal-import-areas.mjs')
     if (id === './domain-core.cjs') return localRequire('../electron/services/domain-core.cjs')
     if (id === 'electron') return { dialog: {} }

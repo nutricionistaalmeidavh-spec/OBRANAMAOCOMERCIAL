@@ -1,3 +1,4 @@
+import {runUniversalImport,universalAreas,validateUniversalImport} from './premium-universal-import.mjs';
 import {createHash} from 'node:crypto';
 import {LanRepositoryCore,TABLE_FIELDS} from '../../lan-server/src/repository-core.mjs';
 import {VersionedRepository} from '../../lan-server/src/versioned-repository.mjs';
@@ -104,6 +105,11 @@ export function parsePremiumOperation(input){
     if(!Array.isArray(body.items)||!body.items.length||body.items.length>100)fail('Recebimento em lote inválido');
     return {method,path,query,body,requestId,domain:'finance',action:'edit',receiveMany:true};
   }
+  if(method==='POST'&&['/api/v1/import/universal/preview','/api/v1/import/universal/commit'].includes(path)){
+    validateUniversalImport(body);const mode=path.endsWith('/preview')?'preview':'commit',domains=universalAreas[body.area];
+    const action=mode==='preview'?'view':'create';
+    return {method,path,query,body,requestId,domain:domains[0],action,universalImport:mode,service:{extra:domains.flatMap(domain=>mode==='preview'?[[domain,'view']]:[[domain,'view'],[domain,'create'],[domain,'edit']])}};
+  }
   if(method==='POST'&&path==='/api/v1/import/registries'){
     if(!Object.hasOwn(registryImportFields,body.table))fail('Área de importação inválida');
     return {method,path,query,body,requestId,domain:domainForTable(body.table),action:'create',registryImport:true};
@@ -199,7 +205,7 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
   return withDurableRepositoryTransaction(storage,db=>{
     const repo=new LanRepositoryCore(db);
     if(op.method==='GET')return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
-    return executeIdempotentReceipt(db,op,scope,()=>op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
+    return executeIdempotentReceipt(db,op,scope,()=>op.universalImport?runUniversalImport(repo,db,op.body,op.universalImport,services(repo,db),op.requestId):op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
   });
 }
 export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}
