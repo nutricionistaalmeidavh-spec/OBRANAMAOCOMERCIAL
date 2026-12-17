@@ -35,7 +35,7 @@ function workspaceBridge(client:PremiumContractClient,status:any){
  return {...base,storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
   if(!status.moduleStates||typeof status.moduleStates[module]!=='string')throw Error('Estado do módulo não homologado.');
   return {state:status.moduleStates[module]};
- }},documentos:{...base.documentos,importForWork},conflicts:{onRevisionConflict:()=>()=>{}}};
+ }},documentos:{...base.documentos,importForWork}};
 }
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.

@@ -6,8 +6,8 @@ export function PremiumRegistryImport({client}:{client:PremiumContractClient}){
  const [kind,setKind]=React.useState<RegistryKind>('clientes'),[company,setCompany]=React.useState(''),[companies,setCompanies]=React.useState<any[]>([]),[sheets,setSheets]=React.useState<Sheet[]>([]),[index,setIndex]=React.useState(0),[preview,setPreview]=React.useState<Record<string,unknown>[]|null>(null),[busy,setBusy]=React.useState(false),[message,setMessage]=React.useState(''),[error,setError]=React.useState('');
  const requestId=React.useRef(crypto.randomUUID());
  React.useEffect(()=>{let active=true;client.list('empresas',{limit:200}).then(rows=>{if(active)setCompanies(rows)}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[client]);
- React.useEffect(()=>{setPreview(null);setMessage('');requestId.current=crypto.randomUUID()},[kind,company,sheets,index]);
- const load=async(file:File)=>{setBusy(true);setError('');setSheets([]);try{setSheets(await readBrowserSpreadsheet(file));setIndex(0)}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
+ React.useEffect(()=>{setPreview(null);requestId.current=crypto.randomUUID()},[kind,company,sheets,index]);
+ const load=async(file:File)=>{setBusy(true);setMessage('');setError('');setSheets([]);try{setSheets(await readBrowserSpreadsheet(file));setIndex(0)}catch(e){setError((e as Error).message)}finally{setBusy(false)}};
  const check=()=>{setError('');try{setPreview(validateRegistryRows(kind,sheets[index]?.rows||[],Number(company)))}catch(e){setPreview(null);setError((e as Error).message)}};
  const commit=async()=>{if(!preview||busy)return;setBusy(true);setError('');try{
   const result=await client.request('POST','/api/v1/import/registries',{requestId:requestId.current,body:{table:kind,companyId:kind==='empresas'?null:Number(company),rows:preview}});
