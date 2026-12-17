@@ -1,5 +1,5 @@
 import { effectiveWebAccess } from './web-premium-entitlement';
-import { provisionPremiumTenant } from '../cloudflare/premium-tenant';
+import { provisionPremiumTenant, premiumTenantOperation } from '../cloudflare/premium-tenant';
 import { createCompanyRoutes } from './owner-companies';
 import { restrictForemanSnapshot } from './field-snapshot-rules';
 import { touchDesktopPresence, desktopSeenAt } from './desktop-presence';
@@ -240,6 +240,27 @@ export const handler=router({
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
     if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
     return provisionPremiumTenant(runtimeEnv() as any,scope.member.companyId);
+  }],
+  'GET /api/v1/web-premium/health':[...secured,async(ctx)=>{
+    const request=runtimeRequest(),scope=await premiumBrowserContext(ctx.user!,String(request?.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'health');
+  }],
+  'POST /api/v1/web-premium/backup':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'backup');
+  }],
+  'POST /api/v1/web-premium/restore-check':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||scope.member.role!=='admin')return error('Web premium não autorizada.',403);
+    const backupId=String(asRecord(ctx.body).backupId||'');
+    if(!/^[A-Za-z0-9_-]{20,120}$/.test(backupId))return error('Identificador inválido.',400);
+    return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'restore-check',backupId);
   }],
   'GET /api/portal/overview':[...secured,async(ctx)=>{
     if(!ctx.user)return error('Autenticação necessária.',401);
