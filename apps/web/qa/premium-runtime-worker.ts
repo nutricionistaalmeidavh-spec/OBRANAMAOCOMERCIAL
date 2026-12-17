@@ -20,7 +20,7 @@ export class QaTenant{
         return json({result,names:port.rows('SELECT razao_social FROM empresas ORDER BY id'),clients:port.rows('SELECT COUNT(*) AS total FROM clientes')[0].total,files:port.rows('SELECT COUNT(*) AS total FROM arquivos')[0].total});
       }
       initializeOperationalSchema(port);
-      if(new URL(request.url).pathname==='/p2')return json(exerciseP2(this.ctx.storage));
+      if(new URL(request.url).pathname==='/p2')return json(await exerciseP2(this.ctx.storage,this.env.FILES));
       const repo=new LanRepositoryCore(durableRepositoryConnection(this.ctx.storage));
       const initialCount=repo.list('empresas').length;
       const a=port.transaction(()=>repo.save('empresas',{razao_social:'Empresa '+companyId}));

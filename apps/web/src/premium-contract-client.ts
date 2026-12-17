@@ -12,5 +12,10 @@ export class PremiumContractClient extends LanContractClient {
     const input={method,path,query:Object.fromEntries(Object.entries(query||{}).filter(([,value])=>value!==undefined&&value!==null&&value!=='')),body,...(method==='GET'?{}:{requestId:requestId||bodyId||this.newId()})} as PremiumOperationInput;
     return this.transport.execute(input);
   }
-  override async requestBytes(){throw Error('Arquivos operacionais dependem do adaptador R2 homologado.')}
+  override async requestBytes(method:string,path:string){
+    if(method!=='GET'||!/^\/api\/v1\/files\/\d+\/content$/.test(path))throw Error('Rota de arquivo inválida');
+    const data=await this.transport.execute({method:'GET',path});
+    if(typeof data?.contentBase64!=='string')throw Error('Conteúdo do arquivo indisponível');
+    return Uint8Array.from(atob(data.contentBase64),char=>char.charCodeAt(0));
+  }
 }

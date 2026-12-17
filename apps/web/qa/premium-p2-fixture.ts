@@ -1,7 +1,9 @@
+import {executePremiumDocumentOperation} from '../cloudflare/premium-document-service.mjs';
+import {createHash} from 'node:crypto';
 import {executePremiumOperation} from '../cloudflare/premium-operation-service.mjs';
 import {durableSqlitePort} from '../../../packages/domain-core/sqlite-port.mjs';
 const assert=(value:unknown,message:string)=>{if(!value)throw Error(message)};
-export function exerciseP2(storage:any){
+export async function exerciseP2(storage:any,bucket:any){
   const permissions=Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,['view','create','edit','delete','approve']]));
   const scope={role:'admin',principal:true,actorId:'qa-admin',permissions};
   let sequence=0;
@@ -63,10 +65,41 @@ export function exerciseP2(storage:any){
   assert(preview.importable===1,'prévia bancária inválida');
   const confirm=post('finance/bank-imports/confirm',{...imported,previewHash:preview.previewHash});
   assert(confirm.imported===1,'extrato não importado');
+  // XML parser and canonical material matching run in workerd, with no paid AI/API.
+  const prefix='3526111234567800012355001000001234100001234';let sum=0,w=2;
+  for(let i=42;i>=0;i--){sum+=Number(prefix[i])*w;w=w===9?2:w+1}
+  const n=11-sum%11,access=prefix+String(n>=10?0:n);
+  const xml='<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe'+access+'"><ide><mod>55</mod><tpAmb>1</tpAmb><tpNF>1</tpNF><finNFe>1</finNFe><nNF>1234</nNF><serie>1</serie><dhEmi>2026-11-25T08:00:00-03:00</dhEmi></ide><emit><CNPJ>12345678000123</CNPJ><xNome>Fornecedor fictício</xNome></emit><dest><CNPJ>12345678000124</CNPJ></dest><det nItem="1"><prod><cProd>TB-100</cProd><xProd>TB PVC ESG DN100 6MT</xProd><CFOP>5102</CFOP><uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>15.00</vUnCom><vProd>30.00</vProd></prod></det><total><ICMSTot><vProd>30.00</vProd><vNF>30.00</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><chNFe>'+access+'</chNFe><cStat>100</cStat><nProt>12345</nProt></infProt></protNFe></nfeProc>';
+  const catalogItem=post('procurement/materials',{empresa_id:a.id,descricao:'Tubo PVC esgoto DN100 6 m',unidade:'un',atributos:{}});
+  const recognition=post('procurement/nfe-recognize',{obra_id:work.id,xml_base64:Buffer.from(xml).toString('base64')});
+  assert(recognition.fornecedor_id===supplier.id&&recognition.elegivel_compra===true&&recognition.itens[0].candidatos.some((row:any)=>row.material_id===catalogItem.id),'reconhecimento fiscal não reutilizou catálogo');
+  post('procurement/material-aliases',{empresa_id:a.id,fornecedor_id:supplier.id,material_id:catalogItem.id,codigo:'TB-100',unidade_comercial:'UN',descricao_origem:'TB PVC ESG DN100 6MT',fator_num:1,fator_den:1});
+  const recognized=post('procurement/nfe-recognize',{obra_id:work.id,xml_base64:Buffer.from(xml).toString('base64')});
+  assert(recognized.itens[0].status==='confirmado','equivalência fiscal não persistiu');
+  // Document upload, canonical RDO link, replay, download, deletion and recovery.
+  const docCall=(method:string,path:string,body:any={},query:any={},key?:string)=>executePremiumDocumentOperation(storage,bucket,'company-p2',{method,path:'/api/v1/'+path,body,query,requestId:key||'doc-'+String(++sequence).padStart(6,'0')},scope,{allowWrites:true});
+  const data=btoa('documento QA P2');
+  const upload={file:{name:'comprovante.txt',mimeType:'text/plain',contentBase64:data},document:{empresa_id:a.id,obra_id:work.id,rdo_id:rdo.id,frente_id:front.id,titulo:'Comprovante QA',categoria:'rdo'}};
+  const savedDoc=await docCall('POST','documents/upload',upload,{},'qa-document-upload');
+  const sameDoc=await docCall('POST','documents/upload',upload,{},'qa-document-upload');
+  assert(savedDoc.document.id===sameDoc.document.id&&count('documentos')===1&&count('rdo_anexos')===1,'documento/vínculo duplicado');
+  const downloaded=await docCall('GET','files/'+savedDoc.file.id+'/content');
+  assert(downloaded.contentBase64===data,'download R2 divergiu');
+  const removed=await docCall('DELETE','documents/'+savedDoc.document.id,{}, {delete_physical:1});
+  assert(removed.ok&&removed.physicalRetained&&count('rdo_anexos')===0,'exclusão documental não removeu vínculo');
+  // Recovery must not create a different file and replay remains valid.
+  const storagePort=durableSqlitePort(storage);
+  const hash=createHash('sha256').update(Buffer.from(data,'base64')).digest('hex');
+  storagePort.run('INSERT INTO arquivos(nome_original,nome_armazenado,caminho,tamanho,hash) VALUES (?,?,?,?,?)','hist.txt','hist-p2','missing://file/p2',15,hash);
+  const pending=await docCall('GET','documents/pending-files');
+  assert(pending.length===1,'pendência histórica não listada');
+  const recovery=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
+  const recoveryReplay=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
+  assert(recovery.id===recoveryReplay.id&&recovery.hash===hash,'recuperação não idempotente');
   const deletion=create('clientes',{empresa_id:a.id,nome:'Cadastro descartável'});
   assert(op('DELETE','clientes/'+deletion.id,{}, {expectedRevision:deletion.revision}).ok,'exclusão falhou');
   assert(rejects(()=>get('clientes',deletion.id)),'registro removido voltou');
   assert(rejects(()=>executePremiumOperation(storage,{method:'POST',path:'/api/v1/empresas',body:{razao_social:'Não autorizado'},requestId:'blocked-qa'},scope), 'premium_write_disabled'),'escrita fora de QA aceita');
   assert(durableSqlitePort(storage).rows('PRAGMA foreign_key_check').length===0,'vínculos SQL inválidos');
-  return {crud:true,revision:true,idempotency:true,finance:true,procurement:true,contracts:true,measurement:true,payroll:true,time:true,rdo:true,bank:true,receipts:count('premium_operation_receipts')};
+  return {crud:true,revision:true,idempotency:true,finance:true,procurement:true,contracts:true,measurement:true,payroll:true,time:true,rdo:true,bank:true,nfe:true,documents:true,receipts:count('premium_operation_receipts')};
 }

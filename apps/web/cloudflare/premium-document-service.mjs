@@ -3,7 +3,7 @@ import {LanRepositoryCore} from '../../lan-server/src/repository-core.mjs';
 import {assertDocumentWork,saveDocumentWithLinks} from '../../lan-server/src/document-metadata-core.mjs';
 import {withDurableRepositoryTransaction,durableRepositoryConnection} from './premium-repository-connection.mjs';
 import {stagePremiumFile} from './premium-backup.mjs';
-import {PremiumOperationError,assertPremiumPermission,executeIdempotentReceipt} from './premium-operation-service.mjs';
+import {PremiumOperationError,assertPremiumPermission,executeIdempotentReceipt,readIdempotentReceipt} from './premium-operation-service.mjs';
 const maxFile=4*1024*1024;
 const fail=(message,status=400,code='invalid_document')=>{throw new PremiumOperationError(message,status,code)};
 const safeName=value=>String(value||'arquivo').replace(/[<>:"/\\|?*\x00-\x1F]/g,'-').replace(/[. ]+$/g,'').slice(0,120)||'arquivo';
@@ -52,6 +52,8 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     if(hash(data)!==file.hash)fail('Checksum do arquivo divergente',409);
     return {file,contentBase64:data.toString('base64')};
   }
+  const existing=readIdempotentReceipt(repo.connection(),op,scope);
+  if(existing.found)return existing.result;
   if(op.kind==='delete'){
     // Immutable R2 bytes remain available to existing verified backups. No
     // physical deletion until the retention/reference collector is implemented.
