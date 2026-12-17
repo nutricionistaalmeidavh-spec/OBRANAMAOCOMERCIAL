@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createServer} from 'node:net';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {setTimeout as sleep} from 'node:timers/promises';
+const server=createServer();
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const port=server.address().port;
+await new Promise(resolve=>server.close(resolve));
+const folder=await mkdtemp(join(tmpdir(),'obra-premium-'));
+const child=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev','--local','--ip','127.0.0.1','--port',String(port),'--persist-to',folder,'--config','wrangler.premium-qa.jsonc'],{stdio:['ignore','pipe','pipe'],env:{...process.env,WRANGLER_SEND_METRICS:'false'}});
+let logs='';child.stdout.on('data',chunk=>{logs+=chunk});child.stderr.on('data',chunk=>{logs+=chunk});
+const base='http://127.0.0.1:'+port;
+async function call(path){
+  const res=await fetch(base+path,{signal:AbortSignal.timeout(12000)});
+  const body=await res.json();
+  assert.equal(res.status,200,JSON.stringify(body));
+  return body;
+}
+try{
+  let ready=false;
+  for(let i=0;i<60;i++){
+    if(child.exitCode!==null)throw Error('Wrangler terminou: '+child.exitCode);
+    try{ready=(await fetch(base+'/health',{signal:AbortSignal.timeout(1000)})).ok}catch{}
+    if(ready)break;await sleep(1000);
+  }
+  assert.equal(ready,true,'workerd local não iniciou');
+  const a=await call('/initialize/company-a'),b=await call('/initialize/company-b');
+  assert.equal(a.companyId,'company-a');assert.equal(b.companyId,'company-b');
+  assert.ok(a.operational.version>=51);
+  assert.equal(a.operational.hash,b.operational.hash);
+  assert.deepEqual(await call('/initialize/company-a'),a);
+  const result=await call('/exercise/company-a');
+  assert.equal(result.companyId,'company-a');
+  assert.equal(result.foreignRejected,true);
+  assert.equal(result.rollback,true);
+  assert.equal(result.isolated,true);
+  assert.equal(result.backupVerified,true);
+  const other=await call('/exercise/company-b');
+  assert.equal(other.companyId,'company-b');
+  assert.equal(other.initialCount,0);
+  console.log('PASS: workerd SQLite real, isolamento, CRUD LAN, rollback e backup R2 local');
+}catch(e){console.error(logs.slice(-15000));throw e}
+finally{child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(5000)]);if(child.exitCode===null)child.kill('SIGKILL');await rm(folder,{recursive:true,force:true})}
