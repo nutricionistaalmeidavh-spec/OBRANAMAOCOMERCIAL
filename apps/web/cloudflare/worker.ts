@@ -1,3 +1,4 @@
+export { PremiumTenant } from './premium-tenant';
 import { retiredUniversityResponse } from './university-availability';
 import { handler } from '../backend/index';
 import { drainLicenseDeliveries } from '../backend/license-delivery';
