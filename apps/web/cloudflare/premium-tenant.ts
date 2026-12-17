@@ -2,6 +2,7 @@ import { durableSqlitePort, initializeTenant } from '../../../packages/domain-co
 import { initializeOperationalSchema } from './premium-operational-schema.mjs';
 import { writePremiumBackup, restorePremiumBackupToEmpty } from './premium-backup.mjs';
 import { effectiveWebAccess } from '../backend/web-premium-entitlement';
+import {executePremiumOperation,PremiumOperationError} from './premium-operation-service.mjs';
 import {readPremiumData,PremiumReadError} from './premium-read-service.mjs';
 type State={storage:any};
 type Namespace={idFromName(name:string):unknown;get(id:unknown):{fetch(request:Request):Promise<Response>}};
@@ -81,8 +82,13 @@ export class PremiumTenant {
       if(this.companyId()!==companyId)return json({error:'tenant_mismatch'},403);
       if(path==='/data'){
         if(!this.env.DB)return json({error:'premium_authority_unavailable'},503);
-        try{return json(readPremiumData(this.state.storage,body.input,body.scope))}
-        catch(error){if(error instanceof PremiumReadError)return json({error:error.message},error.status);throw error}
+        try{
+          // Keep the live route on the read-only allowlist until P4/P5.
+          const input=body.input as {method?:string}|undefined;
+          if(input?.method!=='GET')return json(executePremiumOperation(this.state.storage,body.input,body.scope,{allowWrites:false}));
+          return json(readPremiumData(this.state.storage,body.input,body.scope));
+        }
+        catch(error){if(error instanceof PremiumReadError||error instanceof PremiumOperationError)return json({error:error.message},error.status);throw error}
       }
       if(path==='/health')return json({provisioned:true,backup:await this.state.storage.get('backupHealth')||null});
       return json({backup:await this.backup(companyId)});
