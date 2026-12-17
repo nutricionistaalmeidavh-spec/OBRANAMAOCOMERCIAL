@@ -8,6 +8,7 @@ const PRIVATE_HTML = ['sistema.html', 'gestao.html', 'obra.html', 'universidade.
 
 export default defineConfig({
   base: './',
+  resolve: { dedupe: ['react','react-dom'] },
   plugins: [
     {
       name: 'retire-university-public-assets',
