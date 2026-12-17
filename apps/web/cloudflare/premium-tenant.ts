@@ -56,8 +56,9 @@ export class PremiumTenant {
     const companyId=body.companyId;
     try{
       if(path==='/initialize'){
+        if(!await currentlyAuthorized(this.env,companyId))return json({error:'premium_pilot_disabled_or_unauthorized'},403);
         const port=this.port(),tenant=initializeTenant(port,companyId),operational=initializeOperationalSchema(port);
-        if(this.env.DB&&this.env.FILES&&await currentlyAuthorized(this.env,companyId)&&await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+day);
+        if(this.env.FILES&&await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+day);
         return json({provisioned:true,...tenant,operational});
       }
       if(this.env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!await currentlyAuthorized(this.env,companyId))return json({error:'premium_pilot_disabled_or_unauthorized'},403);
