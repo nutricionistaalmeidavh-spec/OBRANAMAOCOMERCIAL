@@ -1,5 +1,6 @@
 import { db, runtimeEnv } from '../cloudflare/sdk';
 import { createLicense, mutateLicense, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
+import { normalizeWebAccess, effectiveWebAccess } from './web-premium-entitlement';
 import { enqueueLicenseDelivery } from './license-delivery';
 
 type Row=Record<string,any>&{id:string};
@@ -39,7 +40,7 @@ export function companyViews(companies:Row[],licenses:Row[],users:Row[],projects
     const companyProjects=projects.filter(project=>project.companyId===id).map(project=>({id:project.id,name:project.name}));
     const companyDevices=devices.filter(device=>device.companyId===id).map(device=>({id:device.id,name:device.name,email:device.email,status:device.status,lastSeenAt:device.lastSeenAt}));
     const passwordCreatedAt=credentials.find(item=>norm(item.email)===adminEmail)?.created_at||null;
-    return{id,name:company?.name||`Licença reservada — ${adminEmail||'sem e-mail'}`,adminEmail,reserved:!company,status:license?.status==='revoked'?'suspended':license?.expiresAt&&license.expiresAt<new Date().toISOString()?'expired':!license?.claimedBy?'pending':'active',license:license?{id:license.id,plan:license.plan,status:license.status,expiresAt:license.expiresAt,maxUsers:license.maxUsers,maxProjects:license.maxProjects,maxDevices:license.maxDevices,advancedServer:license.advancedServer===true,claimed:!!license.claimedBy}:null,modules:license?.modules||[],channels:license?.channels||[],passwordCreatedAt,usersCount:companyUsers.length,projectsCount:companyProjects.length,devicesCount:companyDevices.length,users:companyUsers,projects:companyProjects,devices:companyDevices};
+    return{id,name:company?.name||`Licença reservada — ${adminEmail||'sem e-mail'}`,adminEmail,reserved:!company,status:license?.status==='revoked'?'suspended':license?.expiresAt&&license.expiresAt<new Date().toISOString()?'expired':!license?.claimedBy?'pending':'active',license:license?{id:license.id,plan:license.plan,status:license.status,expiresAt:license.expiresAt,maxUsers:license.maxUsers,maxProjects:license.maxProjects,maxDevices:license.maxDevices,advancedServer:license.advancedServer===true,webAccess:license.webAccess||{enabled:false,expiresAt:null},webAccessEffective:effectiveWebAccess(license,id),claimed:!!license.claimedBy}:null,modules:license?.modules||[],channels:license?.channels||[],passwordCreatedAt,usersCount:companyUsers.length,projectsCount:companyProjects.length,devicesCount:companyDevices.length,users:companyUsers,projects:companyProjects,devices:companyDevices};
   };
   return{companies:[...companies.filter(company=>!operationIds.has(company.id)).map(company=>view(company,licenses.find(license=>license.id===company.licenseId)||licenses.find(license=>license.companyId===company.id))),...licenses.filter(license=>!license.companyId&&!companies.some(company=>company.licenseId===license.id)&&norm(license.email)!==norm(ownerEmail)).map(license=>view(undefined,license))],operationCompanyIds:[...operationIds]};
 }
@@ -87,4 +88,12 @@ export async function setManagedDeviceStatus(deviceId:string,status:unknown){
   const nextStatus=String(status)==='active'?'active':'revoked';
   await db.update('devices',[{id:deviceId,record:{...device,status:nextStatus,updatedAt:new Date().toISOString()}}]);
   return{ok:true,status:nextStatus,companyId:String(device.companyId||'')};
+}
+
+export async function updateManagedWebAccess(companyId:string,value:unknown,actor:ManagedActor){
+  const company=(await managedCompanyInventory()).companies.find(item=>item.id===companyId);
+  if(!company?.license||company.reserved)throw new ManagedAdminError('Empresa vinculada não encontrada.',404);
+  let webAccess;try{webAccess=normalizeWebAccess(value)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
+  const license=await mutateLicense(company.license.id,current=>{if(current.companyId!==companyId)throw new ManagedAdminError('Vínculo da licença divergente.',409);return {...current,webAccess}},{source:'manual',userId:actor.userId,email:actor.email},'web_access_updated');
+  return {company:(await managedCompanyInventory()).companies.find(item=>item.id===companyId),license};
 }
