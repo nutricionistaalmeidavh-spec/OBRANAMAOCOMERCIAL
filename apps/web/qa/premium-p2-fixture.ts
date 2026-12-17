@@ -96,10 +96,15 @@ export async function exerciseP2(storage:any,bucket:any){
   const recovery=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
   const recoveryReplay=await docCall('POST','files/'+pending[0].id+'/recover',{contentBase64:data},{},'qa-document-recover');
   assert(recovery.id===recoveryReplay.id&&recovery.hash===hash,'recuperação não idempotente');
+  const batchInput={table:'clientes',companyId:a.id,rows:[{nome:'Importado A',documento:'001'},{nome:'Importado B',documento:'002'}]};
+  const importedBatch=post('import/registries',batchInput,'registry-import-p2');
+  assert(importedBatch.imported===2&&post('import/registries',batchInput,'registry-import-p2').ids[0]===importedBatch.ids[0],'importação não idempotente');
+  const beforeBatch=count('clientes');
+  assert(rejects(()=>post('import/registries',{...batchInput,rows:[{nome:'Válido'},{nome:'',id:42}]}))&&count('clientes')===beforeBatch,'importação inválida deixou registros parciais');
   const deletion=create('clientes',{empresa_id:a.id,nome:'Cadastro descartável'});
   assert(op('DELETE','clientes/'+deletion.id,{}, {expectedRevision:deletion.revision}).ok,'exclusão falhou');
   assert(rejects(()=>get('clientes',deletion.id)),'registro removido voltou');
   assert(rejects(()=>executePremiumOperation(storage,{method:'POST',path:'/api/v1/empresas',body:{razao_social:'Não autorizado'},requestId:'blocked-qa'},scope), 'premium_write_disabled'),'escrita fora de QA aceita');
   assert(durableSqlitePort(storage).rows('PRAGMA foreign_key_check').length===0,'vínculos SQL inválidos');
-  return {crud:true,revision:true,idempotency:true,finance:true,procurement:true,contracts:true,measurement:true,payroll:true,time:true,rdo:true,bank:true,nfe:true,documents:true,receipts:count('premium_operation_receipts')};
+  return {crud:true,revision:true,idempotency:true,finance:true,procurement:true,contracts:true,measurement:true,payroll:true,time:true,rdo:true,bank:true,nfe:true,documents:true,registryImport:true,receipts:count('premium_operation_receipts')};
 }

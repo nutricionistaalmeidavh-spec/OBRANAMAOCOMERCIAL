@@ -35,7 +35,7 @@ try{
   assert.deepEqual(await call('/initialize/company-a'),a);
   assert.deepEqual(await call('/transport/company-a'),[]);
   const p2=await call('/p2');
-  for(const key of ['crud','revision','idempotency','finance','procurement','contracts','measurement','payroll','time','rdo','bank','nfe','documents'])assert.equal(p2[key],true,'P2 '+key);
+  for(const key of ['crud','revision','idempotency','finance','procurement','contracts','measurement','payroll','time','rdo','bank','nfe','documents','registryImport'])assert.equal(p2[key],true,'P2 '+key);
   assert.ok(p2.receipts>=20);
   console.log('PASS P2: CRUD, revisões, idempotência, financeiro, compras, contratos, medições, RH, ponto, RDO, bancos, NF-e e documentos');
   const result=await call('/exercise/company-a');

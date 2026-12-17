@@ -70,6 +70,29 @@ for(const [path,fn,action] of [['import/preview','importPreview','view'],['impor
   post('rh/payroll/'+path,'rh',action,'payroll',fn,{financialEffect:!['importPreview','overview','pending'].includes(fn),bodyKey:fn==='importUndo'?'importacao_id':fn==='removeVariable'?'id':fn==='pending'?'competencia':undefined,wrapOk:fn==='removeVariable'});
 read('rh/payroll/import/history','rh','payroll','importHistory',{queryLimit:true});
 for(const [path,fn,action] of [['get','get','view'],['auto-fill','autoFill','edit'],['save','save','edit'],['document-context','documentContext','view']])post('rh/time/'+path,'rh',action,'time',fn);
+// Canonical, atomic registry import. No arbitrary table names or IDs from a spreadsheet.
+const registryImportFields={
+ empresas:new Set(['razao_social','nome_fantasia','cnpj','telefone','email','endereco','observacoes']),
+ clientes:new Set(['nome','documento','telefone','email','observacoes']),
+ fornecedores:new Set(['nome','documento','telefone','email','observacoes'])
+};
+function importRegistry(repo,body){
+ const table=body.table,fields=Object.hasOwn(registryImportFields,table)?registryImportFields[table]:null;
+ if(!fields||!Array.isArray(body.rows)||!body.rows.length||body.rows.length>1000)fail('Importação de cadastro inválida');
+ const companyId=table==='empresas'?null:pos(body.companyId);
+ if(companyId!==null){const company=repo.get('empresas',companyId);if(!company||company.deleted_at||company.status==='inativa')fail('Empresa de destino inválida');}
+ const required=table==='empresas'?'razao_social':'nome';
+ const rows=body.rows.map((row,index)=>{
+  if(!isRecord(row)||Object.keys(row).some(key=>!fields.has(key)&&key!=='empresa_id')||(row.empresa_id!==undefined&&row.empresa_id!==companyId)||typeof row[required]!=='string'||!row[required].trim())fail('Linha '+(index+2)+' inválida');
+  const clean={};
+  for(const [key,value] of Object.entries(row)){if(key==='empresa_id')continue;if(typeof value!=='string'||value.length>2000)fail('Linha '+(index+2)+' com valor inválido');clean[key]=value.trim();}
+  return companyId===null?clean:{...clean,empresa_id:companyId};
+ });
+ const versioned=new VersionedRepository({repository:repo});
+ const ids=rows.map(row=>versioned.create(table,row).id);
+ return {imported:ids.length,ids};
+}
+
 export function parsePremiumOperation(input){
   if(!isRecord(input)||!['GET','POST','PUT','PATCH','DELETE'].includes(input.method)||typeof input.path!=='string'||!/^\/api\/v1\/[a-z0-9_/-]+$/.test(input.path))fail('Rota ou método inválido');
   const method=input.method,path=input.path,query=input.query??{},body=input.body??{};
@@ -77,6 +100,10 @@ export function parsePremiumOperation(input){
   if(new TextEncoder().encode(JSON.stringify(body)).byteLength>maxBody)fail('Corpo excede limite',413);
   const requestId=method==='GET'?null:input.requestId;
   if(method!=='GET'&&(typeof requestId!=='string'||!/^[-_a-zA-Z0-9]{6,128}$/.test(requestId)))fail('Identificador idempotente obrigatório');
+  if(method==='POST'&&path==='/api/v1/import/registries'){
+    if(!Object.hasOwn(registryImportFields,body.table))fail('Área de importação inválida');
+    return {method,path,query,body,requestId,domain:domainForTable(body.table),action:'create',registryImport:true};
+  }
   let service=serviceRoutes.get(method+' '+path),match,id=null;
   if(!service&&(match=path.match(/^\/api\/v1\/finance\/accounts\/(\d+)\/payment$/))&&method==='POST'){
     id=pos(match[1]);service={domain:'finance',action:'approve',service:'finance',fn:'accountPayment',payment:true};
@@ -168,7 +195,7 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
   return withDurableRepositoryTransaction(storage,db=>{
     const repo=new LanRepositoryCore(db);
     if(op.method==='GET')return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
-    return executeIdempotentReceipt(db,op,scope,()=>op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
+    return executeIdempotentReceipt(db,op,scope,()=>op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
   });
 }
 export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}
