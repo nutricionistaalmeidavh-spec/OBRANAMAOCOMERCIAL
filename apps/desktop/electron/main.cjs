@@ -590,6 +590,7 @@ function registerIpc() {
   })))
   ipcMain.handle('online:session', envelope(() => services.online.session()))
   ipcMain.handle('online:premium-read', envelope(payload => services.online.premiumRead(payload)))
+  ipcMain.handle('online:premium-operation', envelope(payload => services.online.premiumOperation(payload)))
   ipcMain.handle('online:set-storage-topology', envelope((payload) => services.online.setStorageTopology(payload)))
   ipcMain.handle('online:members-list', envelope(({ projectId }) => services.online.membersList(projectId)))
   ipcMain.handle('online:member-save', envelope((payload) => services.online.memberSave(payload)))

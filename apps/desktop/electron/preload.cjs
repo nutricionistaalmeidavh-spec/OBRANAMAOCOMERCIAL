@@ -168,6 +168,7 @@ contextBridge.exposeInMainWorld('fluxoDre', {
     transferToLocal: (input) => call('online:local-transfer', input),
     session: () => call('online:session'),
     premiumRead: input => call('online:premium-read', input),
+    premiumOperation: input => call('online:premium-operation', input),
     setStorageTopology: (input) => call('online:set-storage-topology', input),
     membersList: (projectId) => call('online:members-list', { projectId }),
     memberSave: (input) => call('online:member-save', input),

@@ -1,14 +1,14 @@
 import * as React from 'react';
 import {createRoot} from 'react-dom/client';
 import {RegistryTable} from '../../desktop/src/components/RegistryTable';
-import {premiumTransport} from './premium-transport';
+import {PremiumContractClient} from './premium-contract-client';
 import './premium-pilot.css';
 const tabs=[['empresas','Empresas'],['clientes','Clientes'],['fornecedores','Fornecedores']] as const;
 type Tab=typeof tabs[number][0];
 function PremiumPilot({projectId}:{projectId:string}){
   const [tab,setTab]=React.useState<Tab>('empresas'),[page,setPage]=React.useState(0),[open,setOpen]=React.useState(false);
   const [rows,setRows]=React.useState<React.ComponentProps<typeof RegistryTable>['rows']>([]),[error,setError]=React.useState(''),[loading,setLoading]=React.useState(false);
-  const [access,setAccess]=React.useState(false),transport=React.useMemo(()=>premiumTransport(projectId),[projectId]);
+  const [access,setAccess]=React.useState(false),transport=React.useMemo(()=>new PremiumContractClient(projectId),[projectId]);
   React.useEffect(()=>{
     const controller=new AbortController();
     setAccess(false);setOpen(false);setRows([]);
@@ -21,7 +21,7 @@ function PremiumPilot({projectId}:{projectId:string}){
     if(!open||!access)return;
     const controller=new AbortController();
     setRows([]);setError('');setLoading(true);
-    transport.read({method:'GET',path:'/api/v1/'+tab,query:{limit:50,offset:page*50}},controller.signal).then(result=>{
+    transport.list(tab,{limit:50,offset:page*50}).then(result=>{
       if(!controller.signal.aborted){if(!Array.isArray(result))throw Error('Resposta inválida');setRows(result)}
     }).catch(cause=>{if(!controller.signal.aborted)setError(String(cause.message||cause))}).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
     return()=>controller.abort();
