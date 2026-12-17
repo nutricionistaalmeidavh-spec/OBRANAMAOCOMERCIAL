@@ -1,3 +1,4 @@
+import { webPremiumCapability } from '../../../packages/contracts/src/web-premium';
 import { effectiveWebAccess } from './web-premium-entitlement';
 import { provisionPremiumTenant, premiumTenantOperation } from '../cloudflare/premium-tenant';
 import { createCompanyRoutes } from './owner-companies';
@@ -211,8 +212,8 @@ async function desktopPremiumStatus(session:RemoteSyncSession){
     const company=companyId?await getCompany(companyId):null;
     const licenseId=String(company?.licenseId||'');
     const license=session.member&&licenseId&&licenseId===session.access.licenseId&&licenseId!=='owner'?await getManagedLicense(licenseId):null;
-    return {compatible:true,authorized:effectiveWebAccess(license,companyId)};
-  }catch{return {compatible:true,authorized:false}}
+    return webPremiumCapability(effectiveWebAccess(license,companyId),(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS);
+  }catch{return webPremiumCapability(false,false)}
 }
 // Premium is separate from the legacy mobile/desktop channels. Resolve only claimed membership.
 async function premiumBrowserContext(user:{userId:string;email?:string},projectId:string){
@@ -232,7 +233,7 @@ export const handler=router({
     const projectId=String(runtimeRequest()?.headers.get('x-obn-project')||'').trim();
     const scope=await premiumBrowserContext(ctx.user!,projectId);
     if(!scope)return error('Vínculo autenticado não autorizado.',403);
-    return json({compatible:true,authorized:scope.enabled,pilotEnabled:(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS});
+    return json(webPremiumCapability(scope.enabled,(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS));
   }],
   'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
     const request=runtimeRequest();
