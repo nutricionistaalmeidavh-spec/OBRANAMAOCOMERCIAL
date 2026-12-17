@@ -1,4 +1,5 @@
 import { durableSqlitePort, initializeTenant } from '../../../packages/domain-core/sqlite-port.mjs';
+import { initializeOperationalSchema } from './premium-operational-schema.mjs';
 type State={storage:Parameters<typeof durableSqlitePort>[0]};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 /** Internal-only namespace. Only the authenticated Worker may obtain a stub. */
@@ -9,7 +10,7 @@ export class PremiumTenant {
     if(request.method!=='POST'||new URL(request.url).pathname!=='/initialize')return json({error:'not_found'},404);
     const body=await request.json().catch(()=>null) as {companyId?:unknown}|null;
     if(typeof body?.companyId!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(body.companyId))return json({error:'invalid_company'},400);
-    try{return json({provisioned:true,...initializeTenant(durableSqlitePort(this.state.storage),body.companyId)})}
+    try{const port=durableSqlitePort(this.state.storage);const tenant=initializeTenant(port,body.companyId);const operational=initializeOperationalSchema(port);return json({provisioned:true,...tenant,operational})}
     catch{return json({error:'tenant_initialization_failed'},409)}
   }
 }

@@ -35,6 +35,8 @@ jobs:
           node-version: 22
       - name: Install web dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify premium schema against LAN
+        run: npm run qa:premium:schema
       - name: Verify admin parity registry
         run: npm run qa:admin-parity
       - name: Validate D1 migrations locally

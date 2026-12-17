@@ -17,9 +17,15 @@ try {
     const rows=sql.prepare('SELECT * FROM "'+table.name+'"').all();
     if(rows.length)seeds.push({table:table.name,rows});
   }
-  // Seed rows require separate explicit handling, never silently initialize an incomplete schema.
-  if(seeds.length)throw Error('Schema contém seeds; revisar inicialização: '+seeds.map(x=>x.table).join(', '));
-  const schema={version:result.version,entries};
+  // Apply seed tables in foreign-key dependency order; cyclic seeds need an explicit migration.
+  const remaining=new Map(seeds.map(seed=>[seed.table,seed]));
+  const ordered=[];
+  while(remaining.size){
+    const ready=[...remaining.values()].filter(seed=>sql.prepare('PRAGMA foreign_key_list("'+seed.table+'")').all().every(fk=>fk.table===seed.table||!remaining.has(fk.table)));
+    if(!ready.length)throw Error('Dependência cíclica entre seeds LAN');
+    for(const seed of ready){ordered.push(seed);remaining.delete(seed.table)}
+  }
+  const schema={version:result.version,entries,seeds:ordered};
   schema.hash=createHash('sha256').update(JSON.stringify(schema)).digest('hex');
   writeFileSync(new URL('../cloudflare/premium-schema.generated.json',import.meta.url),JSON.stringify(schema,null,2)+'\n');
   console.log('Schema LAN validado:',schema.version,entries.length,schema.hash);

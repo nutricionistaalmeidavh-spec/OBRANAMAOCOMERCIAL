@@ -43,7 +43,12 @@
     "marketing:verify": "node scripts/verify-marketing-build.mjs",
     "qa:marketing": "node scripts/qa-marketing-vitrine.mjs",
     "marketing:metadata:verify": "node scripts/verify-marketing-metadata.mjs",
-    "marketing:analytics:test": "vitest run cloudflare/marketing-analytics.test.ts src/marketing-p4-p6.test.ts"
+    "marketing:analytics:test": "vitest run cloudflare/marketing-analytics.test.ts src/marketing-p4-p6.test.ts",
+    "schema:premium": "node scripts/generate-premium-schema.mjs",
+    "pretest": "npm run schema:premium",
+    "prebuild": "npm run schema:premium",
+    "postinstall": "npm run schema:premium",
+    "qa:premium:schema": "npm run schema:premium && node --test scripts/premium-schema.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.0",
