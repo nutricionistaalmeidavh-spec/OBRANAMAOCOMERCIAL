@@ -1,5 +1,5 @@
 import { db, runtimeEnv } from '../cloudflare/sdk';
-import { createLicense, mutateLicense, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
+import { createLicense, mutateLicense, mutateWebAccess, LicenseConflictError, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
 import { normalizeWebAccess, effectiveWebAccess } from './web-premium-entitlement';
 import { enqueueLicenseDelivery } from './license-delivery';
 
@@ -94,6 +94,6 @@ export async function updateManagedWebAccess(companyId:string,value:unknown,acto
   const company=(await managedCompanyInventory()).companies.find(item=>item.id===companyId);
   if(!company?.license||company.reserved)throw new ManagedAdminError('Empresa vinculada não encontrada.',404);
   let webAccess;try{webAccess=normalizeWebAccess(value)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
-  const license=await mutateLicense(company.license.id,current=>{if(current.companyId!==companyId)throw new ManagedAdminError('Vínculo da licença divergente.',409);return {...current,webAccess}},{source:'manual',userId:actor.userId,email:actor.email},'web_access_updated');
+  let license;try{license=await mutateWebAccess(company.license.id,companyId,webAccess,{source:'manual',userId:actor.userId,email:actor.email})}catch(error){if(error instanceof LicenseConflictError)throw new ManagedAdminError('Licença ou vínculo alterado; atualize o painel e tente novamente.',409);throw error}
   return {company:(await managedCompanyInventory()).companies.find(item=>item.id===companyId),license};
 }
