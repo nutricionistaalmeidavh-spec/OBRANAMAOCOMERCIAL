@@ -107,7 +107,8 @@ function portalGreeting(name:string){
   return `${greeting}, ${first}`;
 }
 
-function setBody(html:string){document.body.className='mh-portal-body';document.body.innerHTML=`<div id="mhPortal">${html}</div><div id="mhToast" class="mh-toast" role="status" aria-live="polite"></div>`;createIcons({icons});}
+let disposePremiumPilot:(()=>void)|null=null;
+function setBody(html:string){disposePremiumPilot?.();disposePremiumPilot=null;document.body.className='mh-portal-body';document.body.innerHTML=`<div id="mhPortal">${html}</div><div id="mhToast" class="mh-toast" role="status" aria-live="polite"></div>`;createIcons({icons});}
 function showPortalLoading(){
   // The previous page must never remain visible while identity and permissions resolve.
   setBody('<main class="cp-startup" role="status" aria-live="polite"><span class="cp-startup-mark">Obra na Mão</span><span class="cp-startup-spinner" aria-hidden="true"></span><p>Carregando seus acessos…</p></main>');
@@ -241,7 +242,7 @@ async function renderCorporatePortal(verifiedUser?:Awaited<ReturnType<typeof aut
     if(b.role==='admin'||b.platformRole==='superadmin'||b.isOwner)cards+=card('cobranca','Plano e cobrança','Consulte sua assinatura, pagamentos ou conheça outros planos.','./sistema.html#plano-cobranca','▤');
     if(!cards)cards='<article class="mh-empty"><h3>Nenhum sistema liberado</h3><p>Seu login está válido, mas ainda não há módulos liberados para este perfil.</p></article>';
     portalShell(user.name||user.email||'Usuário',`${b.platformRole==='superadmin'?'Superadmin · ':''}${b.company?.name||'Empresa'}`,cards,b,'corporate');if(Number(b.projectCount||0)>1)void hydrateProjectSwitch();
-    if(b.role==='admin'&&b.project?.id){const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected)module.mountPremiumPilot(host,projectId)}).catch(()=>{})}
+    if(b.role==='admin'&&b.project?.id){const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected){module.mountPremiumPilot(host,projectId);disposePremiumPilot=module.unmountPremiumPilot}}).catch(()=>{})}
   }catch(e){publicHome();toast(apiErr(e))}
 }
 async function openPortal(){

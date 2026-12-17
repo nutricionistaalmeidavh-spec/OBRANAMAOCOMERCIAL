@@ -15,9 +15,9 @@ let logs='';child.stdout.on('data',chunk=>{logs+=chunk});child.stderr.on('data',
 const base='http://127.0.0.1:'+port;
 async function call(path){
   const res=await fetch(base+path,{signal:AbortSignal.timeout(60000)});
-  const body=await res.json();
-  assert.equal(res.status,200,JSON.stringify(body));
-  return body;
+  const raw=await res.text();
+  assert.equal(res.status,200,path+': '+raw.slice(0,1500));
+  return JSON.parse(raw);
 }
 try{
   let ready=false;
@@ -33,6 +33,7 @@ try{
   assert.ok(a.operational.version>=51);
   assert.equal(a.operational.hash,b.operational.hash);
   assert.deepEqual(await call('/initialize/company-a'),a);
+  assert.deepEqual(await call('/transport/company-a'),[]);
   const result=await call('/exercise/company-a');
   assert.equal(result.companyId,'company-a');
   assert.equal(result.foreignRejected,true);
@@ -42,9 +43,11 @@ try{
   assert.equal(result.readParity,true);
   assert.equal(result.readDenied,true);
   assert.equal(result.volumeVerified,true);
+  assert.deepEqual(await call('/transport/company-a'),[]);
   const other=await call('/exercise/company-b');
   assert.equal(other.companyId,'company-b');
   assert.equal(other.initialCount,0);
+  assert.equal(other.volumeVerified,true);
   assert.deepEqual(await call('/transport/company-a'),[]);
   const actual=await call('/ops/backup/company-a');
   assert.equal((await call('/ops/health/company-a')).backup.backup.id,actual.backup.id);

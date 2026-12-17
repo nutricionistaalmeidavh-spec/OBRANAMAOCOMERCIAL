@@ -37,8 +37,9 @@ export class QaTenant{
       const readParity=works.length===1&&works[0].id===work.id&&planning.budget_centavos===0&&dashboard.contratos_ativos===1&&Array.isArray(dre);
       let readDenied=false;try{readPremiumData(this.ctx.storage,{method:'GET',path:'/api/v1/obras'},{...scope,principal:false})}catch{readDenied=true}
       // Representative synthetic operational history; never real customers.
-      port.transaction(()=>{for(let i=0;i<10000;i++)port.run('INSERT INTO clientes(empresa_id,nome,observacoes) VALUES (?,?,?)',a.id,'Cliente '+i,'Histórico sintético de cadastro '+i)});
-      for(let i=0;i<32;i++){
+      const volume=companyId==='company-a'?10000:20,attachments=companyId==='company-a'?32:2;
+      port.transaction(()=>{for(let i=0;i<volume;i++)port.run('INSERT INTO clientes(empresa_id,nome,observacoes) VALUES (?,?,?)',a.id,'Cliente '+i,'Histórico sintético de cadastro '+i)});
+      for(let i=0;i<attachments;i++){
         const bytes=new TextEncoder().encode('anexo sintético '+companyId+' '+i);
         const file=await stagePremiumFile(this.env.FILES,companyId,bytes);
         port.run('INSERT INTO arquivos(nome_original,nome_armazenado,caminho,tamanho,hash) VALUES (?,?,?,?,?)','anexo-'+i+'.txt','anexo-'+companyId+'-'+i,file.caminho,file.tamanho,file.hash);
@@ -51,7 +52,7 @@ export class QaTenant{
       const response=await restored.fetch(new Request('https://qa.internal/restore',{method:'POST',body:JSON.stringify({companyId,backupId:backup.id})}));
       const result=await response.json() as any;
       if(!response.ok)throw Error('Restore QA: '+JSON.stringify(result));
-      return json({companyId,initialCount,foreignRejected,rollback,readParity,readDenied,volumeVerified:result.clients===10001&&result.files===33,isolated:repo.list('obras',{empresa_id:b.id}).length===0&&repo.get('obras',work.id).nome==='Obra QA',backupVerified:result.names?.length===2&&result.names[0]?.razao_social==='Empresa '+companyId});
+      return json({companyId,initialCount,foreignRejected,rollback,readParity,readDenied,volumeVerified:result.clients===volume+1&&result.files===attachments+1,isolated:repo.list('obras',{empresa_id:b.id}).length===0&&repo.get('obras',work.id).nome==='Obra QA',backupVerified:result.names?.length===2&&result.names[0]?.razao_social==='Empresa '+companyId});
     }catch(error){return json({error:String(error)},500)}
   }
 }
