@@ -8,15 +8,17 @@ import './premium-pilot.css';
 const tabs=[['empresas','Empresas'],['clientes','Clientes'],['fornecedores','Fornecedores']] as const;
 type Tab=typeof tabs[number][0];
 type Row=React.ComponentProps<typeof RegistryTable>['rows'][number]&{revision?:number;empresa_id?:number;[key:string]:unknown};
+const PremiumWorkspace=React.lazy(()=>import('./premium-workspace').then(module=>({default:module.PremiumWorkspace})));
 const defaultFactory=(id:string)=>new PremiumContractClient(id);
 export function PremiumPilot({projectId,clientFactory=defaultFactory}:{projectId:string;clientFactory?:(id:string)=>PremiumContractClient}){
+  const [workspace,setWorkspace]=React.useState(false);
   const [tab,setTab]=React.useState<Tab>('empresas'),[page,setPage]=React.useState(0),[open,setOpen]=React.useState(false);
   const [rows,setRows]=React.useState<Row[]>([]),[error,setError]=React.useState(''),[loading,setLoading]=React.useState(false),[refresh,setRefresh]=React.useState(0);
   const [access,setAccess]=React.useState(false),[writeAllowed,setWriteAllowed]=React.useState(false),[form,setForm]=React.useState<Record<string,unknown>|null>(null),[companies,setCompanies]=React.useState<Row[]>([]),[busy,setBusy]=React.useState(false),[deleteRow,setDeleteRow]=React.useState<Row|null>(null);
   const transport=React.useMemo(()=>clientFactory(projectId),[projectId,clientFactory]),bridge=React.useMemo(()=>createPremiumRendererBridge(transport),[transport]);
   React.useEffect(()=>{
     const controller=new AbortController();
-    setAccess(false);setWriteAllowed(false);setOpen(false);setRows([]);setForm(null);setDeleteRow(null);
+    setAccess(false);setWriteAllowed(false);setWorkspace(false);setOpen(false);setRows([]);setForm(null);setDeleteRow(null);
     transport.status(controller.signal).then(status=>{
       if(!controller.signal.aborted){
         const authorized=status.authorized===true&&status.pilotEnabled===true&&status.pilotReadAllowed===true;
@@ -53,8 +55,9 @@ export function PremiumPilot({projectId,clientFactory=defaultFactory}:{projectId
     catch(cause){setError((cause as Error).message)}finally{setBusy(false)}
   }
   if(!access)return null;
+  if(writeAllowed&&workspace)return <React.Suspense fallback={<p>Carregando módulos…</p>}><PremiumWorkspace client={transport} onClose={()=>setWorkspace(false)}/></React.Suspense>;
   return <section className="premium-pilot" aria-label="Web premium">
-    <div className="premium-pilot-heading"><div><h2>Obra na Mão Web</h2><p>{writeAllowed?'Ambiente operacional autorizado.':'Piloto somente leitura. Seus dados locais continuam inalterados.'}</p></div><button type="button" disabled={busy} onClick={()=>{setOpen(value=>!value);setForm(null);setDeleteRow(null)}}>{open?'Fechar consulta':'Consultar cadastros'}</button></div>
+    <div className="premium-pilot-heading"><div><h2>Obra na Mão Web</h2>{writeAllowed&&<button type="button" onClick={()=>setWorkspace(true)}>Abrir módulos Web</button>}<p>{writeAllowed?'Ambiente operacional autorizado.':'Piloto somente leitura. Seus dados locais continuam inalterados.'}</p></div><button type="button" disabled={busy} onClick={()=>{setOpen(value=>!value);setForm(null);setDeleteRow(null)}}>{open?'Fechar consulta':'Consultar cadastros'}</button></div>
     {open&&<><div className="premium-pilot-tabs">{tabs.map(([value,label])=><button key={value} aria-pressed={tab===value} type="button" disabled={busy} onClick={()=>{setRows([]);setPage(0);setTab(value);setForm(null);setDeleteRow(null)}}>{label}</button>)}{writeAllowed&&<button type="button" disabled={busy} onClick={()=>void edit()}>Novo cadastro</button>}</div>
     {error&&<p role="alert">{error}</p>}
     {loading?<p role="status">Carregando cadastros…</p>:rows.length?<RegistryTable rows={rows} company={tab==='empresas'} renderActions={writeAllowed?row=><div className="premium-pilot-tabs"><button type="button" disabled={busy} onClick={()=>void edit(row as Row)}>Editar</button><button type="button" disabled={busy} onClick={()=>setDeleteRow(row as Row)}>Excluir</button></div>:undefined}/>:!error&&<p>Nenhum cadastro nesta página do ambiente piloto.</p>}

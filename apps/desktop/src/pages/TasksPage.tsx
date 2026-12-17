@@ -33,7 +33,7 @@ export default function TasksPage() {
     tasks.reload()
   }
   async function setTaskStatus(task: any, next: string) {
-    await window.fluxoDre.tarefas.save({ id: task.id, status: next, concluido_em: next === 'concluida' ? today() : null })
+    await window.fluxoDre.tarefas.save({ id: task.id, revision:task.revision, status: next, concluido_em: next === 'concluida' ? today() : null })
     tasks.reload()
   }
   const open = (task?: any) => setForm(task ? { ...task, frente_id: task.frente_id || '', local_id: task.local_id || '', prazo: task.prazo || '' } : { ...blank, obra_id: work })
