@@ -27,6 +27,7 @@ try{
     if(ready)break;await sleep(1000);
   }
   assert.equal(ready,true,'workerd local não iniciou');
+  assert.equal((await call('/license-check')).licenseAtomic,true);
   const a=await call('/initialize/company-a'),b=await call('/initialize/company-b');
   assert.equal(a.companyId,'company-a');assert.equal(b.companyId,'company-b');
   assert.ok(a.operational.version>=51);
@@ -41,6 +42,11 @@ try{
   const other=await call('/exercise/company-b');
   assert.equal(other.companyId,'company-b');
   assert.equal(other.initialCount,0);
+  const actual=await call('/ops/backup/company-a');
+  assert.equal((await call('/ops/health/company-a')).backup.backup.id,actual.backup.id);
+  assert.equal((await call('/ops/restore-check/company-a?backupId='+actual.backup.id)).verified,true);
+  assert.equal((await call('/revoke/company-a')).revoked,true);
+  assert.equal((await fetch(base+'/ops/health/company-a')).status,403);
   console.log('PASS: workerd SQLite real, isolamento, CRUD LAN, rollback e backup R2 local');
 }catch(e){console.error(logs.slice(-15000));throw e}
 finally{child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),sleep(5000)]);if(child.exitCode===null)child.kill('SIGKILL');await rm(folder,{recursive:true,force:true})}
