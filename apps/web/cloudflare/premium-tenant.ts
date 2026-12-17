@@ -2,6 +2,7 @@ import { durableSqlitePort, initializeTenant } from '../../../packages/domain-co
 import { initializeOperationalSchema } from './premium-operational-schema.mjs';
 import { writePremiumBackup, restorePremiumBackupToEmpty } from './premium-backup.mjs';
 import { effectiveWebAccess } from '../backend/web-premium-entitlement';
+import {isPremiumDocumentOperation} from './premium-document-service.mjs';
 import {executePremiumOperation,PremiumOperationError} from './premium-operation-service.mjs';
 import {readPremiumData,PremiumReadError} from './premium-read-service.mjs';
 type State={storage:any};
@@ -85,6 +86,10 @@ export class PremiumTenant {
         try{
           // Keep the live route on the read-only allowlist until P4/P5.
           const input=body.input as {method?:string}|undefined;
+          if(isPremiumDocumentOperation(input)){
+            // No operational document endpoint is exposed before the canonical migration.
+            return json({error:'premium_documents_disabled'},403);
+          }
           if(input?.method!=='GET')return json(executePremiumOperation(this.state.storage,body.input,body.scope,{allowWrites:false}));
           return json(readPremiumData(this.state.storage,body.input,body.scope));
         }

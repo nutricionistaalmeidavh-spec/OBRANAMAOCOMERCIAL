@@ -168,17 +168,21 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
   return withDurableRepositoryTransaction(storage,db=>{
     const repo=new LanRepositoryCore(db);
     if(op.method==='GET')return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
+    return executeIdempotentReceipt(db,op,scope,()=>op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
+  });
+}
+export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}
+
+export function executeIdempotentReceipt(db,op,scope,callback){
     if(typeof scope.actorId!=='string'||!scope.actorId||scope.actorId.length>200)fail('Ator autenticado obrigatório',403);
     const signature=sha({method:op.method,path:op.path,query:op.query,body:op.body}),previous=db.prepare('SELECT actor_id,signature,response_json FROM premium_operation_receipts WHERE request_id=?').get(op.requestId);
     if(previous){
       if(previous.actor_id!==scope.actorId||previous.signature!==signature)fail('Identificador idempotente já utilizado em outra operação',409,'idempotency_conflict');
       return JSON.parse(previous.response_json);
     }
-    const result=op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
+    const result=callback();
     const encoded=JSON.stringify(result??null);
     if(new TextEncoder().encode(encoded).byteLength>maxReceipt)fail('Resposta excede limite transacional',413);
     db.prepare('INSERT INTO premium_operation_receipts(request_id,actor_id,signature,response_json) VALUES(?,?,?,?)').run(op.requestId,scope.actorId,signature,encoded);
     return result??null;
-  });
 }
-export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}
