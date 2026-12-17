@@ -132,3 +132,19 @@ export async function buildScanPdf(images:ScanImage[]){
  }
  const pdf=await doc.save();if(pdf.length>MAX_UPLOAD)throw Error('PDF excede 4 MiB; reduza a resolução das imagens.');return pdf;
 }
+
+export async function exportBrowserSpreadsheet(payload:{format?:string;filename?:string;columns:{key:string;label:string}[];rows:Record<string,unknown>[]}){
+ const format=payload.format||'xlsx',columns=payload.columns,rows=payload.rows;
+ if(!['csv','xlsx'].includes(format)||!Array.isArray(columns)||!columns.length||columns.length>35||!Array.isArray(rows)||rows.length>10000)throw Error('Exportação excede os limites.');
+ if(columns.some(column=>typeof column.key!=='string'||!/^[\w.]+$/.test(column.key)||typeof column.label!=='string'||column.label.length>100))throw Error('Coluna inválida.');
+ const safe=(value:unknown)=>{if(typeof value==='number'&&Number.isFinite(value))return value;const s=String(value??'');return /^[=+@\t\r\n]/.test(s.trimStart())||(/^\s*-/.test(s)&&!/^\s*-\d+(?:[.,]\d+)?\s*$/.test(s))?"'"+s:s};
+ const data=[columns.map(column=>column.label),...rows.map(row=>columns.map(column=>safe(row[column.key])))];
+ const filename=safeDownloadName((payload.filename||'planilha')+'.'+format);
+ if(format==='csv'){const csv='\ufeff'+data.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\r\n');downloadBytes(csv,filename,'text/csv;charset=utf-8')}
+ else{
+  const module=await import('exceljs/dist/exceljs.min.js'),ExcelJS=module.default||module,workbook=new ExcelJS.Workbook(),sheet=workbook.addWorksheet('Dados');
+  data.forEach(row=>sheet.addRow(row));sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];
+  downloadBytes(new Uint8Array(await workbook.xlsx.writeBuffer()),filename,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+ }
+ return {path:filename,rows:rows.length,format,canceled:false};
+}

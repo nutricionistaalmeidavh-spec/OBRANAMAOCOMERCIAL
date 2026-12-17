@@ -7,12 +7,23 @@ import type {PremiumContractClient} from './premium-contract-client';
 import {createPremiumRendererBridge} from './premium-renderer-bridge';
 import {PremiumDocuments} from './premium-documents';
 import {PremiumRegistryImport} from './premium-registry-import';
-import {toUpload} from './premium-browser-files';
+import {toUpload,downloadBytes,exportBrowserSpreadsheet,buildReportPdf} from './premium-browser-files';
+import {centralWorkOverview} from '../../desktop/electron/services/works-overview-core.mjs';
+import {AREAS} from '../../desktop/electron/services/universal-import-areas.mjs';
 import '../../desktop/src/styles/index.css';
 import '../../desktop/src/styles/enhancements.css';
 import '../../desktop/src/modules/command-center/command-center.css';
 import './premium-workspace.css';
 const screens=[
+ {path:'/',label:'Painel',page:React.lazy(()=>import('../../desktop/src/modules/command-center/DashboardPage'))},
+ {path:'/obras',label:'Obras',page:React.lazy(()=>import('../../desktop/src/pages/WorksPage'))},
+ {path:'/orcamento',label:'Orçamento',page:React.lazy(()=>import('../../desktop/src/pages/BudgetPage'))},
+ {path:'/planejamento',label:'Planejamento',page:React.lazy(()=>import('../../desktop/src/pages/SchedulePage'))},
+ {path:'/medicoes',label:'Medições',page:React.lazy(()=>import('../../desktop/src/pages/MeasurementsPage'))},
+ {path:'/rdo',label:'Diário de obra',page:React.lazy(()=>import('../../desktop/src/pages/DailyReportPage'))},
+ {path:'/frentes',label:'Etapas e subetapas',page:React.lazy(()=>import('../../desktop/src/pages/FrontsPage'))},
+ {path:'/estoque',label:'Estoque',page:React.lazy(()=>import('../../desktop/src/pages/StockPage'))},
+ {path:'/compras',label:'Compras',page:React.lazy(()=>import('../../desktop/src/pages/ProcurementPage'))},
  {path:'/tarefas',label:'Tarefas',page:React.lazy(()=>import('../../desktop/src/pages/TasksPage'))},
  {path:'/financeiro',label:'Contas',page:React.lazy(()=>import('../../desktop/src/modules/command-center/FinancePage'))},
  {path:'/dre',label:'DRE',page:React.lazy(()=>import('../../desktop/src/modules/command-center/DrePage'))},
@@ -20,6 +31,7 @@ const screens=[
  {path:'/financeiro/fluxo-caixa',label:'Fluxo de caixa',page:React.lazy(()=>import('../../desktop/src/pages/CashFlowPage'))},
  {path:'/contratos',label:'Contratos',page:React.lazy(()=>import('../../desktop/src/pages/ContractsPage'))}
 ];
+const WorkDetail=React.lazy(()=>import('../../desktop/src/pages/WorkDetailPage'));
 function pickFile():Promise<File|null>{
  return new Promise(resolve=>{const input=document.createElement('input');input.type='file';input.style.display='none';document.body.append(input);
  const done=(file:File|null)=>{input.remove();resolve(file)};
@@ -27,15 +39,33 @@ function pickFile():Promise<File|null>{
 }
 function workspaceBridge(client:PremiumContractClient,status:any){
  const base=createPremiumRendererBridge(client);
+ const listeners=new Set<(event:any)=>void>();
+ const notifyStock=(result:any)=>{for(const listener of listeners)listener(result?.obra_id?{obra_id:result.obra_id}:{});return result};
+ const listAll=async(table:string,filters:Record<string,unknown>)=>{const result:any[]=[];for(let offset=0;offset<=5000;offset+=200){const rows=await client.list(table,{...filters,limit:200,offset});result.push(...rows);if(result.length>5000)throw Error('Consulta ultrapassou o limite do resumo.');if(rows.length<200)return result}throw Error('Consulta ultrapassou o limite do resumo.')};
  const importForWork=async(data:any)=>{const file=await pickFile();if(!file)return null;const work=await client.get('obras',Number(data.obra_id));
   if(!work?.empresa_id)throw Error('Obra sem empresa vinculada.');
   const document={empresa_id:Number(work.empresa_id),obra_id:Number(work.id),titulo:String(data.title||data.titulo||file.name),categoria:String(data.categoria||'documento_obra'),...Object.fromEntries(['frente_id','rdo_id','medicao_id','contrato_id','pedido_compra_id'].filter(k=>data[k]).map(k=>[k,Number(data[k])]))};
   return client.uploadDocument({file:await toUpload(file),document});
  };
- return {...base,storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
-  if(!status.moduleStates||typeof status.moduleStates[module]!=='string')throw Error('Estado do módulo não homologado.');
-  return {state:status.moduleStates[module]};
- }},documentos:{...base.documentos,importForWork}};
+ const moduleState=(module:string)=>{if(!status.moduleStates||typeof status.moduleStates[module]!=='string')throw Error('Estado do módulo não homologado.');return status.moduleStates[module]};
+ const downloadFile=async(path:string)=>{const files=await listAll('arquivos',{});const file=files.find(row=>row.caminho===path||('server://file/'+row.id)===path);if(!file)throw Error('Arquivo não localizado na empresa.');return downloadBytes(await client.downloadFile(file.id),file.nome_original||'documento',file.mime_type||'application/octet-stream')};
+ const exportStock=async(payload:any)=>{const filters=payload.filters||{},result=await client.procurementStockExport(filters);
+  const fields=filters.history===true?[['empresa_nome','Empresa'],['obra_nome','Obra'],['etapa_nome','Etapa'],['descricao','Material'],['unidade','Unidade'],['tipo','Tipo'],['quantidade','Quantidade'],['data','Data']]:[['empresa_nome','Empresa'],['obra_nome','Obra'],['etapa_nome','Etapa'],['descricao','Material'],['unidade','Unidade'],['entradas','Entradas'],['saidas','Saídas'],...(filters.frente_id?[['liquido_etapa','Líquido da etapa']]:[]),['saldo','Saldo físico da obra'],['custo_medio_centavos','Custo médio estimado (R$)'],['saldo_estimado_centavos','Saldo valorizado estimado (R$)']];
+  const rows=result.rows.map((row:any)=>Object.fromEntries(fields.map(([key])=>[key,key.endsWith('_centavos')&&row[key]!=null?row[key]/100:row[key]??''])));
+  return exportBrowserSpreadsheet({format:payload.format,filename:'estoque',columns:fields.map(([key,label])=>({key,label})),rows});
+ };
+ const template=async(area:string)=>{const config=(AREAS as Record<string,{fields:string[]}>)[area];if(!config)throw Error('Modelo não homologado.');return {path:downloadBytes('\ufeff'+config.fields.join(';')+'\r\n',area+'.csv','text/csv;charset=utf-8')}};
+ const importAttachment=async(data:any)=>{const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)})};
+ return {...base,
+  obras:{...base.obras,overview:(id:number)=>centralWorkOverview({get:(table:string,record:number)=>client.get(table,record),list:listAll},moduleState,id)},
+  product:{getEdition:async()=>{if(!['empreiteira','construtora'].includes(status.edition))throw Error('Edição não homologada.');return {edition:status.edition}}},
+  importadorUniversal:{template},
+  operationalSheet:{exportFile:exportBrowserSpreadsheet},
+  medicoes:{...base.medicoes,importAttachment},
+  compras:{...base.compras,stockExport:exportStock,moveStock:async(data:any)=>notifyStock(await base.compras.moveStock(data)),receiveMaterial:async(data:any)=>notifyStock(await base.compras.receiveMaterial(data)),receiveMany:async(data:any)=>notifyStock(await client.request('POST','/api/v1/procurement/receive-many',{body:data})),onStockChanged:(listener:(event:any)=>void)=>{listeners.add(listener);return()=>listeners.delete(listener)}},
+  storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
+  return {state:moduleState(module)};
+ }},documentos:{...base.documentos,importForWork,open:downloadFile}};
 }
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.
@@ -54,5 +84,5 @@ export function PremiumWorkspace({client,onClose}:{client:PremiumContractClient;
  },[client]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status">Validando ambiente operacional…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><nav aria-label="Módulos Web">{screens.map(screen=><NavLink key={screen.path} end to={screen.path}>{screen.label}</NavLink>)}<NavLink to="/documentos">Documentos</NavLink><NavLink to="/importacao">Importar cadastros</NavLink></nav><WorkContextBar/><ErrorBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/importacao" element={<PremiumRegistryImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ErrorBoundary></WorkContextProvider></MemoryRouter></div>
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><nav aria-label="Módulos Web">{screens.map(screen=><NavLink key={screen.path} end to={screen.path}>{screen.label}</NavLink>)}<NavLink to="/documentos">Documentos</NavLink><NavLink to="/importacao">Importar cadastros</NavLink></nav><WorkContextBar/><ErrorBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/importacao" element={<PremiumRegistryImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ErrorBoundary></WorkContextProvider></MemoryRouter></div>
 }

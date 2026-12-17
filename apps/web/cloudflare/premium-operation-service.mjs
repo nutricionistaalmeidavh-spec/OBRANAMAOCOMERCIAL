@@ -100,6 +100,10 @@ export function parsePremiumOperation(input){
   if(new TextEncoder().encode(JSON.stringify(body)).byteLength>maxBody)fail('Corpo excede limite',413);
   const requestId=method==='GET'?null:input.requestId;
   if(method!=='GET'&&(typeof requestId!=='string'||!/^[-_a-zA-Z0-9]{6,128}$/.test(requestId)))fail('Identificador idempotente obrigatório');
+  if(method==='POST'&&path==='/api/v1/procurement/receive-many'){
+    if(!Array.isArray(body.items)||!body.items.length||body.items.length>100)fail('Recebimento em lote inválido');
+    return {method,path,query,body,requestId,domain:'finance',action:'edit',receiveMany:true};
+  }
   if(method==='POST'&&path==='/api/v1/import/registries'){
     if(!Object.hasOwn(registryImportFields,body.table))fail('Área de importação inválida');
     return {method,path,query,body,requestId,domain:domainForTable(body.table),action:'create',registryImport:true};
@@ -195,7 +199,7 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
   return withDurableRepositoryTransaction(storage,db=>{
     const repo=new LanRepositoryCore(db);
     if(op.method==='GET')return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
-    return executeIdempotentReceipt(db,op,scope,()=>op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
+    return executeIdempotentReceipt(db,op,scope,()=>op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
   });
 }
 export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}
@@ -217,4 +221,13 @@ export function executeIdempotentReceipt(db,op,scope,callback){
     if(new TextEncoder().encode(encoded).byteLength>maxReceipt)fail('Resposta excede limite transacional',413);
     db.prepare('INSERT INTO premium_operation_receipts(request_id,actor_id,signature,response_json) VALUES(?,?,?,?)').run(op.requestId,scope.actorId,signature,encoded);
     return result??null;
+}
+
+function receiveMany(repo,op){
+ const service=new ProcurementService({repository:repo}),seen=new Set(),items=op.body.items;
+ return {items:items.map((item,index)=>{
+  const id=pos(item?.pedido_item_id);
+  if(seen.has(id))fail('Item repetido no recebimento');seen.add(id);
+  return service.receiveMaterial({pedido_item_id:id,quantidade_recebida:item.quantidade_recebida,data:op.body.data,nota_fiscal:op.body.nota_fiscal,requestId:sha({requestId:op.requestId,index})});
+ })};
 }
