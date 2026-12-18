@@ -230,6 +230,27 @@ class DocumentService {
     return { name:RELEASE_NAME, version:row?.valor || '2', state:'active', rollback:'Modelos personalizados anteriores permanecem cadastrados; Livro de Registro fica apenas inativo por compatibilidade histórica.' }
   }
 
+  async previewTemplate({conteudo_html,employeeId}){
+    if(typeof conteudo_html!=='string'||!conteudo_html.trim()||conteudo_html.length>2*1024*1024)throw new Error('Modelo inválido para prévia.')
+    let employee={nome:'Ana Maria Silva',cpf:'529.982.247-25',rg:'12345678',rg_emissao:'2020-03-12',rg_orgao:'SSP/SP',ctps:'1234567',ctps_serie:'001',ctps_uf:'SP',ctps_expedicao:'2020-03-12',pis:'12345678901',cargo_nome:'Encanadora',cbo:'724110',admissao:'2026-12-01',salario_centavos:250000,data_nascimento:'1995-04-15',naturalidade:'Ribeirão Preto',nacionalidade:'Brasileira',estado_civil:'Solteira',pai:'Carlos Silva',mae:'Maria Silva',cnh:'12345678901',cnh_categoria:'B',telefone:'(16) 0000-0000',email:'ana@example.test',experiencia_dias:45,experiencia_fim:'2027-01-14',jornada_inicio:'08:00',jornada_fim:'17:00',intervalo_inicio:'12:00',intervalo_fim:'13:00',departamento:'Obras',matricula:'001',matricula_esocial:'ES001',fgts_opcao_em:'2026-12-01',endereco_logradouro:'Rua Exemplo',endereco_numero:'10',endereco_complemento:'Apto 1',endereco_bairro:'Centro',endereco_cidade:'Ribeirão Preto',endereco_uf:'SP',cep:'14000-000',vale_transporte_opcao:1,vale_transporte_detalhes:'Linha 01'}
+    let company={razao_social:'Construtora Exemplo Ltda.',cnpj:'00.000.000/0001-00',endereco:'Rua Exemplo, 100',responsavel:'Responsável Exemplo'},context={work:{nome:'Obra Exemplo',endereco:'Rua da Obra, 20',cno:'000000000000'},epis:[{nome:'Capacete',ca:'0000',quantidade:1}],benefits:'Alimentação: R$ 300,00',config:{atividades:'Instalações',riscos:'Queda',medidas:'Utilizar EPI',treinamentos:'NR aplicável'}}
+    if(employeeId){
+      const state=this.documentsState()
+      if(state==='central-active')this.assertCentralDocumentsReady()
+      else if(state!=='local')throw new Error('Fonte documental indisponível.')
+      const get=(table,id)=>state==='central-active'?this.dataAccess.get(table,Number(id)):this.db.get(table,Number(id))
+      employee=await get('funcionarios',employeeId)
+      if(!employee)throw new Error('Funcionário não encontrado.')
+      company=employee.empresa_id?await get('empresas',employee.empresa_id):null
+      const cargo=employee.cargo_id?await get('cargos',employee.cargo_id):null
+      employee={...employee,cargo_nome:cargo?.nome,cbo:cargo?.cbo}
+      context={work:employee.obra_atual_id?await get('obras',employee.obra_atual_id):null,epis:state==='central-active'?await this.centralEmployeeEpis(employee,cargo):this.employeeEpis(employee.id,employee.cargo_id,employee.empresa_id,employee.admissao),config:{},benefits:''}
+    }
+    const spec=decodePdfTemplate(conteudo_html)
+    if(spec)return {kind:'pdf',pdf:Buffer.from(await fillPdfTemplate(spec,customValues(employee,company,context))).toString('base64')}
+    return {kind:'html',html:renderCustom(conteudo_html,employee,company,'Prévia do modelo',context)}
+  }
+
   async listTemplates() {
     const state=this.documentsState()
     if(state==='central-ready'||state==='migration-required') throw new Error('Documentos centrais ainda não estão ativos; modelos locais não serão usados como fallback.')
