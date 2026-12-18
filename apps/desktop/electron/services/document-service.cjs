@@ -80,6 +80,19 @@ function parseProfileConfig(row) {
   try { return JSON.parse(row.configuracao_json) || {} } catch { return {} }
 }
 
+function resolveModelPreference(profile,employee,fallback){
+  const config=parseProfileConfig(profile)
+  return config.modelos_por_cargo?.[String(employee.cargo_id)]||profile?.modelo_id||fallback
+}
+function admissionBenefits(employee,catalog,links,overrides){
+  const byId=new Map((catalog||[]).filter(row=>Number(row.ativo)!==0).map(row=>[Number(row.id),row]))
+  const chosen=new Map((links||[]).filter(row=>Number(row.cargo_id)===Number(employee.cargo_id)&&Number(row.ativo)!==0&&byId.has(Number(row.beneficio_id))).map(row=>[Number(row.beneficio_id),row]))
+  const month=String(employee.admissao||'').slice(0,7),seen=new Set()
+  for(const row of [...(overrides||[])].filter(row=>Number(row.funcionario_id)===Number(employee.id)&&byId.has(Number(row.beneficio_id))&&(!row.inicio||String(row.inicio).slice(0,7)<=month)&&(!row.fim||String(row.fim).slice(0,7)>=month)).sort((a,b)=>String(b.inicio||'').localeCompare(String(a.inicio||'')))){
+    const id=Number(row.beneficio_id);if(seen.has(id))continue;seen.add(id);chosen.set(id,row)
+  }
+  return [...chosen].map(([id,row])=>byId.get(id).nome+': '+money(row.valor_centavos)).join('; ')
+}
 class DocumentService {
   constructor({ db, fileService, dialog, dataAccess = null, moduleStorage = null }) {
     this.db = db
@@ -163,17 +176,17 @@ class DocumentService {
       throw error
     }
     const epis=await this.centralEmployeeEpis(employee,cargo)
-    const work=employee.obra_atual_id?await this.dataAccess.get('obras',Number(employee.obra_atual_id)):null
+    const [work,benefitCatalog,benefitLinks,benefitOverrides]=await Promise.all([employee.obra_atual_id?this.dataAccess.get('obras',Number(employee.obra_atual_id)):null,this.dataAccess.list('beneficios',{empresa_id:Number(employee.empresa_id)}),this.dataAccess.list('cargo_beneficios',{empresa_id:Number(employee.empresa_id),cargo_id:Number(employee.cargo_id)}),this.dataAccess.list('funcionario_beneficios',{empresa_id:Number(employee.empresa_id),funcionario_id:Number(employee.id)})]);const benefits=admissionBenefits(employee,benefitCatalog,benefitLinks,benefitOverrides)
     const folders=newIssuance(admissionFolders(this.fileService,employee,company.nome_fantasia||company.razao_social))
     const generated=[]
     for(let index=0;index<plan.length;index++){
       const doc=plan[index],profile=profileByKey.get(doc.key)
-      const selectedModelId=modelos[doc.key]||profile?.modelo_id||this.localTemplateSelection(doc.key)||`padrao:${doc.key}`
+      const selectedModelId=modelos[doc.key]||resolveModelPreference(profile,employee,this.localTemplateSelection(doc.key)||`padrao:${doc.key}`)
       const selectedModel=selectedModelId&&!String(selectedModelId).startsWith('padrao:')?await this.dataAccess.get('modelos_documento_rh',Number(selectedModelId)):null
       if(!String(selectedModelId).startsWith('padrao:')&&(!selectedModel||!selectedModel.ativo||selectedModel.chave!==doc.key))throw new Error(`O modelo selecionado para ${doc.title} está indisponível ou incompatível.`)
       const filename=admissionDocumentFilename(index,sanitizeName(doc.title))
       const destination=path.join(folders.issuance,filename)
-      const context={work,epis,config:parseProfileConfig(profile),manualValues};const context={work,epis,config:parseProfileConfig(profile),manualValues};const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html=pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title,context):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
+      const context={work,epis,benefits,config:parseProfileConfig(profile),manualValues};const context={work,epis,benefits,config:parseProfileConfig(profile),manualValues};const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html=pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title,context):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
       if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company,context)));else await this.printHtml(html,destination)
       const record=await this.fileService.registerCentralFile(destination,{
         empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:doc.key,titulo:doc.title,
@@ -345,13 +358,14 @@ class DocumentService {
     }
     const epis = this.employeeEpis(employee.id, cargo?.id, employee.empresa_id, employee.admissao)
     const work=employee.obra_atual_id?this.db.get('obras',employee.obra_atual_id):null
+    const benefits=admissionBenefits(employee,this.db.db.prepare('SELECT * FROM beneficios WHERE ativo=1').all(),this.db.db.prepare('SELECT * FROM cargo_beneficios WHERE cargo_id=?').all(employee.cargo_id),this.db.db.prepare('SELECT * FROM funcionario_beneficios WHERE funcionario_id=?').all(employee.id))
     const folders = newIssuance(admissionFolders(this.fileService, employee, company?.nome_fantasia || company?.razao_social))
     const generated = []
     for (let index=0; index<plan.length; index++) {
       const doc = plan[index]
       const profile = profileByKey.get(doc.key)
       const preference = this.db.db.prepare('SELECT valor FROM configuracoes WHERE chave=?').get(`modelo_rh:${doc.key}`)
-      const selectedModelId = modelos[doc.key] || profile?.modelo_id || preference?.valor || `padrao:${doc.key}`
+      const selectedModelId = modelos[doc.key] || resolveModelPreference(profile,employee,preference?.valor||`padrao:${doc.key}`)
       const selectedModel = selectedModelId && !String(selectedModelId).startsWith('padrao:') ? this.db.get('modelos_documento_rh', Number(selectedModelId)) : null
       if (!String(selectedModelId).startsWith('padrao:') && (!selectedModel || !selectedModel.ativo || selectedModel.chave!==doc.key)) throw new Error(`O modelo selecionado para ${doc.title} está indisponível ou incompatível.`)
       const filename = admissionDocumentFilename(index, sanitizeName(doc.title))
@@ -382,4 +396,4 @@ class DocumentService {
   }
 }
 
-module.exports = { DocumentService, DOCS, readLocalTemplate, renderCustom, admissionFolders, newIssuance, RELEASE_NAME }
+module.exports = { DocumentService, DOCS, readLocalTemplate, renderCustom, admissionFolders, newIssuance, resolveModelPreference, admissionBenefits, RELEASE_NAME }
