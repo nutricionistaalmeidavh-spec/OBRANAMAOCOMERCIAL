@@ -52,11 +52,20 @@ function hasNativeDocx(html){return SOURCE.test(String(html||''))}
 function stripNativeDocx(html){return String(html||'').replace(SOURCE,'')}
 async function boundedText(entry){
   const chunks=[];let total=0
-  for await(const chunk of entry.nodeStream('nodebuffer')){
-    total+=chunk.length
-    if(total>LIMIT)throw new Error('Conteúdo DOCX descompactado excede 2 MB.')
-    chunks.push(chunk)
-  }
+  await new Promise((resolve,reject)=>{
+    const stream=entry.nodeStream('nodebuffer')
+    stream.on('error',reject)
+    stream.on('data',chunk=>{
+      total+=chunk.length
+      if(total>LIMIT){
+        stream.pause()
+        reject(new Error('Conteúdo DOCX descompactado excede 2 MB.'))
+        return
+      }
+      chunks.push(Buffer.from(chunk))
+    })
+    stream.on('end',resolve)
+  })
   return Buffer.concat(chunks).toString('utf8')
 }
 async function loadSafeDocx(bytes){
