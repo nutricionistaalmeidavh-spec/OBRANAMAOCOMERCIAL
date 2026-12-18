@@ -21,3 +21,7 @@ it('executa OCR real em imagem sintética com idioma português local',async()=>
   expect(text).toContain('ANA MARIA SILVA')
   expect(extractFields('RG',text).cpf).toBe('52998224725')
 },60000)
+
+it('reconhece rótulos sem acentos e datas separadas por pontos',()=>{
+  expect(extractFields('CNH','NOME COMPLETO: ANA MARIA SILVA\nDATA DE NASCIMENTO: 15.04.1995\nORGAO EXPEDIDOR: SSP MG\nNUMERO DE REGISTRO: 12345678901')).toMatchObject({nome:'ANA MARIA SILVA',data_nascimento:'1995-04-15',rg_orgao:'SSP MG',cnh:'12345678901'})
+})
