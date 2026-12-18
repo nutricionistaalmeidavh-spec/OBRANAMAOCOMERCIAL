@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { afterEach, describe, expect, it } from 'vitest'
 
 const require = createRequire(import.meta.url)
-const { readLocalTemplate, renderCustom } = require('./document-service.cjs')
+const { readLocalTemplate, renderCustom, newIssuance } = require('./document-service.cjs')
 const folders: string[] = []
 
 afterEach(() => folders.splice(0).forEach((folder) => fs.rmSync(folder, { recursive: true, force: true })))
@@ -37,4 +37,14 @@ describe('variáveis de admissão ampliadas',()=>{
     const html=renderCustom('<p>{{data_nascimento}} | {{cnh}} | {{experiencia_fim}} | {{jornada_inicio}}</p>',{data_nascimento:'1995-04-15',cnh:'12345678901',experiencia_fim:'2027-01-20',jornada_inicio:'08:00'}, {}, 'Contrato')
     expect(html).toContain('15/04/1995 | 12345678901 | 20/01/2027 | 08:00')
   })
+})
+
+it('preserva o PDF de uma emissão ao gerar outra',()=>{
+  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'obra-issuance-'));folders.push(folder)
+  const first=newIssuance({unsigned:folder}),second=newIssuance({unsigned:folder})
+  const filename='01 - Contrato.pdf'
+  fs.writeFileSync(path.join(first.issuance,filename),'primeiro')
+  fs.writeFileSync(path.join(second.issuance,filename),'segundo')
+  expect(first.issuance).not.toBe(second.issuance)
+  expect(fs.readFileSync(path.join(first.issuance,filename),'utf8')).toBe('primeiro')
 })
