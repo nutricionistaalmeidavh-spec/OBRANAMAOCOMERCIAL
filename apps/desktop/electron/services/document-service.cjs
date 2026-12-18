@@ -2,6 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { BrowserWindow } = require('electron')
 const { PDFDocument } = require('pdf-lib')
+const { importAdmissionDocx } = require('./docx-admission-import.cjs')
 const { sanitizeName, sha256 } = require('./file-service.cjs')
 const { ADMISSION_DOCUMENTS } = require('./admission-documents.cjs')
 const { renderCommercialAdmissionTemplate, employeeAddress } = require('./commercial-admission-templates.cjs')
@@ -273,9 +274,9 @@ class DocumentService {
 
   async chooseLocalTemplate() {
     if (!this.dialog) throw new Error('Seleção de arquivos indisponível.')
-    const result = await this.dialog.showOpenDialog({ title:'Selecionar modelo local', properties:['openFile'], filters:[{ name:'Modelos HTML', extensions:['html','htm','txt'] }] })
+    const result = await this.dialog.showOpenDialog({ title:'Selecionar modelo local', properties:['openFile'], filters:[{ name:'Modelos de documentos', extensions:['html','htm','txt','docx'] }] })
     if (result.canceled || !result.filePaths[0]) return null
-    return readLocalTemplate(result.filePaths[0])
+    return path.extname(result.filePaths[0]).toLowerCase()==='.docx' ? importAdmissionDocx(result.filePaths[0]) : readLocalTemplate(result.filePaths[0])
   }
 
   async setDefaultTemplate({ chave, modelo_id }) {
