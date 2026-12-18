@@ -27,7 +27,7 @@ export function suggestTextVariables(text:string):FieldSuggestion[]{
 }
 
 export type HtmlFieldSuggestion=FieldSuggestion&{node:number}
-function textNodes(doc:Document){
+export function textNodes(doc:Document){
   const walker=doc.createTreeWalker(doc.body,NodeFilter.SHOW_TEXT)
   const nodes:Text[]=[]
   while(walker.nextNode()){
@@ -45,5 +45,23 @@ export function applyHtmlSuggestion(html:string,item:HtmlFieldSuggestion):string
   const node=textNodes(doc)[item.node]
   if(!node||node.data.slice(item.start,item.end)!==item.value||!suggestTextVariables(node.data).some(match=>match.field===item.field&&match.start===item.start&&match.end===item.end))throw new Error('A sugestão mudou. Revise o conteúdo novamente.')
   node.data=node.data.slice(0,item.start)+'{{'+item.field+'}}'+node.data.slice(item.end)
+  return /<html[\s>]/i.test(html)?'<!doctype html>'+doc.documentElement.outerHTML:doc.body.innerHTML
+}
+
+export type TextRange={startNode:number;startOffset:number;endNode:number;endOffset:number;text:string}
+export function applyHtmlRange(html:string,range:TextRange,field:string):string{
+  if(!/^[a-z_]+$/.test(field))throw new Error('Variável inválida.')
+  const doc=new DOMParser().parseFromString(html,'text/html'),nodes=textNodes(doc)
+  const {startNode,startOffset,endNode,endOffset,text}=range
+  if(startNode<0||endNode<startNode||endNode>=nodes.length||startOffset<0||endOffset<0||startOffset>nodes[startNode].length||endOffset>nodes[endNode].length)throw new Error('Seleção inválida.')
+  const selected=nodes.slice(startNode,endNode+1).map((node,index,array)=>node.data.slice(index===0?startOffset:0,index===array.length-1?endOffset:undefined)).join('')
+  if(!selected.trim()||selected!==text||selected.includes('{{')||selected.includes('}}'))throw new Error('Seleção alterada ou contém uma variável. Selecione o texto novamente.')
+  const marker='{{'+field+'}}'
+  if(startNode===endNode)nodes[startNode].data=nodes[startNode].data.slice(0,startOffset)+marker+nodes[startNode].data.slice(endOffset)
+  else{
+    nodes[startNode].data=nodes[startNode].data.slice(0,startOffset)+marker
+    for(let i=startNode+1;i<endNode;i++)nodes[i].data=''
+    nodes[endNode].data=nodes[endNode].data.slice(endOffset)
+  }
   return /<html[\s>]/i.test(html)?'<!doctype html>'+doc.documentElement.outerHTML:doc.body.innerHTML
 }
