@@ -503,6 +503,7 @@ function registerIpc() {
   ipcMain.handle('admission:draft-read', envelope(payload => services.admissionIntake.readDraft(payload)))
   ipcMain.handle('admission:draft-clear', envelope(payload => services.admissionIntake.clearDraft(payload)))
   ipcMain.handle('documents:generate', envelope((payload) => services.documents.generate(payload)))
+  ipcMain.handle('documents:preview-template', envelope(payload => services.documents.previewTemplate(payload)))
   ipcMain.handle('documents:templates', envelope(() => services.documents.listTemplates()))
   ipcMain.handle('documents:save-template', envelope((payload) => services.documents.saveTemplate(payload)))
   ipcMain.handle('documents:choose-local-template', envelope(() => services.documents.chooseLocalTemplate()))
