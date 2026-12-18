@@ -92,6 +92,8 @@ function resolveLanServerEntry() {
     : path.join(app.getAppPath(), '..', 'lan-server', 'src', 'index.mjs')
 }
 
+const { AdmissionIntake } = require('./services/admission-intake.cjs')
+
 function createServices() {
   const paths = resolvePaths()
   const db = new DatabaseService(paths)
@@ -163,6 +165,7 @@ function createServices() {
     importer: new ImportService({ db }),
     payrollImportFiles: new PayrollImportFileService(),
     payrollExports: new PayrollExportService({ payroll: rh, dialog }),
+    admissionIntake: new AdmissionIntake({dialog,fileService:files,dataDir:paths.dataDir,safeStorage}),
     documents: new DocumentService({ db, fileService: files, dialog, dataAccess, moduleStorage }),
     payroll: rh,
     employeeBatch: new EmployeeBatchService({ dataAccess, dialog }),
@@ -492,7 +495,15 @@ function registerIpc() {
   ipcMain.handle('documents:delete', envelope((payload) => services.files.deleteDocument(payload)))
   ipcMain.handle('documents:pending-files', envelope(() => services.files.pendingDocumentFiles()))
   ipcMain.handle('documents:recover-backup', envelope(() => services.files.recoverDocumentBackup()))
+  ipcMain.handle('admission:recognize', envelope(payload => services.admissionIntake.recognize(payload)))
+  ipcMain.handle('admission:choose', envelope(payload => services.admissionIntake.choose(payload)))
+  ipcMain.handle('admission:attach', envelope(payload => services.admissionIntake.attach(payload)))
+  ipcMain.handle('admission:discard', envelope(payload => services.admissionIntake.discard(payload)))
+  ipcMain.handle('admission:draft-save', envelope(payload => services.admissionIntake.saveDraft(payload)))
+  ipcMain.handle('admission:draft-read', envelope(payload => services.admissionIntake.readDraft(payload)))
+  ipcMain.handle('admission:draft-clear', envelope(payload => services.admissionIntake.clearDraft(payload)))
   ipcMain.handle('documents:generate', envelope((payload) => services.documents.generate(payload)))
+  ipcMain.handle('documents:preview-template', envelope(payload => services.documents.previewTemplate(payload)))
   ipcMain.handle('documents:templates', envelope(() => services.documents.listTemplates()))
   ipcMain.handle('documents:save-template', envelope((payload) => services.documents.saveTemplate(payload)))
   ipcMain.handle('documents:choose-local-template', envelope(() => services.documents.chooseLocalTemplate()))

@@ -27,7 +27,7 @@ export default function EmployeeBatchDialog({ onClose }: { onClose: () => void }
 
   const close = () => { if (!busy) onClose() }
 
-  return <Modal open title="Como gerar relatório para admissão em lote" size="lg" onClose={close}>
+  return <Modal open title="Importação de funcionários em lote" size="lg" onClose={close}>
     <div className="modal-body">
       <ol>
         <li>Baixe o modelo Excel e preencha uma linha por funcionário.</li>
