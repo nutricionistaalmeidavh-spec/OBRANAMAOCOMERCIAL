@@ -114,6 +114,19 @@ class AdmissionIntake {
     if(result)this.pending.delete(token)
     return result
   }
+  async pdfPage({pdf,page}){
+    if(typeof pdf!=='string'||pdf.length>1400000||!Number.isInteger(page)||page<0||page>=30)throw new Error('Prévia PDF inválida.')
+    const bytes=Buffer.from(pdf,'base64')
+    if(bytes.length>1024*1024||bytes.subarray(0,5).toString()!=='%PDF-')throw new Error('Prévia PDF inválida.')
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'obra-pdf-preview-'))
+    try{
+      const input=path.join(dir,'source.pdf'),output=path.join(dir,'preview')
+      fs.writeFileSync(input,bytes,{mode:0o600})
+      await run('pdftoppm',['-f',String(page+1),'-l',String(page+1),'-scale-to','1200','-singlefile','-png',input,output])
+      const image=fs.readFileSync(output+'.png')
+      return 'data:image/png;base64,'+image.toString('base64')
+    }finally{fs.rmSync(dir,{recursive:true,force:true})}
+  }
   draftPath(key){
     if(!/^(new|\d+)$/.test(String(key)))throw new Error('Rascunho inválido.')
     return path.join(this.dataDir,'rh-admission-draft-'+key+'.enc')
