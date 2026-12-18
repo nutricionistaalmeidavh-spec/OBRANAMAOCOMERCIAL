@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { BrowserWindow } = require('electron')
 const { PDFDocument } = require('pdf-lib')
-const { importAdmissionDocx } = require('./docx-admission-import.cjs')
+const { importAdmissionDocx, stripNativeDocx, hasNativeDocx, fillNativeDocx } = require('./docx-admission-import.cjs')
 const { encodePdfTemplate, decodePdfTemplate, importPdfTemplate, fillPdfTemplate } = require('./pdf-admission-template.cjs')
 const { sanitizeName, sha256 } = require('./file-service.cjs')
 const { ADMISSION_DOCUMENTS } = require('./admission-documents.cjs')
@@ -44,12 +44,24 @@ function sanitizeTemplateHtml(content) {
 function renderCustom(content, employee, company, title, context={}) {
   const values = customValues(employee, company, context)
   const manual = (label) => `<span style="display:inline-block;min-width:145px;padding:2px 5px;border:1px dashed #8a6500;background:#fff7c7;color:#5d4500;font-weight:700">PREENCHER: ${esc(label)}</span>`
-  const replaced = sanitizeTemplateHtml(content)
+  const replaced = sanitizeTemplateHtml(stripNativeDocx(content))
     .replace(/\{\{manual:([^}]+)\}\}/gi, (_match, label) => Object.hasOwn(context.manualValues||{},String(label).trim().toLowerCase())?esc(String(context.manualValues[String(label).trim().toLowerCase()]).slice(0,4000)):manual(String(label).trim() || 'campo'))
     .replace(/\{\{([a-z_]+)\}\}/gi, (_match, key) => values[key.toLowerCase()] ? esc(values[key.toLowerCase()]) : manual(key.replaceAll('_', ' ')))
   return /<html/i.test(replaced) ? replaced : base(title, replaced)
 }
 
+function resolveNativeText(value,employee,company,context={}){
+  const values=customValues(employee,company,context)
+  return String(value).replace(/\{\{manual:([^}]+)\}\}/gi,(_match,label)=>Object.hasOwn(context.manualValues||{},label.trim().toLowerCase())?String(context.manualValues[label.trim().toLowerCase()]).slice(0,4000):'________________')
+    .replace(/\{\{([a-z_]+)\}\}/gi,(_match,key)=>String(values[key.toLowerCase()]??'').trim()||'________________')
+}
+async function writeNativeWord(model,destination,employee,company,context){
+  if(!hasNativeDocx(model?.conteudo_html))return null
+  const bytes=await fillNativeDocx(model.conteudo_html,value=>resolveNativeText(value,employee,company,context))
+  const output=destination.replace(/\.pdf$/i,'.docx')
+  fs.writeFileSync(output,bytes,{flag:'wx'})
+  return output
+}
 function readLocalTemplate(filePath) {
   const resolved = path.resolve(String(filePath || ''))
   const extension = path.extname(resolved).toLowerCase()
@@ -187,7 +199,9 @@ class DocumentService {
       const filename=admissionDocumentFilename(index,sanitizeName(doc.title))
       const destination=path.join(folders.issuance,filename)
       const context={work,epis,benefits,config:parseProfileConfig(profile),manualValues};const context={work,epis,benefits,config:parseProfileConfig(profile),manualValues};const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html=pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title,context):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
+      const nativePath=await writeNativeWord(selectedModel,destination,employee,company,context)
       if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company,context)));else await this.printHtml(html,destination)
+      if(nativePath)await this.fileService.registerCentralFile(nativePath,{empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:doc.key+'_editavel',titulo:doc.title+' · Word editável',status_assinatura:'nao_assinado',versao:1,observacoes:'Modelo #'+selectedModel.id})
       const record=await this.fileService.registerCentralFile(destination,{
         empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:doc.key,titulo:doc.title,
         status_assinatura:'nao_assinado',versao:1,observacoes:selectedModel?`Modelo personalizado #${selectedModel.id}: ${selectedModel.nome}`:`${RELEASE_NAME} · modelo padrão comercial`
@@ -247,6 +261,7 @@ class DocumentService {
       context={work:employee.obra_atual_id?await get('obras',employee.obra_atual_id):null,epis:state==='central-active'?await this.centralEmployeeEpis(employee,cargo):this.employeeEpis(employee.id,employee.cargo_id,employee.empresa_id,employee.admissao),config:{},benefits:''}
     }
     const spec=decodePdfTemplate(conteudo_html)
+    if(hasNativeDocx(conteudo_html))await fillNativeDocx(conteudo_html,value=>resolveNativeText(value,employee,company,context))
     if(spec)return {kind:'pdf',pdf:Buffer.from(await fillPdfTemplate(spec,customValues(employee,company,context))).toString('base64')}
     return {kind:'html',html:renderCustom(conteudo_html,employee,company,'Prévia do modelo',context)}
   }
@@ -349,7 +364,7 @@ class DocumentService {
   saveGeneratedFile(destination, filename, employee, doc, html, selectedModel) {
     const stat = fs.statSync(destination)
     const existingFile = this.db.db.prepare('SELECT * FROM arquivos WHERE caminho=?').get(destination)
-    const file = this.db.save('arquivos', { ...(existingFile || {}), nome_original:filename, nome_armazenado:filename, caminho:destination, tamanho:stat.size, extensao:'.pdf', mime_type:'application/pdf', hash:sha256(destination), origem:'gerado' })
+    const file = this.db.save('arquivos', { ...(existingFile || {}), nome_original:filename, nome_armazenado:filename, caminho:destination, tamanho:stat.size, extensao:path.extname(destination).toLowerCase(), mime_type:path.extname(destination).toLowerCase()==='.docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':'application/pdf', hash:sha256(destination), origem:'gerado' })
     const existingDoc = this.db.db.prepare('SELECT * FROM documentos WHERE funcionario_id=? AND categoria=? AND arquivo_id=? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1').get(employee.id, doc.key, file.id)
     const record = this.db.save('documentos', { ...(existingDoc || {}), arquivo_id:file.id, empresa_id:employee.empresa_id, obra_id:employee.obra_atual_id, funcionario_id:employee.id, categoria:doc.key, titulo:doc.title, status_assinatura:'nao_assinado', versao:(existingDoc?.versao || 0) + 1, observacoes:selectedModel ? `Modelo personalizado #${selectedModel.id}: ${selectedModel.nome}` : `${RELEASE_NAME} · modelo padrão comercial` })
     const editable = this.db.db.prepare('SELECT * FROM documentos_editaveis WHERE documento_id=? ORDER BY id DESC LIMIT 1').get(record.id)
@@ -392,7 +407,9 @@ class DocumentService {
       const filename = admissionDocumentFilename(index, sanitizeName(doc.title))
       const destination = path.join(folders.issuance, filename)
       const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html = pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel ? renderCustom(selectedModel.conteudo_html, employee, company, doc.title,context) : renderCommercialAdmissionTemplate(doc.key, employee, company, epis, null, parseProfileConfig(profile))
+      const nativePath=await writeNativeWord(selectedModel,destination,employee,company,context)
       if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company,context)));else await this.printHtml(html, destination)
+      if(nativePath)this.saveGeneratedFile(nativePath,path.basename(nativePath),employee,{key:doc.key+'_editavel',title:doc.title+' · Word editável'},html,selectedModel)
       generated.push(this.saveGeneratedFile(destination, filename, employee, doc, html, selectedModel))
     }
     const dossier = await PDFDocument.create()
@@ -417,4 +434,4 @@ class DocumentService {
   }
 }
 
-module.exports = { DocumentService, DOCS, readLocalTemplate, renderCustom, admissionFolders, newIssuance, resolveModelPreference, admissionBenefits, RELEASE_NAME }
+module.exports = { DocumentService, DOCS, readLocalTemplate, renderCustom, admissionFolders, newIssuance, resolveNativeText, resolveModelPreference, admissionBenefits, RELEASE_NAME }
