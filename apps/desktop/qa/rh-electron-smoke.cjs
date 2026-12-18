@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir()
 const artifacts=path.join(root,'qa-artifacts','rh-admission')
 fs.mkdirSync(artifacts,{recursive:true})
 const db=new DatabaseService({dataDir:dir,migrationsDir:path.join(root,'database','migrations')})
-let launched
+let launched,page
 async function main(){
   try{
     db.open()
@@ -27,7 +27,7 @@ async function main(){
     template.getForm().createTextField('Nome').addToPage(templatePage,{x:20,y:200,width:300,height:24})
     const templatePath=path.join(dir,'modelo-qa.pdf');fs.writeFileSync(templatePath,await template.save())
     launched=await electron.launch({executablePath:require('electron'),args:['.','--no-sandbox','--disable-gpu'],cwd:root,env:{...process.env,NODE_ENV:'test',ARTISYS_QA:'1',OBRA_NA_MAO_DATA_DIR:dir,ELECTRON_DISABLE_SECURITY_WARNINGS:'true'},timeout:90000})
-    const page=await launched.firstWindow({timeout:90000}),errors=[]
+    page=await launched.firstWindow({timeout:90000});const errors=[]
     page.on('pageerror',err=>errors.push(err.message))
     const pick=source=>launched.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]})},source)
     await page.waitForLoadState('domcontentloaded')
@@ -40,10 +40,10 @@ async function main(){
     await page.getByLabel('Tipo de documento').selectOption('ordem_servico')
     await page.getByLabel('Nome do modelo').fill('Ordem QA personalizada')
     await pick(templatePath)
-    await page.getByRole('button',{name:'Importar DOCX, PDF, HTML ou TXT'}).click()
+    await page.locator('button').filter({hasText:'Importar DOCX, PDF, HTML ou TXT'}).click()
     await page.getByText('Mapear variáveis do PDF',{exact:true}).waitFor({timeout:30000})
     await page.getByLabel('Campo preenchível existente').selectOption('Nome')
-    await page.getByRole('button',{name:'Associar campo',exact:true}).click()
+    await page.locator('button').filter({hasText:'Associar campo'}).click()
     await page.getByRole('button',{name:'Gerar prévia preenchida',exact:true}).click()
     await page.getByAltText('Primeira página preenchida').waitFor({timeout:30000})
     await page.screenshot({path:path.join(artifacts,'02-modelo-pdf.png'),fullPage:true})
@@ -60,8 +60,8 @@ async function main(){
     if(await page.getByLabel('Nome completo').inputValue()!=='ANA MARIA SILVA')throw Error('OCR/PDF não aplicou nome.')
     await page.getByRole('button',{name:'Continuar',exact:true}).click()
     await page.getByRole('button',{name:'Continuar',exact:true}).click()
-    await page.getByLabel('Empresa',{exact:true}).selectOption(String(company.id))
-    await page.getByLabel('Cargo',{exact:true}).selectOption(String(cargo.id))
+    await page.getByLabel(/^Empresa\s*\*?$/).selectOption(String(company.id))
+    await page.getByLabel(/^Cargo\s*\*?$/).selectOption(String(cargo.id))
     await page.getByRole('button',{name:'Continuar',exact:true}).click()
     await page.getByRole('button',{name:'Continuar',exact:true}).click()
     await page.getByRole('button',{name:'Continuar',exact:true}).click()
@@ -77,6 +77,12 @@ async function main(){
     const docs=db.db.prepare('SELECT * FROM documentos WHERE funcionario_id=?').all(employee.id)
     if(!docs.some(row=>row.categoria==='RG')||!docs.some(row=>row.categoria==='ordem_servico'))throw Error('Documentos não vinculados ao funcionário.')
     console.log('RH_ELECTRON_SMOKE_OK')
+  }catch(error){
+    if(page){
+      await page.screenshot({path:path.join(artifacts,'failure.png'),fullPage:true}).catch(()=>{})
+      console.error('Tela no momento da falha:',await page.locator('body').innerText({timeout:3000}).catch(()=>''))
+    }
+    throw error
   }finally{
     if(launched)await launched.close().catch(()=>{})
     try{db.close()}catch{}
