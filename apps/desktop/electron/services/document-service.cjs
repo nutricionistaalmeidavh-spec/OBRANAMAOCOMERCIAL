@@ -23,6 +23,7 @@ function customValues(employee, company) {
     nome_funcionario: employee.nome || '', cpf: employee.cpf || '', rg: employee.rg || '', rg_emissao: dateBR(employee.rg_emissao), rg_orgao: employee.rg_orgao || '',
     ctps: employee.ctps || '', ctps_serie: employee.ctps_serie || '', ctps_uf: employee.ctps_uf || '', ctps_expedicao: dateBR(employee.ctps_expedicao), pis: employee.pis || '',
     cargo: employee.cargo_nome || '', cbo: employee.cbo || '', admissao: dateBR(employee.admissao), salario: money(employee.salario_centavos),
+    data_nascimento: employee.data_nascimento ? dateBR(employee.data_nascimento) : '', naturalidade:employee.naturalidade || '', nacionalidade:employee.nacionalidade || '', estado_civil:employee.estado_civil || '', pai:employee.pai || '', mae:employee.mae || '', cnh:employee.cnh || '', cnh_categoria:employee.cnh_categoria || '', telefone:employee.telefone || '', email:employee.email || '', experiencia_dias:employee.experiencia_dias ?? '', experiencia_fim:employee.experiencia_fim ? dateBR(employee.experiencia_fim) : '', jornada_inicio:employee.jornada_inicio || '', jornada_fim:employee.jornada_fim || '', intervalo_inicio:employee.intervalo_inicio || '', intervalo_fim:employee.intervalo_fim || '', departamento:employee.departamento || '',
     matricula: employee.matricula || '', matricula_esocial: employee.matricula_esocial || '', fgts_opcao_em: dateBR(employee.fgts_opcao_em),
     endereco_funcionario: employeeAddress(employee), endereco_logradouro: employee.endereco_logradouro || '', endereco_numero: employee.endereco_numero || '',
     endereco_complemento: employee.endereco_complemento || '', endereco_bairro: employee.endereco_bairro || '', endereco_cidade: employee.endereco_cidade || '', endereco_uf: employee.endereco_uf || '', cep: employee.cep || '',
@@ -195,9 +196,9 @@ class DocumentService {
   }
 
   async printHtml(html, destination) {
-    const win = new BrowserWindow({ show:false, webPreferences:{ sandbox:true, contextIsolation:true, nodeIntegration:false } })
+    const win = new BrowserWindow({ show:false, webPreferences:{ sandbox:true, contextIsolation:true, nodeIntegration:false, javascript:false } })
     try {
-      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      const csp='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:">'; const protectedHtml=/<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,head=>head+csp):csp+html; await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(protectedHtml)}`)
       const pdf = await win.webContents.printToPDF({ pageSize:'A4', printBackground:true, margins:{ marginType:'none' } })
       fs.writeFileSync(destination, pdf)
     } finally { win.destroy() }
@@ -260,14 +261,14 @@ class DocumentService {
       }
       if(!DOCS.some(doc=>doc.key===data.chave))throw new Error('Modelo de documento inválido.')
       if(!String(data.nome||'').trim()||!String(data.conteudo_html||'').trim())throw new Error('Informe nome e conteúdo do modelo.')
-      return this.dataAccess.save('modelos_documento_rh',{...data,nome:String(data.nome).trim(),conteudo_html:String(data.conteudo_html),ativo:data.ativo===false?0:1})
+      return this.dataAccess.save('modelos_documento_rh',{...data,nome:String(data.nome).trim(),conteudo_html:String(data.conteudo_html),ativo:Number(data.ativo)===0?0:1})
     }
     if (data?.kind === 'company-profile') return this.admissionConfig.saveDocumentProfile(data)
     if (data?.kind === 'epi-kit') return this.admissionConfig.saveEpiKit(data)
     if (data?.kind === 'epi-kit-remove') return this.admissionConfig.removeEpiKit(data)
     if (!DOCS.some(doc => doc.key === data.chave)) throw new Error('Modelo de documento inválido.')
     if (!String(data.nome || '').trim() || !String(data.conteudo_html || '').trim()) throw new Error('Informe nome e conteúdo do modelo.')
-    return this.db.save('modelos_documento_rh', { ...data, nome:String(data.nome).trim(), conteudo_html:String(data.conteudo_html), ativo:data.ativo === false ? 0 : 1 })
+    return this.db.save('modelos_documento_rh', { ...data, nome:String(data.nome).trim(), conteudo_html:String(data.conteudo_html), ativo:Number(data.ativo) === 0 ? 0 : 1 })
   }
 
   async chooseLocalTemplate() {
