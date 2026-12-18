@@ -3,6 +3,7 @@ const path = require('node:path')
 const { BrowserWindow } = require('electron')
 const { PDFDocument } = require('pdf-lib')
 const { importAdmissionDocx } = require('./docx-admission-import.cjs')
+const { encodePdfTemplate, decodePdfTemplate, importPdfTemplate, fillPdfTemplate } = require('./pdf-admission-template.cjs')
 const { sanitizeName, sha256 } = require('./file-service.cjs')
 const { ADMISSION_DOCUMENTS } = require('./admission-documents.cjs')
 const { renderCommercialAdmissionTemplate, employeeAddress } = require('./commercial-admission-templates.cjs')
@@ -167,11 +168,11 @@ class DocumentService {
       const doc=plan[index],profile=profileByKey.get(doc.key)
       const selectedModelId=modelos[doc.key]||profile?.modelo_id||this.localTemplateSelection(doc.key)||`padrao:${doc.key}`
       const selectedModel=selectedModelId&&!String(selectedModelId).startsWith('padrao:')?await this.dataAccess.get('modelos_documento_rh',Number(selectedModelId)):null
-      if(selectedModel&&!selectedModel.ativo)throw new Error(`O modelo selecionado para ${doc.title} está inativo.`)
+      if(!String(selectedModelId).startsWith('padrao:')&&(!selectedModel||!selectedModel.ativo||selectedModel.chave!==doc.key))throw new Error(`O modelo selecionado para ${doc.title} está indisponível ou incompatível.`)
       const filename=admissionDocumentFilename(index,sanitizeName(doc.title))
       const destination=path.join(folders.issuance,filename)
-      const html=selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
-      await this.printHtml(html,destination)
+      const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html=pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
+      if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company)));else await this.printHtml(html,destination)
       const record=await this.fileService.registerCentralFile(destination,{
         empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:doc.key,titulo:doc.title,
         status_assinatura:'nao_assinado',versao:1,observacoes:selectedModel?`Modelo personalizado: ${selectedModel.nome}`:`${RELEASE_NAME} · modelo padrão comercial`
@@ -278,9 +279,9 @@ class DocumentService {
 
   async chooseLocalTemplate() {
     if (!this.dialog) throw new Error('Seleção de arquivos indisponível.')
-    const result = await this.dialog.showOpenDialog({ title:'Selecionar modelo local', properties:['openFile'], filters:[{ name:'Modelos de documentos', extensions:['html','htm','txt','docx'] }] })
+    const result = await this.dialog.showOpenDialog({ title:'Selecionar modelo local', properties:['openFile'], filters:[{ name:'Modelos de documentos', extensions:['html','htm','txt','docx','pdf'] }] })
     if (result.canceled || !result.filePaths[0]) return null
-    return path.extname(result.filePaths[0]).toLowerCase()==='.docx' ? importAdmissionDocx(result.filePaths[0]) : readLocalTemplate(result.filePaths[0])
+    const file=result.filePaths[0],ext=path.extname(file).toLowerCase();if(ext==='.pdf'){if(fs.statSync(file).size>1024*1024)throw new Error('Selecione um PDF de até 1 MB.');const spec=await importPdfTemplate(fs.readFileSync(file));return {nome:path.basename(file,ext),conteudo_html:encodePdfTemplate(spec),arquivo_origem:file}}return ext==='.docx'?importAdmissionDocx(file):readLocalTemplate(file)
   }
 
   async setDefaultTemplate({ chave, modelo_id }) {
@@ -349,11 +350,11 @@ class DocumentService {
       const preference = this.db.db.prepare('SELECT valor FROM configuracoes WHERE chave=?').get(`modelo_rh:${doc.key}`)
       const selectedModelId = modelos[doc.key] || profile?.modelo_id || preference?.valor || `padrao:${doc.key}`
       const selectedModel = selectedModelId && !String(selectedModelId).startsWith('padrao:') ? this.db.get('modelos_documento_rh', Number(selectedModelId)) : null
-      if (selectedModel && !selectedModel.ativo) throw new Error(`O modelo selecionado para ${doc.title} está inativo.`)
+      if (!String(selectedModelId).startsWith('padrao:') && (!selectedModel || !selectedModel.ativo || selectedModel.chave!==doc.key)) throw new Error(`O modelo selecionado para ${doc.title} está indisponível ou incompatível.`)
       const filename = admissionDocumentFilename(index, sanitizeName(doc.title))
       const destination = path.join(folders.issuance, filename)
-      const html = selectedModel ? renderCustom(selectedModel.conteudo_html, employee, company, doc.title) : renderCommercialAdmissionTemplate(doc.key, employee, company, epis, null, parseProfileConfig(profile))
-      await this.printHtml(html, destination)
+      const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html = pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel ? renderCustom(selectedModel.conteudo_html, employee, company, doc.title) : renderCommercialAdmissionTemplate(doc.key, employee, company, epis, null, parseProfileConfig(profile))
+      if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company)));else await this.printHtml(html, destination)
       generated.push(this.saveGeneratedFile(destination, filename, employee, doc, html, selectedModel))
     }
     const dossier = await PDFDocument.create()
