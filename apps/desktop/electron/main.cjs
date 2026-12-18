@@ -495,7 +495,7 @@ function registerIpc() {
   ipcMain.handle('documents:delete', envelope((payload) => services.files.deleteDocument(payload)))
   ipcMain.handle('documents:pending-files', envelope(() => services.files.pendingDocumentFiles()))
   ipcMain.handle('documents:recover-backup', envelope(() => services.files.recoverDocumentBackup()))
-  ipcMain.handle('admission:pdf-page', envelope(payload => services.admissionIntake.pdfPage(payload)))
+  ipcMain.handle('admission:recognize', envelope(payload => services.admissionIntake.recognize(payload)))
   ipcMain.handle('admission:choose', envelope(payload => services.admissionIntake.choose(payload)))
   ipcMain.handle('admission:attach', envelope(payload => services.admissionIntake.attach(payload)))
   ipcMain.handle('admission:discard', envelope(payload => services.admissionIntake.discard(payload)))
