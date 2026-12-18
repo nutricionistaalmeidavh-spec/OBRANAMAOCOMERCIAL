@@ -14,7 +14,7 @@ function validCpf(value) {
   return true
 }
 function isoDate(value){
-  const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value||'')
+  const m=/^(\d{2})[./-](\d{2})[./-](\d{4})$/.exec(value||'')
   if(!m)return ''
   const [,d,month,y]=m, iso=y+'-'+month+'-'+d, date=new Date(iso+'T12:00:00Z')
   return Number.isFinite(date.valueOf())&&date.toISOString().slice(0,10)===iso?iso:''
@@ -30,11 +30,11 @@ function extractFields(category,text){
   const put=(k,v)=>{if(v)fields[k]=v}
   if(category==='Comprovante de residência'){
     put('cep',lookup('CEP\\b',/\b\d{5}-?\d{3}\b/).replace(/\D/g,''))
-    const address=lookup('ENDEREÇO\\b|LOGRADOURO\\b',/[^\n]+/)
+    const address=lookup('ENDERE[ÇC]O\\b|LOGRADOURO\\b',/[^\n]+/)
     const m=address.match(/^(.+?),\s*(\d+[A-Za-z]?)(?:\s|$)/)
     if(m){put('endereco_logradouro',m[1].trim());put('endereco_numero',m[2])}else put('endereco_logradouro',address)
     put('endereco_bairro',lookup('BAIRRO\\b',/^[\p{L} .'-]{2,80}$/u))
-    put('endereco_cidade',lookup('CIDADE\\b|MUNICÍPIO\\b',/^[\p{L} .'-]{2,80}$/u))
+    put('endereco_cidade',lookup('CIDADE\\b|MUNIC[ÍI]PIO\\b',/^[\p{L} .'-]{2,80}$/u))
     put('endereco_uf',lookup('UF\\b',/^[A-Z]{2}$/))
     return fields
   }
@@ -42,10 +42,10 @@ function extractFields(category,text){
   put('nome',lookup('NOME COMPLETO\\b|NOME\\b',/^[\p{L}][\p{L} .'-]{3,100}$/u))
   const cpf=lookup('CPF\\b',/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/)
   if(validCpf(cpf))put('cpf',cpf.replace(/\D/g,''))
-  put('data_nascimento',isoDate(lookup('DATA DE NASCIMENTO\\b|NASCIMENTO\\b',/\b\d{2}\/\d{2}\/\d{4}\b/)))
+  put('data_nascimento',isoDate(lookup('DATA DE NASCIMENTO\\b|NASCIMENTO\\b',/\b\d{2}[./-]\d{2}[./-]\d{4}\b/)))
   put('rg',lookup('RG\\b|REGISTRO GERAL\\b',/^[0-9.Xx-]{5,16}$/))
-  put('rg_orgao',lookup('ÓRGÃO EXPEDIDOR\\b|ÓRGÃO EMISSOR\\b',/^[\p{L} /-]{2,30}$/u))
-  put('mae',lookup('NOME DA MÃE\\b|MÃE\\b',/^[\p{L}][\p{L} .'-]{3,100}$/u))
+  put('rg_orgao',lookup('[ÓO]RG[ÃA]O EXPEDIDOR\\b|[ÓO]RG[ÃA]O EMISSOR\\b',/^[\p{L} /-]{2,30}$/u))
+  put('mae',lookup('NOME DA M[ÃA]E\\b|M[ÃA]E\\b',/^[\p{L}][\p{L} .'-]{3,100}$/u))
   put('pai',lookup('NOME DO PAI\\b|PAI\\b',/^[\p{L}][\p{L} .'-]{3,100}$/u))
   if(category==='CNH'){
     put('cnh',lookup('N[ÚU]MERO DE REGISTRO\\b|N[º°] REGISTRO\\b|CNH\\b',/^\d{11}$/))
