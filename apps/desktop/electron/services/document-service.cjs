@@ -68,6 +68,10 @@ function admissionFolders(fileService, employee, companyName) {
   return folders
 }
 
+function newIssuance(folders) {
+  return { ...folders, issuance:fs.mkdtempSync(path.join(folders.unsigned,'Emissao-')) }
+}
+
 function parseProfileConfig(row) {
   if (row?.configuracao && typeof row.configuracao === 'object') return row.configuracao
   if (!row?.configuracao_json) return {}
@@ -157,15 +161,15 @@ class DocumentService {
       throw error
     }
     const epis=await this.centralEmployeeEpis(employee,cargo)
-    const folders=admissionFolders(this.fileService,employee,company.nome_fantasia||company.razao_social)
+    const folders=newIssuance(admissionFolders(this.fileService,employee,company.nome_fantasia||company.razao_social))
     const generated=[]
     for(let index=0;index<plan.length;index++){
       const doc=plan[index],profile=profileByKey.get(doc.key)
       const selectedModelId=modelos[doc.key]||profile?.modelo_id||this.localTemplateSelection(doc.key)||`padrao:${doc.key}`
       const selectedModel=selectedModelId&&!String(selectedModelId).startsWith('padrao:')?await this.dataAccess.get('modelos_documento_rh',Number(selectedModelId)):null
       if(selectedModel&&!selectedModel.ativo)throw new Error(`O modelo selecionado para ${doc.title} está inativo.`)
-      const filename=admissionDocumentFilename(index,doc.title)
-      const destination=path.join(folders.unsigned,filename)
+      const filename=admissionDocumentFilename(index,sanitizeName(doc.title))
+      const destination=path.join(folders.issuance,filename)
       const html=selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
       await this.printHtml(html,destination)
       const record=await this.fileService.registerCentralFile(destination,{
@@ -184,10 +188,10 @@ class DocumentService {
     let esocialCopy=null
     if(esocial){
       const copyName=`${String(generated.length+1).padStart(2,'0')} - eSocial importado.pdf`
-      esocialCopy=path.join(folders.unsigned,copyName);fs.copyFileSync(esocial.localPath,esocialCopy)
+      esocialCopy=path.join(folders.issuance,copyName);fs.copyFileSync(esocial.localPath,esocialCopy)
       const source=await PDFDocument.load(fs.readFileSync(esocial.localPath));const pages=await dossier.copyPages(source,source.getPageIndices());pages.forEach(page=>dossier.addPage(page))
     }
-    const dossierPath=path.join(folders.base,'00_Dossie_Admissao.pdf')
+    const dossierPath=path.join(folders.issuance,'00_Dossie_Admissao.pdf')
     fs.writeFileSync(dossierPath,await dossier.save())
     const dossierDocument=await this.fileService.registerCentralFile(dossierPath,{
       empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:'dossie_admissao',
@@ -337,7 +341,7 @@ class DocumentService {
       throw error
     }
     const epis = this.employeeEpis(employee.id, cargo?.id, employee.empresa_id, employee.admissao)
-    const folders = admissionFolders(this.fileService, employee, company?.nome_fantasia || company?.razao_social)
+    const folders = newIssuance(admissionFolders(this.fileService, employee, company?.nome_fantasia || company?.razao_social))
     const generated = []
     for (let index=0; index<plan.length; index++) {
       const doc = plan[index]
@@ -346,8 +350,8 @@ class DocumentService {
       const selectedModelId = modelos[doc.key] || profile?.modelo_id || preference?.valor || `padrao:${doc.key}`
       const selectedModel = selectedModelId && !String(selectedModelId).startsWith('padrao:') ? this.db.get('modelos_documento_rh', Number(selectedModelId)) : null
       if (selectedModel && !selectedModel.ativo) throw new Error(`O modelo selecionado para ${doc.title} está inativo.`)
-      const filename = admissionDocumentFilename(index, doc.title)
-      const destination = path.join(folders.unsigned, filename)
+      const filename = admissionDocumentFilename(index, sanitizeName(doc.title))
+      const destination = path.join(folders.issuance, filename)
       const html = selectedModel ? renderCustom(selectedModel.conteudo_html, employee, company, doc.title) : renderCommercialAdmissionTemplate(doc.key, employee, company, epis, null, parseProfileConfig(profile))
       await this.printHtml(html, destination)
       generated.push(this.saveGeneratedFile(destination, filename, employee, doc, html, selectedModel))
@@ -362,16 +366,16 @@ class DocumentService {
     let esocialCopy = null
     if (esocial) {
       const copyName = `${String(generated.length + 1).padStart(2,'0')} - eSocial importado.pdf`
-      esocialCopy = path.join(folders.unsigned, copyName)
+      esocialCopy = path.join(folders.issuance, copyName)
       fs.copyFileSync(esocial.caminho, esocialCopy)
       const source = await PDFDocument.load(fs.readFileSync(esocial.caminho))
       const pages = await dossier.copyPages(source, source.getPageIndices())
       pages.forEach(page => dossier.addPage(page))
     }
-    const dossierPath = path.join(folders.base, '00_Dossie_Admissao.pdf')
+    const dossierPath = path.join(folders.issuance, '00_Dossie_Admissao.pdf')
     fs.writeFileSync(dossierPath, await dossier.save())
     return { generated, dossier:dossierPath, folders, esocial:esocial ? { id:esocial.id, path:esocial.caminho, copy:esocialCopy } : null, release:this.getReleaseState(), validation }
   }
 }
 
-module.exports = { DocumentService, DOCS, readLocalTemplate, renderCustom, admissionFolders, RELEASE_NAME }
+module.exports = { DocumentService, DOCS, readLocalTemplate, renderCustom, admissionFolders, newIssuance, RELEASE_NAME }
