@@ -15,7 +15,7 @@ export default function PdfAdmissionTemplateEditor({spec,fields,labels,onChange}
   const [image,setImage]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(false)
   const [x,setX]=useState(.1),[y,setY]=useState(.1)
   const actualPage=Math.min(page,spec.pages.length-1)
-  useEffect(()=>{let active=true;setLoading(true);setImage('');setError('');window.fluxoDre.admission.pdfPage({pdf:spec.pdf,page:actualPage}).then(value=>{if(active)setImage(value)}).catch(cause=>{if(active)setError(cause.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[spec.pdf,actualPage])
+  useEffect(()=>{let active=true;setLoading(true);setImage('');setError('');import('../utils/admission-pdf').then(module=>module.renderAdmissionPdfPage(spec.pdf,actualPage)).then(value=>{if(active)setImage(value)}).catch(cause=>{if(active)setError(cause.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[spec.pdf,actualPage])
   const label=(key:string)=>labels[key]||key.replaceAll('_',' ')
   const addPosition=(px:number,py:number)=>{if(!Number.isFinite(px)||!Number.isFinite(py)||px<0||px>=1||py<=0||py>1||size<6||size>36||spec.pages[actualPage]?.rotation!==0)return;onChange({...spec,mappings:[...spec.mappings,{field,page:actualPage,x:px,y:py,size}]})}
   const addForm=()=>{if(!target)return;onChange({...spec,mappings:[...spec.mappings.filter(item=>item.target!==target),{field,target}]});setTarget('')}
