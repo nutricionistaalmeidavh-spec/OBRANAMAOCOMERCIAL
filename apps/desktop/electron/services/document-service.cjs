@@ -20,7 +20,7 @@ function base(title, body) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:16mm}body{font-family:Arial,sans-serif;color:#111;font-size:10pt}h1{text-align:center;font-size:15pt}</style></head><body><h1>${esc(title)}</h1>${body}</body></html>`
 }
 
-function customValues(employee, company) {
+function customValues(employee, company, context={}) {
   return {
     nome_funcionario: employee.nome || '', cpf: employee.cpf || '', rg: employee.rg || '', rg_emissao: dateBR(employee.rg_emissao), rg_orgao: employee.rg_orgao || '',
     ctps: employee.ctps || '', ctps_serie: employee.ctps_serie || '', ctps_uf: employee.ctps_uf || '', ctps_expedicao: dateBR(employee.ctps_expedicao), pis: employee.pis || '',
@@ -29,6 +29,7 @@ function customValues(employee, company) {
     matricula: employee.matricula || '', matricula_esocial: employee.matricula_esocial || '', fgts_opcao_em: dateBR(employee.fgts_opcao_em),
     endereco_funcionario: employeeAddress(employee), endereco_logradouro: employee.endereco_logradouro || '', endereco_numero: employee.endereco_numero || '',
     endereco_complemento: employee.endereco_complemento || '', endereco_bairro: employee.endereco_bairro || '', endereco_cidade: employee.endereco_cidade || '', endereco_uf: employee.endereco_uf || '', cep: employee.cep || '',
+    obra:context.work?.nome||'', endereco_obra:context.work?.endereco||'', cno:context.work?.cno||'', responsavel_empresa:company?.responsavel||company?.representante_legal||'', beneficios:context.benefits||'', epis:(context.epis||[]).map(epi=>[epi.nome,epi.ca?'CA '+epi.ca:'',epi.quantidade_texto||epi.quantidade||''].filter(Boolean).join(' · ')).join('; '), vale_transporte:Number(employee.vale_transporte_opcao)===1?'Opta pelo benefício':Number(employee.vale_transporte_opcao)===0&&employee.vale_transporte_opcao!==null?'Não opta':'', trajeto_vale_transporte:employee.vale_transporte_detalhes||'', assinatura_funcionario:'____________________________', assinatura_responsavel:'____________________________', atividades:context.config?.atividades||'', riscos:context.config?.riscos||'', medidas_preventivas:context.config?.medidas||'', treinamentos:context.config?.treinamentos||'',
     empresa: company?.razao_social || company?.nome_fantasia || '', cnpj: company?.cnpj || '', endereco_empresa: company?.endereco || '', data_hoje: dateBR(new Date().toISOString().slice(0,10))
   }
 }
@@ -40,11 +41,11 @@ function sanitizeTemplateHtml(content) {
     .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
 }
 
-function renderCustom(content, employee, company, title) {
-  const values = customValues(employee, company)
+function renderCustom(content, employee, company, title, context={}) {
+  const values = customValues(employee, company, context)
   const manual = (label) => `<span style="display:inline-block;min-width:145px;padding:2px 5px;border:1px dashed #8a6500;background:#fff7c7;color:#5d4500;font-weight:700">PREENCHER: ${esc(label)}</span>`
   const replaced = sanitizeTemplateHtml(content)
-    .replace(/\{\{manual:([^}]+)\}\}/gi, (_match, label) => manual(String(label).trim() || 'campo'))
+    .replace(/\{\{manual:([^}]+)\}\}/gi, (_match, label) => Object.hasOwn(context.manualValues||{},String(label).trim().toLowerCase())?esc(String(context.manualValues[String(label).trim().toLowerCase()]).slice(0,4000)):manual(String(label).trim() || 'campo'))
     .replace(/\{\{([a-z_]+)\}\}/gi, (_match, key) => values[key.toLowerCase()] ? esc(values[key.toLowerCase()]) : manual(key.replaceAll('_', ' ')))
   return /<html/i.test(replaced) ? replaced : base(title, replaced)
 }
@@ -140,7 +141,7 @@ class DocumentService {
     return {...document,file,localPath}
   }
 
-  async generateCentralAdmission({ funcionario_id, includeCarta=false, selected=[], modelos={} }) {
+  async generateCentralAdmission({ funcionario_id, includeCarta=false, selected=[], modelos={}, manualValues={} }) {
     this.assertCentralDocumentsReady()
     const employee=await this.dataAccess.get('funcionarios',Number(funcionario_id))
     if(!employee)throw new Error('Funcionário não encontrado.')
@@ -162,6 +163,7 @@ class DocumentService {
       throw error
     }
     const epis=await this.centralEmployeeEpis(employee,cargo)
+    const work=employee.obra_atual_id?await this.dataAccess.get('obras',Number(employee.obra_atual_id)):null
     const folders=newIssuance(admissionFolders(this.fileService,employee,company.nome_fantasia||company.razao_social))
     const generated=[]
     for(let index=0;index<plan.length;index++){
@@ -171,11 +173,11 @@ class DocumentService {
       if(!String(selectedModelId).startsWith('padrao:')&&(!selectedModel||!selectedModel.ativo||selectedModel.chave!==doc.key))throw new Error(`O modelo selecionado para ${doc.title} está indisponível ou incompatível.`)
       const filename=admissionDocumentFilename(index,sanitizeName(doc.title))
       const destination=path.join(folders.issuance,filename)
-      const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html=pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
-      if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company)));else await this.printHtml(html,destination)
+      const context={work,epis,config:parseProfileConfig(profile),manualValues};const context={work,epis,config:parseProfileConfig(profile),manualValues};const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html=pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel?renderCustom(selectedModel.conteudo_html,employee,company,doc.title,context):renderCommercialAdmissionTemplate(doc.key,employee,company,epis,null,parseProfileConfig(profile))
+      if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company,context)));else await this.printHtml(html,destination)
       const record=await this.fileService.registerCentralFile(destination,{
         empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:doc.key,titulo:doc.title,
-        status_assinatura:'nao_assinado',versao:1,observacoes:selectedModel?`Modelo personalizado: ${selectedModel.nome}`:`${RELEASE_NAME} · modelo padrão comercial`
+        status_assinatura:'nao_assinado',versao:1,observacoes:selectedModel?`Modelo personalizado #${selectedModel.id}: ${selectedModel.nome}`:`${RELEASE_NAME} · modelo padrão comercial`
       })
       const existing=(await this.dataAccess.list('documentos_editaveis',{documento_id:Number(record.id)}))[0]
       await this.dataAccess.save('documentos_editaveis',{...(existing||{}),documento_id:Number(record.id),conteudo_html:html,revisao:Number(existing?.revisao||0)+1})
@@ -315,15 +317,15 @@ class DocumentService {
     const existingFile = this.db.db.prepare('SELECT * FROM arquivos WHERE caminho=?').get(destination)
     const file = this.db.save('arquivos', { ...(existingFile || {}), nome_original:filename, nome_armazenado:filename, caminho:destination, tamanho:stat.size, extensao:'.pdf', mime_type:'application/pdf', hash:sha256(destination), origem:'gerado' })
     const existingDoc = this.db.db.prepare('SELECT * FROM documentos WHERE funcionario_id=? AND categoria=? AND arquivo_id=? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1').get(employee.id, doc.key, file.id)
-    const record = this.db.save('documentos', { ...(existingDoc || {}), arquivo_id:file.id, empresa_id:employee.empresa_id, obra_id:employee.obra_atual_id, funcionario_id:employee.id, categoria:doc.key, titulo:doc.title, status_assinatura:'nao_assinado', versao:(existingDoc?.versao || 0) + 1, observacoes:selectedModel ? `Modelo personalizado: ${selectedModel.nome}` : `${RELEASE_NAME} · modelo padrão comercial` })
+    const record = this.db.save('documentos', { ...(existingDoc || {}), arquivo_id:file.id, empresa_id:employee.empresa_id, obra_id:employee.obra_atual_id, funcionario_id:employee.id, categoria:doc.key, titulo:doc.title, status_assinatura:'nao_assinado', versao:(existingDoc?.versao || 0) + 1, observacoes:selectedModel ? `Modelo personalizado #${selectedModel.id}: ${selectedModel.nome}` : `${RELEASE_NAME} · modelo padrão comercial` })
     const editable = this.db.db.prepare('SELECT * FROM documentos_editaveis WHERE documento_id=? ORDER BY id DESC LIMIT 1').get(record.id)
     this.db.save('documentos_editaveis', { ...(editable || {}), documento_id:record.id, conteudo_html:html, revisao:(editable?.revisao || 0) + 1 })
     return { ...record, path:destination }
   }
 
-  async generate({ funcionario_id, includeCarta=false, selected=[], modelos={} }) {
+  async generate({ funcionario_id, includeCarta=false, selected=[], modelos={}, manualValues={} }) {
     const state=this.documentsState()
-    if(state==='central-active') return this.generateCentralAdmission({funcionario_id,includeCarta,selected,modelos})
+    if(state==='central-active') return this.generateCentralAdmission({funcionario_id,includeCarta,selected,modelos,manualValues})
     if(state==='central-ready'||state==='migration-required') throw new Error('Documentos centrais ainda não estão ativos; geração local está bloqueada para evitar fallback.')
     const employee = this.db.get('funcionarios', funcionario_id)
     if (!employee) throw new Error('Funcionário não encontrado.')
@@ -342,6 +344,7 @@ class DocumentService {
       throw error
     }
     const epis = this.employeeEpis(employee.id, cargo?.id, employee.empresa_id, employee.admissao)
+    const work=employee.obra_atual_id?this.db.get('obras',employee.obra_atual_id):null
     const folders = newIssuance(admissionFolders(this.fileService, employee, company?.nome_fantasia || company?.razao_social))
     const generated = []
     for (let index=0; index<plan.length; index++) {
@@ -353,8 +356,8 @@ class DocumentService {
       if (!String(selectedModelId).startsWith('padrao:') && (!selectedModel || !selectedModel.ativo || selectedModel.chave!==doc.key)) throw new Error(`O modelo selecionado para ${doc.title} está indisponível ou incompatível.`)
       const filename = admissionDocumentFilename(index, sanitizeName(doc.title))
       const destination = path.join(folders.issuance, filename)
-      const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html = pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel ? renderCustom(selectedModel.conteudo_html, employee, company, doc.title) : renderCommercialAdmissionTemplate(doc.key, employee, company, epis, null, parseProfileConfig(profile))
-      if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company)));else await this.printHtml(html, destination)
+      const pdfSpec=decodePdfTemplate(selectedModel?.conteudo_html);const html = pdfSpec?base(doc.title,'<p>Documento emitido a partir de modelo PDF.</p>'):selectedModel ? renderCustom(selectedModel.conteudo_html, employee, company, doc.title,context) : renderCommercialAdmissionTemplate(doc.key, employee, company, epis, null, parseProfileConfig(profile))
+      if(pdfSpec)fs.writeFileSync(destination,await fillPdfTemplate(pdfSpec,customValues(employee,company,context)));else await this.printHtml(html, destination)
       generated.push(this.saveGeneratedFile(destination, filename, employee, doc, html, selectedModel))
     }
     const dossier = await PDFDocument.create()
