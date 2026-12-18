@@ -31,3 +31,10 @@ describe('modelos locais de RH', () => {
     expect(html).toContain('PREENCHER: assinatura do responsável')
   })
 })
+
+describe('variáveis de admissão ampliadas',()=>{
+  it('preenche dados de identidade e contrato a partir do cadastro canônico',()=>{
+    const html=renderCustom('<p>{{data_nascimento}} | {{cnh}} | {{experiencia_fim}} | {{jornada_inicio}}</p>',{data_nascimento:'1995-04-15',cnh:'12345678901',experiencia_fim:'2027-01-20',jornada_inicio:'08:00'}, {}, 'Contrato')
+    expect(html).toContain('15/04/1995 | 12345678901 | 20/01/2027 | 08:00')
+  })
+})
