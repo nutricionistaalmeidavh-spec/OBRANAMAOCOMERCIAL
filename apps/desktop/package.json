@@ -12,7 +12,8 @@
     "dist": "npm run build && electron-builder --win nsis --x64 --publish never",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "tsc -b --pretty false"
+    "lint": "tsc -b --pretty false",
+    "prebuild": "node scripts/stage-rh-ocr.cjs"
   },
   "build": {
     "appId": "br.com.obranamao.comercial.desktop",
@@ -57,6 +58,13 @@
       {
         "from": "node_modules/xmlchars",
         "to": "lan-server/node_modules/xmlchars",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/rh-ocr",
+        "to": "rh-ocr",
         "filter": [
           "**/*"
         ]
