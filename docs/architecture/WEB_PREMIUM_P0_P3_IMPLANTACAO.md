@@ -1,5 +1,9 @@
 # Fundação Web premium — P0–P3
 
+## Complemento de paridade RH — Etapas 1 e 2
+
+O workspace privado reutiliza também cadastro admissional, cargos/remuneração e biblioteca de modelos. O adaptador Web oferece anexação, OCR português empacotado e executado localmente, rascunhos cifrados no perfil do navegador, políticas por empresa/cargo e geração de modelos próprios HTML/PDF mapeado. DOCX nativo permanece exclusivo do Desktop para não prometer fidelidade de edição inexistente no navegador. A feature flag continua desligada por padrão; esta entrega não habilita produção, não migra clientes e não publica release.
+
 PR Obra na Mão #315 e PR Central MercadoLivre #37. Não publicar nem ativar a produção antes de homologação e autorização.
 
 ## Licenciamento

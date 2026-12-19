@@ -8,5 +8,5 @@ const back=()=>location.assign('./sistema.html');
 if(!/^[a-zA-Z0-9_-]{1,128}$/.test(projectId)){
  createRoot(host).render(<section><p role="alert">Selecione uma obra autorizada no portal.</p><button onClick={back}>Voltar ao portal</button></section>);
 }else{
- createRoot(host).render(<PremiumWorkspace client={new PremiumContractClient(projectId)} onClose={back}/>);
+ createRoot(host).render(<PremiumWorkspace client={new PremiumContractClient(projectId)} scopeKey={projectId} onClose={back}/>);
 }

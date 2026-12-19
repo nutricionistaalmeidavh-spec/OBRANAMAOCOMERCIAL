@@ -20,6 +20,8 @@ import './premium-workspace.css';
 const screens=[
  {path:'/rh/funcionarios',label:'Funcionários',page:React.lazy(()=>import('../../desktop/src/pages/EmployeesPage'))},
  {path:'/rh/admissoes',label:'Admissões',page:React.lazy(()=>import('../../desktop/src/pages/EmployeeRegistrationPage'))},
+ {path:'/rh/remuneracao',label:'Cargos e remuneração',page:React.lazy(()=>import('../../desktop/src/pages/CompensationPage'))},
+ {path:'/rh/modelos',label:'Modelos admissionais',page:React.lazy(()=>import('../../desktop/src/pages/HrTemplatesPage'))},
  {path:'/rh/folha',label:'Folha',page:React.lazy(()=>import('../../desktop/src/pages/PayrollPage'))},
  {path:'/',label:'Painel',page:React.lazy(()=>import('../../desktop/src/modules/command-center/DashboardPage'))},
  {path:'/obras',label:'Obras',page:React.lazy(()=>import('../../desktop/src/pages/WorksPage'))},
@@ -38,12 +40,13 @@ const screens=[
  {path:'/contratos',label:'Contratos',page:React.lazy(()=>import('../../desktop/src/pages/ContractsPage'))}
 ];
 const WorkDetail=React.lazy(()=>import('../../desktop/src/pages/WorkDetailPage'));
-function pickFile():Promise<File|null>{
+function pickFile(options:{accept?:string}={}):Promise<File|null>{
  return new Promise(resolve=>{const input=document.createElement('input');input.type='file';input.style.display='none';document.body.append(input);
+ if(options.accept)input.accept=options.accept;
  const done=(file:File|null)=>{input.remove();resolve(file)};
  input.addEventListener('change',()=>done(input.files?.[0]||null),{once:true});input.addEventListener('cancel',()=>done(null),{once:true});input.click()});
 }
-function workspaceBridge(client:PremiumContractClient,status:any){
+function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string){
  const base=createPremiumRendererBridge(client);
  const listeners=new Set<(event:any)=>void>();
  const notifyStock=(result:any)=>{for(const listener of listeners)listener(result?.obra_id?{obra_id:result.obra_id}:{});return result};
@@ -62,7 +65,7 @@ function workspaceBridge(client:PremiumContractClient,status:any){
  };
  const template=async(area:string)=>{const config=(AREAS as Record<string,{fields:string[]}>)[area];if(!config)throw Error('Modelo não homologado.');return {path:downloadBytes('\ufeff'+config.fields.join(';')+'\r\n',area+'.csv','text/csv;charset=utf-8')}};
  const importAttachment=async(data:any)=>{const selected=await pickFile();if(!selected)return null;const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)},selected)};
- const rh=createRhAdapters(client,base,listAll,pickFile);
+ const rh=createRhAdapters(client,base,listAll,pickFile,scopeKey);
  return {...base,...rh,
   obras:{...base.obras,overview:(id:number)=>centralWorkOverview({get:(table:string,record:number)=>client.get(table,record),list:listAll},moduleState,id)},
   product:{getEdition:async()=>{if(!['empreiteira','construtora'].includes(status.edition))throw Error('Edição não homologada.');return {edition:status.edition}}},
@@ -72,11 +75,11 @@ function workspaceBridge(client:PremiumContractClient,status:any){
   compras:{...base.compras,stockExport:exportStock,moveStock:async(data:any)=>notifyStock(await base.compras.moveStock(data)),receiveMaterial:async(data:any)=>notifyStock(await base.compras.receiveMaterial(data)),receiveMany:async(data:any)=>notifyStock(await client.request('POST','/api/v1/procurement/receive-many',{body:data})),onStockChanged:(listener:(event:any)=>void)=>{listeners.add(listener);return()=>listeners.delete(listener)}},
   storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
   return {state:moduleState(module)};
- }},documentos:{...base.documentos,importForWork,open:downloadFile,generate:rh.admission,templates:rh.admissionTemplates}};
+ }},documentos:{...base.documentos,...rh.admissionDocuments,importForWork,open:downloadFile,generate:rh.generateAdmission}};
 }
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.
-export function PremiumWorkspace({client,onClose}:{client:PremiumContractClient;onClose:()=>void}){
+export function PremiumWorkspace({client,onClose,scopeKey}:{client:PremiumContractClient;onClose:()=>void;scopeKey:string}){
  const [ready,setReady]=React.useState(false),[error,setError]=React.useState('');
  React.useEffect(()=>{
   let active=true,installed:any;const win=window as any;
@@ -84,11 +87,11 @@ export function PremiumWorkspace({client,onClose}:{client:PremiumContractClient;
    if(!active)return;
    if(status.authorized!==true||status.pilotEnabled!==true||status.pilotReadAllowed!==true||status.operationalReady!==true)throw Error('A operação integral ainda não foi autorizada.');
    if(win.fluxoDre)throw Error('O renderer local está ativo; não é permitido trocar a fonte operacional.');
-   installed=workspaceBridge(client,status);Object.defineProperty(win,'fluxoDre',{value:installed,configurable:true});
+   installed=workspaceBridge(client,status,scopeKey);Object.defineProperty(win,'fluxoDre',{value:installed,configurable:true});
    setReady(true);
   }).catch(e=>{if(active)setError(e.message)});
   return()=>{active=false;if(installed&&win.fluxoDre===installed)delete win.fluxoDre};
- },[client]);
+ },[client,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status">Validando ambiente operacional…</p>;
  return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><nav aria-label="Módulos Web">{screens.map(screen=><NavLink key={screen.path} end to={screen.path}>{screen.label}</NavLink>)}<NavLink to="/rh/ponto">Ponto</NavLink><NavLink to="/documentos">Documentos</NavLink><NavLink to="/importacao">Importar cadastros</NavLink><NavLink to="/importacao/universal">Importador universal</NavLink></nav><WorkContextBar/><ErrorBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/importacao" element={<PremiumRegistryImport client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ErrorBoundary></WorkContextProvider></MemoryRouter></div>
