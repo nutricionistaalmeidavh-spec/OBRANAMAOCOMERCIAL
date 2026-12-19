@@ -72,7 +72,7 @@ function workspaceBridge(client:PremiumContractClient,status:any){
   compras:{...base.compras,stockExport:exportStock,moveStock:async(data:any)=>notifyStock(await base.compras.moveStock(data)),receiveMaterial:async(data:any)=>notifyStock(await base.compras.receiveMaterial(data)),receiveMany:async(data:any)=>notifyStock(await client.request('POST','/api/v1/procurement/receive-many',{body:data})),onStockChanged:(listener:(event:any)=>void)=>{listeners.add(listener);return()=>listeners.delete(listener)}},
   storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
   return {state:moduleState(module)};
- }},documentos:{...base.documentos,importForWork,open:downloadFile,generate:rh.admission}};
+ }},documentos:{...base.documentos,importForWork,open:downloadFile,generate:rh.admission,templates:rh.admissionTemplates}};
 }
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.

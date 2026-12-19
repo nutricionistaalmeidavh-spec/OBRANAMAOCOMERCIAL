@@ -39,6 +39,15 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
   files.clear();files.set(token,{filePath:file.name,hash,sheets:descriptions,workbook:{getWorksheet:(name:string)=>sheets.find(s=>s.name===name)}});
   return {token,file:file.name,hash,sheets:descriptions};
  };
+ // The shared admission wizard now reads the same company policy and EPI
+ // kits as the desktop. Native intake and encrypted drafts are desktop-only.
+ const templates=async()=>{
+  const [profiles,kits,custom]=await Promise.all([listAll('empresa_documentos_admissionais',{}),listAll('cargo_epi_kits',{}),listAll('modelos_documento_rh',{})]);
+  return {companyProfiles:profiles.map(row=>({...row,configuracao:row.configuracao_json?JSON.parse(row.configuracao_json):{}})),epiKits:kits.filter(row=>Number(row.ativo)!==0),templates:[
+   ...ADMISSION_DOCUMENTS.map(doc=>({id:'padrao:'+doc.key,chave:doc.key,nome:doc.title,selecionado:true})),
+   ...custom.map(row=>({...row,selecionado:false}))
+  ]};
+ };
  const generateAdmission=async(payload:any)=>{
   const employee=await client.get('funcionarios',Number(payload.funcionario_id)),company=await client.get('empresas',employee.empresa_id),cargo=await client.get('cargos',employee.cargo_id);
   if(!employee||!company||!cargo)throw Error('Cadastro admissional incompleto.');
@@ -54,8 +63,9 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
   const documents:any[]=[],merged=await PDFDocument.create();
   for(let index=0;index<plan.length;index++){
    const doc=plan[index],profile=profiles.find(row=>row.documento_key===doc.key);
-   if(doc.modelId&&!String(doc.modelId).startsWith('padrao:'))throw Error('Modelo personalizado requer homologação do renderizador Web: '+doc.title);
    const config=profile?.configuracao_json?JSON.parse(profile.configuracao_json):{};
+   const modelId=config.modelos_por_cargo?.[String(employee.cargo_id)]||doc.modelId;
+   if(modelId&&!String(modelId).startsWith('padrao:'))throw Error('Modelo personalizado requer homologação do renderizador Web: '+doc.title);
    const html=renderCommercialAdmissionTemplate(doc.key,{...employee,cargo_nome:cargo.nome,cbo:cargo.cbo},company,epiRows,null,config);
    const bytes=await renderTemplatePdf(html,doc.title),source=await PDFDocument.load(bytes);
    for(const page of await merged.copyPages(source,source.getPageIndices()))merged.addPage(page);
@@ -68,5 +78,5 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
  };
  return {catalogo:{...base.catalogo,list:catalog,saveBenefit,deactivate},funcionarios:{...base.funcionarios,exportReport:exportEmployee},
  importacaoFolha:{...base.importacaoFolha,choose,filePreview:async(token:string,options:any)=>parser.normalizePayrollFile(files.get(token),options),release:async(token:string)=>{files.delete(token);return true},template:async()=>({path:downloadBytes('\ufeff'+parser.TEMPLATE_HEADERS.join(';')+'\r\n','folha.csv','text/csv;charset=utf-8')})},
- admission:generateAdmission};
+ admission:generateAdmission,admissionTemplates:templates};
 }

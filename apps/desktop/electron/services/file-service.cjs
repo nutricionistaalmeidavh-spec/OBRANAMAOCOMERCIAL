@@ -115,12 +115,12 @@ class FileService {
     return folders
   }
 
-  async importForEmployee({ funcionario_id, categoria, status_assinatura = 'geral', documento_origem_id, title }) {
+  async importForEmployee({ funcionario_id, categoria, status_assinatura = 'geral', documento_origem_id, title }, selectedSource = null) {
     if(this.documentRoute()==='remote'){
       if(!this.dataAccess||!this.lanClient)throw new Error('Storage documental central indisponível.')
       const employee=await this.dataAccess.get('funcionarios',funcionario_id)
       if(!employee)throw new Error('Funcionário não encontrado.')
-      const source=await this.chooseSource('Selecionar documento')
+      const source=selectedSource||await this.chooseSource('Selecionar documento')
       if(!source)return null
       const result=await this.lanClient.uploadDocument({
         file:this.centralFilePayload(source),
@@ -131,9 +131,8 @@ class FileService {
     const employee = this.db.get('funcionarios', funcionario_id)
     if (!employee) throw new Error('Funcionário não encontrado.')
     const company = employee.empresa_id ? this.db.get('empresas', employee.empresa_id) : null
-    const result = await dialog.showOpenDialog({ properties: ['openFile'], title: 'Selecionar documento' })
-    if (result.canceled || !result.filePaths[0]) return null
-    const source = result.filePaths[0]
+    const source = selectedSource || await this.chooseSource('Selecionar documento')
+    if (!source) return null
     const folderSet = this.employeeFolders(employee, company?.nome_fantasia || company?.razao_social)
     const folder = status_assinatura === 'assinado' ? folderSet.signed : folderSet.general
     const extension = path.extname(source)
