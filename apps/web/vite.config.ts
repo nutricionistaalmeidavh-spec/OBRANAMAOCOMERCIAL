@@ -4,10 +4,12 @@ import { defineConfig } from 'vitest/config';
 import { configDefaults } from 'vitest/config';
 import { applyPrivateNoindexHtml, applyPublicSeoHtml } from './seo-transform.mjs';
 
-const PRIVATE_HTML = ['sistema.html', 'gestao.html', 'obra.html', 'universidade.html'];
+const PRIVATE_HTML = ['sistema.html', 'gestao.html', 'obra.html', 'universidade.html', 'premium.html'];
 
 export default defineConfig({
   base: './',
+  resolve: { dedupe: ['react','react-dom','react-router','react-router-dom','lucide-react','recharts','saxes','pdf-lib','exceljs','jszip'] },
+  esbuild: { jsx: 'automatic' },
   plugins: [
     {
       name: 'retire-university-public-assets',
@@ -34,7 +36,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      input: ['index.html', 'sistema.html', 'gestao.html', 'obra.html', 'universidade.html', 'src/finance-landing/entry.tsx'],
+      input: ['index.html', 'sistema.html', 'gestao.html', 'obra.html', 'universidade.html', 'premium.html', 'src/finance-landing/entry.tsx'],
       output: {
         // Stable local entry for the SEO-first Financeiro page copied from public/.
         // Other site and system bundles retain Vite's original hashed behavior.

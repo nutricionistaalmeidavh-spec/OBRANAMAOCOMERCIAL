@@ -1,5 +1,11 @@
 # Mapa do projeto — Fluxo DRE
 
+## Paridade RH no renderer Web premium
+
+- As páginas compartilhadas `EmployeeRegistrationPage`, `CompensationPage` e `HrTemplatesPage` também são montadas pelo workspace Web privado.
+- O adaptador Web oferece captura/OCR local, rascunhos cifrados, anexação central e modelos admissionais HTML/PDF. Recursos de pasta local e DOCX nativo continuam condicionados ao preload Electron.
+- A disponibilidade Web permanece protegida por capability, autorização operacional e feature flag desligada por padrão.
+
 ## Entrega comercial — 2026-09-05
 
 - `electron/services/sync-coordinator.cjs` e migration `017_desktop_sync.sql`: vínculo explícito empresa/obra/dispositivo, outbox SQLite, repetição idempotente, leitura de bridge e revisão de conflitos. Não associa pessoas por nome nem mistura obras.

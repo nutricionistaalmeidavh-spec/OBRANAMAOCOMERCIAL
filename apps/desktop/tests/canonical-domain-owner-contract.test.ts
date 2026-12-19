@@ -22,13 +22,15 @@ describe('canonical domain owner contract', () => {
       const source = read(file)
       expect(source, file).toContain('./domain-core.cjs')
     }
+    expect(read('apps/web/cloudflare/premium-operation-service.mjs')).toContain('packages/domain-core/index.cjs')
+    expect(read('apps/web/cloudflare/premium-operation-service.mjs')).toContain('createPayrollServiceClass(domainCore)')
     expect(read('apps/lan-server/src/domain-core.cjs')).toContain('packages/domain-core/index.cjs')
     expect(read('apps/desktop/electron/services/domain-core.cjs')).toContain('packages/domain-core/index.cjs')
   })
 
   it('não reintroduz cálculo duplicado de líquido da folha nos adapters', () => {
     for (const file of consumers.filter(file => file.includes('payroll-service'))) {
-      const source = read(file)
+      const source = file.endsWith('/payroll-service.mjs') ? read(file)+'\n'+read('apps/lan-server/src/payroll-service-core.mjs') : read(file)
       expect(source).not.toMatch(/credits\s*-\s*discounts/)
       expect(source).toContain('payrollAmount')
     }

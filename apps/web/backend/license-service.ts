@@ -1,10 +1,11 @@
 import { runtimeEnv } from '../cloudflare/sdk'
 import { getCompany } from './project-state'
+import type { WebAccess } from './web-premium-entitlement'
 
 export const LICENSE_MODULES=['finance','rh','contracts','rdo','obra360','dre','procurement','measurements','documents','universidade','ai'] as const
 export const LICENSE_CHANNELS=['desktop','mobile'] as const
 export type LicenseStatus='active'|'revoked'
-export type License={id?:string;email?:string;code:string;modules:string[];channels:string[];status:LicenseStatus;expiresAt?:string;claimedBy?:string;companyId?:string;note?:string;plan?:string;maxUsers?:number;maxProjects?:number;maxDevices?:number;advancedServer?:boolean;version?:number;createdAt:string;updatedAt:string}
+export type License={id?:string;email?:string;code:string;modules:string[];channels:string[];status:LicenseStatus;expiresAt?:string;claimedBy?:string;companyId?:string;note?:string;plan?:string;maxUsers?:number;maxProjects?:number;maxDevices?:number;advancedServer?:boolean;webAccess?:WebAccess;version?:number;createdAt:string;updatedAt:string}
 export type LicenseMutationActor={source:'manual'|'billing'|'system';userId?:string;email?:string;orderId?:string}
 export type LicenseEnv={DB:D1Database}
 export class LicenseConflictError extends Error{constructor(){super('Licença alterada concorrentemente. Tente novamente.');this.name='LicenseConflictError'}}
@@ -50,7 +51,26 @@ export async function mutateLicense(id:string,mutator:(current:License)=>License
   const current=await getLicense(id,env);if(!current)throw new Error('Licença não encontrada.')
   const previousVersion=Math.max(0,Number(current.version||0)),nextVersion=previousVersion+1,stamp=now(),next={...mutator({...current}),id,version:nextVersion,updatedAt:stamp},clean={...next} as Record<string,unknown>;delete clean.id
   const result=await database(env).prepare(`UPDATE kv_records SET record_json=?,updated_at=? WHERE collection='licenses' AND id=? AND COALESCE(CAST(json_extract(record_json,'$.version') AS INTEGER),0)=?`).bind(JSON.stringify(clean),stamp,id,previousVersion).run() as {meta?:{changes?:number}}
-  if(Number(result.meta?.changes||0)!==1)throw new LicenseConflictError();await indexLicense(id,next,env);await audit(id,action,actor,previousVersion,nextVersion,{status:next.status,plan:next.plan,companyId:next.companyId,expiresAt:next.expiresAt},env);return next
+  if(Number(result.meta?.changes||0)!==1)throw new LicenseConflictError();await indexLicense(id,next,env);await audit(id,action,actor,previousVersion,nextVersion,{status:next.status,plan:next.plan,companyId:next.companyId,expiresAt:next.expiresAt,...(action==='web_access_updated'?{previousWebAccess:current.webAccess||null,webAccess:next.webAccess||null}:{})},env);return next
+}
+
+/** Premium is a separate commercial mutation. Audit and compare-and-swap share one D1 transaction. */
+export async function mutateWebAccess(id:string,companyId:string,webAccess:WebAccess,actor:LicenseMutationActor,env?:LicenseEnv){
+  if(actor.source!=='manual'||actor.userId!=='general-panel')throw new Error('Autorização Web exclusiva da Central.')
+  const db=database(env),row=await db.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(id).first<{record_json:string}>()
+  if(!row)throw new Error('Licença não encontrada.')
+  const current={...parse(row.record_json),id} as License
+  if(current.companyId!==companyId)throw new LicenseConflictError()
+  const previousVersion=Math.max(0,Number(current.version||0)),nextVersion=previousVersion+1,stamp=now(),next={...current,webAccess,version:nextVersion,updatedAt:stamp},clean={...next} as Record<string,unknown>;delete clean.id
+  const guard="collection='licenses' AND id=? AND record_json=? AND json_extract(record_json,'$.companyId')=? AND EXISTS (SELECT 1 FROM kv_records c WHERE c.collection='companies' AND c.id=? AND json_extract(c.record_json,'$.licenseId')=?)"
+  const params=[id,row.record_json,companyId,companyId,id]
+  const details=JSON.stringify({companyId,previousWebAccess:current.webAccess||null,webAccess})
+  const results=await db.batch([
+    db.prepare("INSERT INTO license_audit(id,license_id,action,source,actor_user_id,actor_email,order_id,previous_version,next_version,details_json,created_at) SELECT ?,?,'web_access_updated','manual',?,?,NULL,?,?,?,? WHERE EXISTS (SELECT 1 FROM kv_records WHERE "+guard+")").bind(crypto.randomUUID().replace(/-/g,''),id,actor.userId,actor.email||null,previousVersion,nextVersion,details,stamp,...params),
+    db.prepare("UPDATE kv_records SET record_json=?,updated_at=? WHERE "+guard).bind(JSON.stringify(clean),stamp,...params)
+  ])
+  if(results.some(result=>Number(result.meta?.changes||0)!==1))throw new LicenseConflictError()
+  return next
 }
 
 const OPEN_ENDED_PLAN=/^(lifetime|vital[ií]ci|demo)/i

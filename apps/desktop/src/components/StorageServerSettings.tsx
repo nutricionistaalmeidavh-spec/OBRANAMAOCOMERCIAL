@@ -1,3 +1,4 @@
+import { readWebPremiumCapability } from '../../../../packages/contracts/src/web-premium'
 import { AlertTriangle, CheckCircle2, ChevronDown, Circle, LoaderCircle, RefreshCw, RotateCcw, Search, Server, ShieldCheck, Unplug, Wifi } from 'lucide-react'
 import { useEffect, useMemo, useReducer, useState } from 'react'
 import { DocumentRecoveryNotice } from './DocumentRecoveryNotice'
@@ -51,7 +52,7 @@ function setupUiReducer(state:SetupUiState,action:SetupUiAction):SetupUiState{
 export default function StorageServerSettings({onMessage}:Props){
   const storage=useAsync(()=>window.fluxoDre.storage.state(),[])
   const online=useAsync(()=>window.fluxoDre.online.state(),[])
-  const serverLicense=useAsync(async()=>{try{const session=await window.fluxoDre.online.session();return{enabled:session?.access?.advancedServer===true,existingRemote:session?.storageTopology?.mode==='remote'}}catch{return{enabled:false,existingRemote:false}}},[])
+  const serverLicense=useAsync(async()=>{try{const session=await window.fluxoDre.online.session();return{enabled:session?.access?.advancedServer===true,existingRemote:session?.storageTopology?.mode==='remote',webPremium:readWebPremiumCapability(session?.webPremium)}}catch{return{enabled:false,existingRemote:false,webPremium:readWebPremiumCapability(null)}}},[])
   const storageApi=window.fluxoDre.storage
   const [modules,setModules]=useState<Record<ModuleKey,any>>({core:null,operation:null,planning:null,finance:null,rh:null,documents:null})
   const [attempts,setAttempts]=useState<Record<ModuleKey,any>>({core:null,operation:null,planning:null,finance:null,rh:null,documents:null})
@@ -399,6 +400,7 @@ export default function StorageServerSettings({onMessage}:Props){
 
   return <>
     <Card className="setting-card setting-card-feature storage-setup-card">
+      {serverLicense.data?.webPremium.authorized&&<div className="setting-actions"><small>Web premium autorizada. A ativação operacional depende da migração e homologação. Seu armazenamento atual permanece inalterado.</small></div>}
       <DocumentRecoveryNotice active={isServerMode && modules.documents?.state==='central-active'}/>
       <div className="storage-setup-head">
         <div className="storage-setup-title"><span className="storage-setup-icon"><Server size={20}/></span><div><h3>Como sua empresa usa o Obra na Mão?</h3><p>Escolha o cenário de uso. O sistema cuida da configuração e mantém as opções técnicas separadas.</p></div></div>

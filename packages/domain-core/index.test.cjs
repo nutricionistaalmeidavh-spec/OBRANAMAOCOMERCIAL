@@ -168,8 +168,9 @@ test('planejamento calcula curva e caixa acumulados deterministicamente', () => 
 
 test('RDO normaliza filhos e gera tarefa somente para ocorrência aberta', () => {
   assert.deepEqual(rdoChildRows([{ horas: '8', custo_centavos: '1200' }], 9, 3, 'equipe')[0], {
-    horas: 8, custo_centavos: 1200, rdo_id: 9, frente_id: 3, funcionario_id: null
+    horas: 8, custo_centavos: 1200, rdo_id: 9, frente_id: 3, local_id: null, funcionario_id: null
   })
+  assert.equal(rdoChildRows([{ local_id: '12' }], 9, 3, 'equipe')[0].local_id, 12)
   assert.equal(rdoOccurrenceTask({ status: 'resolvida' }, { obra_id: 1, data: '2026-10-05' }, 1), null)
   assert.match(rdoOccurrenceTask({ tipo: 'pendencia', descricao: 'Teste' }, { obra_id: 1, data: '2026-10-05' }, 7).titulo, /Teste/)
 })

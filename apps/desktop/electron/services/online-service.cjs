@@ -290,6 +290,17 @@ class OnlineService {
     return token
   }
 
+  async premiumOperation(input) {
+    if(!input||!['GET','POST','PUT','PATCH','DELETE'].includes(input.method)||typeof input.path!=='string'||!/^\/api\/v1\/[a-z0-9_/-]+$/.test(input.path))throw new Error('Contrato Web inválido.')
+    if(input.method!=='GET'&&!input.requestId)throw new Error('Identificador idempotente obrigatório.')
+    return this.request('/api/desktop/web-premium/transport',{deviceToken:this.requireToken(),input})
+  }
+
+  async premiumRead(input) {
+    if(input?.method!=='GET'||typeof input.path!=='string')throw new Error('Piloto Web somente leitura.')
+    return this.request('/api/desktop/web-premium/transport',{deviceToken:this.requireToken(),input})
+  }
+
   async session() {
     return this.request('/api/desktop/session', { deviceToken: this.requireToken() })
   }

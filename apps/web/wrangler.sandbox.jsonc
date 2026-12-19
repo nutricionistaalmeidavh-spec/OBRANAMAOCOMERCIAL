@@ -3,7 +3,9 @@
   "name": "obra-na-mao-comercial-sandbox",
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-09-28",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "routes": [],
   "assets": {
@@ -32,10 +34,27 @@
     "OWNER_COMPANY": "ArtiSys Sandbox",
     "OWNER_PROJECT": "Homologacao Debora",
     "OWNER_CUSTOMER": "Dados ficticios",
-    "LICENSE_CENTER_WRITE_ENABLED": "false"
+    "LICENSE_CENTER_WRITE_ENABLED": "false",
+    "WEB_PREMIUM_PILOT_ENABLED": "false"
   },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1
-  }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PREMIUM_TENANTS",
+        "class_name": "PremiumTenant"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "premium-v1",
+      "new_sqlite_classes": [
+        "PremiumTenant"
+      ]
+    }
+  ]
 }
