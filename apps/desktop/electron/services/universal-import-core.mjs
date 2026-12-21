@@ -83,12 +83,37 @@ function budgetPrice(value) {
   return number >= 0 && Number.isSafeInteger(cents) ? cents : NaN
 }
 // A global work is explicit, scoped by immutable ID, and never created by name.
-function selectedBudgetWork(db, area, companyId, workId) {
+function selectedDestinationWork(db, area, companyId, workId) {
   if (workId === undefined || workId === null || workId === '') return null
-  if (area !== 'orcamento' || !Number.isSafeInteger(Number(workId)) || Number(workId) <= 0) throw new Error('Obra de destino inválida.')
+  if (!['orcamento','financeiro'].includes(area) || !Number.isSafeInteger(Number(workId)) || Number(workId) <= 0) throw new Error('Obra de destino inválida.')
   const work = db.prepare('SELECT * FROM obras WHERE id=? AND empresa_id=? AND deleted_at IS NULL').get(Number(workId), companyId)
   if (!work) throw new Error('Obra de destino não encontrada na empresa selecionada.')
   return work
+}
+// Resolve once per pass, including a fresh lookup inside the write transaction.
+function financeWorkLookup(db, companyId) {
+  const index = new Map()
+  const key = value => String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
+  let loaded = false
+  return value => {
+    const name = key(value)
+    if (!name) return null
+    if (!loaded) {
+      for (const work of db.prepare('SELECT id,nome,codigo FROM obras WHERE empresa_id=? AND deleted_at IS NULL').all(companyId)) {
+        for (const label of [work.nome, work.codigo]) {
+          const k = key(label)
+          if (!k) continue
+          if (!index.has(k)) index.set(k, new Map())
+          index.get(k).set(work.id, work)
+        }
+      }
+      loaded = true
+    }
+    const matches = index.get(name)
+    if (matches?.size !== 1) throw new Error('Obra "' + String(value).slice(0,100) + '" ' +
+      (matches ? 'ambígua' : 'não encontrada') + '. Selecione a obra de destino ou confira o nome ou código na planilha.')
+    return matches.values().next().value
+  }
 }
 function sheetEntries(pending, sheet) {
   return rowsAsObjects(sheetRows(pending.workbook.getWorksheet(sheet.name)), sheet.headerIndex)
@@ -126,6 +151,7 @@ function detect(headers) {
 function mapping(headers, area) {
   const values = {}
   for (const field of AREAS[area].fields) values[field] = headers.find((header) => norm(header) === norm(field)) || headers.find((header) => (ALIASES[field] || []).some((alias) => norm(header) === norm(alias))) || ''
+  if (area === 'financeiro' && values.obra && values.obra === values.categoria) values.categoria = ''
   return values
 }
 function value(row, map, field) { return map[field] ? row[map[field]] : undefined }
@@ -146,14 +172,14 @@ function selectedCompany(db, companyId) {
   return company
 }
 
-function rowErrors(area, row, map, db, companyId, budgetWork = null) {
+function rowErrors(area, row, map, db, companyId, destinationWork = null) {
   const mandatory = {
     financeiro: ['descricao'], obras: ['nome'], orcamento: ['obra','descricao'],
     funcionarios: ['nome'], compras: ['obra','descricao'], contratos: ['obra','descricao'],
     aditivos: ['contrato','descricao'], medicoes: ['obra'], ponto: ['funcionario'],
     documentos: ['titulo'], estoque: ['obra','descricao']
   }[area] || []
-  const errors = mandatory.filter((field) => !(field === 'obra' && budgetWork) && !String(value(row, map, field) ?? '').trim()).map((field) => 'Preencha o campo obrigatório "' + field.replace(/_/g, ' ') + '".')
+  const errors = mandatory.filter((field) => !(field === 'obra' && destinationWork) && !String(value(row, map, field) ?? '').trim()).map((field) => 'Preencha o campo obrigatório "' + field.replace(/_/g, ' ') + '".')
   if (area === 'orcamento' && !Number.isFinite(budgetPrice(value(row, map, 'valor_unitario')))) errors.push('Preço unitário inválido ou ausente: informe um valor numérico maior ou igual a zero.')
   if (area === 'financeiro' && money(value(row, map, 'valor')) <= 0) errors.push('Valor financeiro deve ser maior que zero.')
   if (area === 'estoque' || area === 'compras' || area === 'orcamento') {
@@ -241,17 +267,22 @@ class UniversalImportCore {
     if (!sheet) throw new Error('Aba não encontrada.')
     const area = AREAS[options.area] ? options.area : sheet.area
     const savedMapping = this.central ? null : this.getSavedMapping({ companyId: company.id, area, headers: sheet.headers })
-    const budgetWork = selectedBudgetWork(this.db.db, area, company.id, options.workId)
-    const map = this.validateMapping(area, sheet.headers, { ...mapping(sheet.headers, area), ...(savedMapping || {}), ...(options.mapping || {}), ...(budgetWork ? { obra: '' } : {}) })
+    const destinationWork = selectedDestinationWork(this.db.db, area, company.id, options.workId)
+    const map = this.validateMapping(area, sheet.headers, { ...mapping(sheet.headers, area), ...(savedMapping || {}), ...(options.mapping || {}), ...(destinationWork ? { obra: '' } : {}) })
     if (options.mappingOnly === true) return { mapping: map, mappingSource: savedMapping ? 'saved' : 'suggested' }
     const entries = sheetEntries(pending, sheet)
     const uniqueRows = new Map()
     const existingLookup = new Map()
     let duplicates = 0
     let existingRecords = 0
+    const financeWork = financeWorkLookup(this.db.db, company.id)
     const reviewed = entries.map((item) => {
-      const errors = rowErrors(area, item.row, map, this.db.db, company.id, budgetWork)
+      const errors = rowErrors(area, item.row, map, this.db.db, company.id, destinationWork)
       const warnings = []
+      if (area === 'financeiro' && !destinationWork) {
+        try { financeWork(value(item.row, map, 'obra')) }
+        catch (error) { errors.push(error.message) }
+      }
       const signature = crypto.createHash('sha256').update(JSON.stringify(Object.values(item.row).map(cell => String(cell ?? '').trim()))).digest('hex')
       if (uniqueRows.has(signature)) {
         errors.push(`Registro repetido na linha ${uniqueRows.get(signature)}. Remova a duplicata antes de importar.`)
@@ -293,13 +324,13 @@ class UniversalImportCore {
     const slice = reviewed.slice((page - 1) * pageSize, page * pageSize)
     return {
       area, label: AREAS[area].label, companyId: company.id, companyName: company.nome_fantasia || company.razao_social,
-      headers: sheet.headers, mapping: map, workId: budgetWork?.id ?? null, workName: budgetWork?.nome ?? null,
+      headers: sheet.headers, mapping: map, workId: destinationWork?.id ?? null, workName: destinationWork?.nome ?? null,
       rows: slice.map((item) => item.row), rowNumbers: slice.map((item) => item.line), rowErrors: slice.map((item) => item.errors), rowWarnings: slice.map((item) => item.warnings),
       total: reviewed.length, importable: reviewed.length - invalidEntries.length, invalid: invalidEntries.length, duplicates, existingRecords, alreadyImported,
       issues: (options.allIssues === true ? invalidEntries : invalidEntries.slice(0, 20)).map((item) => ({ line: item.line, errors: item.errors })),
       page, pageSize, pages,
-      missing: required(area).filter((field) => !map[field] && !(field === 'obra' && budgetWork)),
-      createMissing: ['categoria','obra','frente','fornecedor','cliente','cargo','funcionario','contrato'].filter((field) => map[field])
+      missing: required(area).filter((field) => !map[field] && !(field === 'obra' && destinationWork)),
+      createMissing: ['categoria','obra','frente','fornecedor','cliente','cargo','funcionario','contrato'].filter((field) => map[field] && !(area === 'financeiro' && field === 'obra'))
     }
   }
 
@@ -323,7 +354,7 @@ class UniversalImportCore {
     const map = preview.mapping
     const result = this.db.db.transaction(() => {
       const company = selectedCompany(this.db.db, options.companyId)
-      const budgetWork = selectedBudgetWork(this.db.db, area, company.id, options.workId)
+      const destinationWork = selectedDestinationWork(this.db.db, area, company.id, options.workId)
       if (this.db.db.prepare(`SELECT id FROM importacoes
         WHERE hash=? AND aba=? AND status='concluida'
         AND (json_extract(CASE WHEN json_valid(resumo) THEN resumo ELSE '{}' END, '$.empresa_id') IS NULL
@@ -346,6 +377,7 @@ class UniversalImportCore {
         }
         return item
       }
+      const financeWork = financeWorkLookup(this.db.db, company.id)
       const workByName = (name) => findOrCreate('obras', 'nome', String(name || '').trim(), { empresa_id: company.id, nome: String(name || '').trim(), status: 'planejada' })
       const frontByName = (work, name) => {
         const text = String(name || '').trim()
@@ -367,7 +399,7 @@ class UniversalImportCore {
           const type = /receb|receita|entrada|credit/i.test(String(value(row, map, 'tipo') || '')) ? 'receber' : 'pagar'
           const categoryName = String(value(row, map, 'categoria') || (type === 'receber' ? 'Receitas de contratos' : 'Outras despesas')).trim()
           const category = findOrCreate('categorias_financeiras', 'nome', categoryName, { nome: categoryName, natureza: type === 'receber' ? 'receita' : 'despesa', grupo_dre: type === 'receber' ? 'receita_operacional' : 'operacional', ativa: 1 })
-          const work = workByName(value(row, map, 'obra'))
+          const work = destinationWork || financeWork(value(row, map, 'obra'))
           const supplier = findOrCreate('fornecedores', 'nome', String(value(row, map, 'fornecedor') || '').trim(), { nome: String(value(row, map, 'fornecedor') || '').trim(), status: 'ativo' })
           const client = findOrCreate('clientes', 'nome', String(value(row, map, 'cliente') || '').trim(), { nome: String(value(row, map, 'cliente') || '').trim(), status: 'ativo' })
           const due = date(value(row, map, 'vencimento')) || `${competence(value(row, map, 'competencia'))}-28`
@@ -378,7 +410,7 @@ class UniversalImportCore {
           const client = findOrCreate('clientes', 'nome', String(value(row, map, 'cliente') || '').trim(), { nome: String(value(row, map, 'cliente') || '').trim(), status: 'ativo' })
           entity = findOrCreate('obras', 'nome', name, { empresa_id: company.id, nome: name, codigo: String(value(row, map, 'codigo') || ''), cliente_id: client?.id || null, endereco: String(value(row, map, 'endereco') || ''), responsavel: String(value(row, map, 'responsavel') || ''), valor_contratado_centavos: money(value(row, map, 'valor')), data_inicio: date(value(row, map, 'data_inicio')), previsao_termino: date(value(row, map, 'previsao_termino')), status: String(value(row, map, 'status') || 'planejada') })
         } else if (area === 'orcamento') {
-          const work = budgetWork || workByName(value(row, map, 'obra'))
+          const work = destinationWork || workByName(value(row, map, 'obra'))
           const front = frontByName(work, value(row, map, 'frente'))
           const description = String(value(row, map, 'descricao') || '').trim()
           if (!work || !description) continue
@@ -456,7 +488,7 @@ class UniversalImportCore {
           throw new Error(`Falha na linha ${line}${detail ? ' (' + detail + ')' : ''}: ${reason}`, { cause: error })
         }
       }
-      this.db.db.prepare("UPDATE importacoes SET status='concluida',resumo=?,concluida_em=CURRENT_TIMESTAMP WHERE id=?").run(JSON.stringify({ area, empresa_id: company.id, obra_destino_id: budgetWork?.id ?? null, linhas: count, cadastros_criados: created }), imported.id)
+      this.db.db.prepare("UPDATE importacoes SET status='concluida',resumo=?,concluida_em=CURRENT_TIMESTAMP WHERE id=?").run(JSON.stringify({ area, empresa_id: company.id, obra_destino_id: destinationWork?.id ?? null, linhas: count, cadastros_criados: created }), imported.id)
       return { importacao_id: imported.id, area, imported: count, created }
     })()
     this.pending.delete(token)
