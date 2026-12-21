@@ -320,3 +320,32 @@ describe('regressão orçamento da cliente — obra única e preço unitário', 
     } finally { fixture.cleanup() }
   })
 })
+
+it('financeiro bloqueia obra desconhecida, aceita código e prioriza destino explícito sem criar obra', async () => {
+  const fixture = database()
+  try {
+    const service = importService(fixture.db)
+    const file = await sampleWorkbook(fixture.dir)
+    const { token } = await service.analyze(file)
+    const options = { sheet: 'financeiro', area: 'financeiro', companyId: fixture.company.id }
+    expect((await service.preview(token, options)).invalid).toBe(2)
+    await expect(service.commit(token, options)).rejects.toThrow()
+    expect(count(fixture.db, 'obras')).toBe(0)
+    const work = fixture.db.save('obras', { empresa_id: fixture.company.id, nome: 'Destino', codigo: 'OB-02', status: 'planejada' })
+    await expect(service.preview(token, {...options, workId: 999999})).rejects.toThrow(/obra/i)
+    const chosen = {...options, workId: work.id}
+    expect((await service.preview(token, chosen)).workName).toBe('Destino')
+    await service.commit(token, chosen)
+    expect(count(fixture.db, 'obras')).toBe(1)
+    expect(fixture.db.db.prepare('SELECT COUNT(*) AS n FROM contas WHERE obra_id=?').get(work.id).n).toBe(2)
+    const book = new ExcelJS.Workbook()
+    const sheet = book.addWorksheet('financeiro')
+    sheet.addRow(['descricao','valor','obra'])
+    sheet.addRow(['Serviço', 50, 'ob-02'])
+    const byCode = path.join(fixture.dir,'codigo.xlsx')
+    await book.xlsx.writeFile(byCode)
+    const second = await service.analyze(byCode)
+    await service.commit(second.token, options)
+    expect(fixture.db.db.prepare('SELECT COUNT(*) AS n FROM contas WHERE obra_id=?').get(work.id).n).toBe(3)
+  } finally { fixture.cleanup() }
+})

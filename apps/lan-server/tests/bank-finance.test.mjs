@@ -163,3 +163,33 @@ test('B4 pagina mais de 500 movimentações sem duplicar nem omitir registros na
   assert.throws(()=>f.service.listTransactions({empresaId:1,contaBancariaId:bank.id,limit:999999}),/limite|página/i)
  }finally{f.db.close()}
 })
+
+test('vincula extrato à obra da empresa até a conciliação e restaura ao estornar', () => {
+  const {db,service}=fixture()
+  try {
+    db.exec(`CREATE TABLE obras(id INTEGER PRIMARY KEY, empresa_id INTEGER, deleted_at TEXT);
+      INSERT INTO obras VALUES(1,1,NULL),(2,1,NULL),(3,2,NULL),(4,1,'2026-11-01');
+      ALTER TABLE contas ADD COLUMN obra_id INTEGER;
+      ALTER TABLE contas ADD COLUMN deleted_at TEXT;`)
+    const a=account(service)
+    const file=input(a.id,'csv','Data;Descricao;Valor\n18/11/2026;Compra;-10,00\n',{obraId:1})
+    for(const obraId of [3,4]) assert.throws(()=>service.previewImport({...file,obraId}),/Obra/)
+    const {previewHash}=service.previewImport(file)
+    assert.throws(()=>service.confirmImport({...file,previewHash,obraId:2}),/prévia/)
+    assert.equal(service.confirmImport({...file,previewHash}).imported,1)
+    const other={...file,obraId:2}
+    assert.equal(service.confirmImport({...other,previewHash:service.previewImport(other).previewHash}).imported,0)
+    const list=obraId=>service.listTransactions({empresaId:1,contaBancariaId:a.id,obraId})
+    assert.equal(list(1)[0].obra_importacao_id,1)
+    assert.equal(list(2).length,0)
+    db.exec(`INSERT INTO contas VALUES(1,1,2,NULL);
+      INSERT INTO pagamentos_conta VALUES(1,1);
+      INSERT INTO reconciliacao_lotes(empresa_id,conta_bancaria_id,transacao_bancaria_id,request_id,payload_hash,created_by)
+      VALUES(1,1,1,'teste','abc','Teste');
+      INSERT INTO reconciliacao_alocacoes(lote_id,pagamento_id,valor_centavos) VALUES(1,1,1000)`)
+    assert.equal(list(1).length,0)
+    assert.equal(list(2).length,1)
+    db.exec("UPDATE reconciliacao_lotes SET status='reversed'")
+    assert.equal(list(1).length,1)
+  } finally {db.close()}
+})
