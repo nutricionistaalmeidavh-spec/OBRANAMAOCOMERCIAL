@@ -449,7 +449,7 @@ class UniversalImportService {
       issues: (options.allIssues === true ? invalidEntries : invalidEntries.slice(0, 20)).map((item) => ({ line: item.line, errors: item.errors })),
       page, pageSize, pages,
       missing: required(area).filter((field) => !map[field] && !(field === 'obra' && destinationWork)),
-      createMissing: ['categoria','obra','frente','fornecedor','cliente','cargo','funcionario','contrato'].filter((field) => map[field])
+      createMissing: ['categoria','obra','frente','fornecedor','cliente','cargo','funcionario','contrato'].filter((field) => map[field] && !(area === 'financeiro' && field === 'obra'))
     }
   }
 

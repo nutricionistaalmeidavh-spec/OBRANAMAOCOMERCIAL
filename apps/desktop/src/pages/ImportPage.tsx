@@ -110,6 +110,7 @@ export default function ImportPage() {
     finally { setLoading(false) }
   }
   const universalCommit = async () => {
+    if (preview && (preview.workId ?? undefined) !== destinationWorkId) { setPreview(null); setError('A obra mudou. Confira a prévia novamente.'); return }
     if (!file || !companyId || !preview || preview.missing.length || preview.invalid || preview.alreadyImported || !preview.total) return
     setLoading(true); setError('')
     try {
