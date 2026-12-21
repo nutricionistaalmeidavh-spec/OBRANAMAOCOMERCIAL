@@ -1,3 +1,4 @@
+import { batchEditing } from '../utils/batch-editing'
 import { CheckCircle2, Edit3, Plus, RotateCcw, Trash2, FileSpreadsheet } from 'lucide-react'
 import OperationalSheetGrid, {type SheetColumn,type SheetRow} from '../components/OperationalSheetGrid'
 import {parseBrDecimal} from '../utils/operational-sheet'
@@ -48,7 +49,7 @@ export default function FinancePage() {
     await window.fluxoDre.operationalSheet.commit({area:'financeiro',rows:batch})
     await accounts.reload()
   }
-  const sheetDisabled=sheetStorage.data&&!['local','migration-required'].includes(sheetStorage.data.state)?'Edição em lote em servidor ainda não homologada; edite as contas pelo formulário. Exportação disponível.':undefined
+  const sheetDisabled=sheetStorage.data&&!batchEditing(sheetStorage.data)?'Edição em lote em servidor ainda não homologada; edite as contas pelo formulário. Exportação disponível.':undefined
 
   return <>
     <PageHeader title="Contas" description="Contas a pagar e receber com competência, vencimento e baixas parciais." actions={<div className="row-actions"><Button variant="secondary" icon={<FileSpreadsheet size={16}/>} onClick={()=>setSheetOpen(value=>!value)}>{sheetOpen?'Ocultar planilha':'Editar em planilha'}</Button><Button icon={<Plus size={16}/>} onClick={()=>openForm()}>Nova conta</Button></div>}/>

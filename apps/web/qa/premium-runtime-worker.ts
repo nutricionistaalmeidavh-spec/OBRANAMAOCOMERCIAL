@@ -26,13 +26,25 @@ export class QaTenant{
       if(new URL(request.url).pathname==='/browser'){
         const scope={role:'admin',principal:true,actorId:'browser-qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,['view','create','edit','delete','approve']]))};
         const operation=(input:any)=>isPremiumDocumentOperation(input)?executePremiumDocumentOperation(this.ctx.storage,this.env.FILES,companyId,input,scope,{allowWrites:true}):executePremiumOperation(this.ctx.storage,input,scope,{allowWrites:true});
+        // As telas consultam em paralelo: ninguém lê a base antes de o cenário estar completo.
+        await this.ctx.blockConcurrencyWhile(async()=>{
         if(!port.rows('SELECT COUNT(*) AS total FROM empresas')[0].total){
           const company=await operation({method:'POST',path:'/api/v1/empresas',body:{razao_social:'Construtora Horizonte QA'},requestId:'browser-company'});
           const work=await operation({method:'POST',path:'/api/v1/obras',body:{empresa_id:company.id,nome:'Residencial Primavera QA'},requestId:'browser-work'});
           await operation({method:'POST',path:'/api/v1/frentes_obra',body:{obra_id:work.id,nome:'Hidráulica'},requestId:'browser-front'});
           await operation({method:'POST',path:'/api/v1/tarefas_obra',body:{obra_id:work.id,titulo:'Conferir tubulação QA',status:'aberta',prioridade:'normal'},requestId:'browser-task'});
           await operation({method:'POST',path:'/api/v1/contas',body:{empresa_id:company.id,obra_id:work.id,tipo:'pagar',descricao:'Material QA',competencia:new Date().toISOString().slice(0,7),vencimento:new Date().toISOString().slice(0,10),valor_centavos:10000,status:'pendente'},requestId:'browser-account'});
+          const comp=new Date().toISOString().slice(0,7),create=(table:string,data:any)=>operation({method:'POST',path:'/api/v1/'+table,body:data,requestId:'browser-'+table});
+          const current=await operation({method:'GET',path:'/api/v1/empresas/'+company.id});
+          await operation({method:'PUT',path:'/api/v1/empresas/'+company.id,body:{data:{cnpj:'12345678000195'},expectedRevision:current.revision},requestId:'browser-company-cnpj'});
+          const benefit=await create('beneficios',{empresa_id:company.id,nome:'Cesta básica QA',tipo:'fixo',ativo:1});
+          const {cargo:role}=await operation({method:'POST',path:'/api/v1/rh/catalog/compensation-policy',body:{cargo:{empresa_id:company.id,nome:'Encanador QA',salario_base_centavos:250000,ativo:1},links:[{beneficio_id:benefit.id,valor_centavos:15000,quinzena:1,natureza:'credito',ativo:1}]},requestId:'browser-role'});
+          const person=await create('funcionarios',{empresa_id:company.id,obra_atual_id:work.id,cargo_id:role.id,nome:'Maria Silva QA',cpf:'52998224725',status:'ativo',salario_centavos:250000,jornada_inicio:'07:00',intervalo_inicio:'11:00',intervalo_fim:'12:00',jornada_fim:'17:00'});
+          await operation({method:'POST',path:'/api/v1/rh/payroll/employee',body:{funcionario_id:person.id,competencia:comp},requestId:'browser-payroll'});
+          await operation({method:'POST',path:'/api/v1/finance/bank-accounts',body:{empresaId:company.id,nome:'Conta operacional QA',bancoNome:'Banco fictício',saldoInicialCentavos:120000,saldoReferenciaData:comp+'-01'},requestId:'browser-bank'});
+          await create('itens_orcamentarios',{obra_id:work.id,descricao:'Tubo PVC QA',unidade:'m',quantidade:10,valor_unitario_centavos:1000,tipo:'material'});
         }
+        });
         return json(await operation(body.input));
       }
       const repo=new LanRepositoryCore(durableRepositoryConnection(this.ctx.storage));

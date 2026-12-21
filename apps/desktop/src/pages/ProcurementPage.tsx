@@ -1,3 +1,4 @@
+import { batchEditing } from '../utils/batch-editing'
 import HelpTip from '../components/HelpTip'
 import { FilePlus, Plus } from 'lucide-react'
 import OperationalSheetGrid, {type SheetColumn,type SheetRow} from '../components/OperationalSheetGrid'
@@ -32,7 +33,7 @@ export default function ProcurementPage() {
   const financeStorage=useAsync(()=>window.fluxoDre.storage.moduleState('finance'),[])
   const documentsStorage = useAsync(() => window.fluxoDre.storage.moduleState('documents'), [])
   const serverMode = storage.data?.mode === 'server'
-  const importBlocked=financeStorage.data&&!['local','migration-required'].includes(financeStorage.data.state)?'Dados centrais: exportação disponível; importação universal local bloqueada até a operação homologada no servidor.':undefined
+  const importBlocked=financeStorage.data&&!batchEditing(financeStorage.data)?'Dados centrais: exportação disponível; importação universal local bloqueada até a operação homologada no servidor.':undefined
   const documentsActive = !serverMode || documentsStorage.data?.state === 'central-active'
   const suppliers = useAsync(() => window.fluxoDre.fornecedores.list(), [])
   const companies = useAsync(() => window.fluxoDre.empresas.list(), [])

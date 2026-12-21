@@ -8,6 +8,7 @@ import {renderCommercialAdmissionTemplate} from '../../desktop/electron/services
 import {bytesToBase64,downloadBytes,readBrowserSpreadsheet,renderTemplatePdf,buildReportPdf,exportBrowserSpreadsheet,toUpload,type Sheet} from './premium-browser-files';
 import type {PremiumContractClient} from './premium-contract-client';
 import {createAdmissionIntake} from './premium-admission-intake';
+import {docxTemplates,resolveNativeText} from './premium-docx-templates';
 import {customValues,decodePdfTemplate,encodePdfTemplate,fillPdfTemplate,importPdfTemplate,renderCustomTemplate,sanitizeTemplateHtml} from './premium-admission-template';
 const parser=createPayrollImportFileCore({sheetRows:(sheet:any)=>sheet.rows,rowsAsObjects:(rows:any[][],index:number)=>rows.slice(index+1).map(row=>Object.fromEntries(rows[index].map((header,i)=>[String(header||'Coluna '+(i+1)).trim(),row[i]??''])))});
 const mime:Record<string,string>={xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',csv:'text/csv;charset=utf-8',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
@@ -61,8 +62,8 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
   if(!ADMISSION_DOCUMENTS.some(doc=>doc.key===data.chave)||!String(data.nome||'').trim()||!String(data.conteudo_html||'').trim())throw Error('Informe um modelo admissional válido.');
   return client.save('modelos_documento_rh',{...data,nome:String(data.nome).trim(),conteudo_html:String(data.conteudo_html),ativo:Number(data.ativo)===0?0:1});
  };
- const chooseLocalTemplate=async()=>{const file=await pickFile({accept:'.html,.htm,.txt,.pdf'});if(!file)return null;if(file.size>2*1024*1024)throw Error('O modelo deve ter até 2 MB.');const name=file.name.replace(/\.[^.]+$/,'');if(/\.pdf$/i.test(file.name))return{nome:name,conteudo_html:encodePdfTemplate(await importPdfTemplate(file)),arquivo_origem:file.name};if(!/\.(?:html?|txt)$/i.test(file.name))throw Error('Na Web, importe PDF, HTML, HTM ou TXT.');const source=await file.text();if(!source.trim())throw Error('O arquivo está vazio.');const content=/\.txt$/i.test(file.name)?'<pre>'+source.replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]!))+'</pre>':sanitizeTemplateHtml(source);return{nome:name,conteudo_html:content,arquivo_origem:file.name}};
- const previewTemplate=async({conteudo_html,employeeId}:{conteudo_html:string;employeeId?:number})=>{const employee=employeeId?await client.get('funcionarios',employeeId):{nome:'Maria da Silva',cpf:'12345678909',admissao:'2026-12-19',salario_centavos:250000,cargo_nome:'Profissional de obra'},company=employee.empresa_id?await client.get('empresas',employee.empresa_id):{razao_social:'Empresa de demonstração',cnpj:'00.000.000/0001-00'},cargo=employee.cargo_id?await client.get('cargos',employee.cargo_id):null;Object.assign(employee,{cargo_nome:cargo?.nome||employee.cargo_nome,cbo:cargo?.cbo||employee.cbo});const spec=decodePdfTemplate(conteudo_html);if(spec)return{kind:'pdf',pdf:bytesToBase64(await fillPdfTemplate(spec,customValues(employee,company)))};return{kind:'html',html:renderCustomTemplate(conteudo_html,employee,company,'Prévia do modelo')}};
+ const chooseLocalTemplate=async()=>{const file=await pickFile({accept:'.html,.htm,.txt,.pdf,.docx'});if(!file)return null;if(file.size>2*1024*1024)throw Error('O modelo deve ter até 2 MB.');const name=file.name.replace(/\.[^.]+$/,'');if(/\.docx$/i.test(file.name)){if(file.size>1024*1024)throw Error('O modelo Word deve ter até 1 MB.');return{nome:name,conteudo_html:await docxTemplates.importDocxBytes(new Uint8Array(await file.arrayBuffer())),arquivo_origem:file.name}}if(/\.pdf$/i.test(file.name))return{nome:name,conteudo_html:encodePdfTemplate(await importPdfTemplate(file)),arquivo_origem:file.name};if(!/\.(?:html?|txt)$/i.test(file.name))throw Error('Na Web, importe Word (.docx), PDF, HTML, HTM ou TXT.');const source=await file.text();if(!source.trim())throw Error('O arquivo está vazio.');const content=/\.txt$/i.test(file.name)?'<pre>'+source.replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]!))+'</pre>':sanitizeTemplateHtml(source);return{nome:name,conteudo_html:content,arquivo_origem:file.name}};
+ const previewTemplate=async({conteudo_html,employeeId}:{conteudo_html:string;employeeId?:number})=>{const employee=employeeId?await client.get('funcionarios',employeeId):{nome:'Maria da Silva',cpf:'12345678909',admissao:'2026-12-19',salario_centavos:250000,cargo_nome:'Profissional de obra'},company=employee.empresa_id?await client.get('empresas',employee.empresa_id):{razao_social:'Empresa de demonstração',cnpj:'00.000.000/0001-00'},cargo=employee.cargo_id?await client.get('cargos',employee.cargo_id):null;Object.assign(employee,{cargo_nome:cargo?.nome||employee.cargo_nome,cbo:cargo?.cbo||employee.cbo});const spec=decodePdfTemplate(conteudo_html);if(spec)return{kind:'pdf',pdf:bytesToBase64(await fillPdfTemplate(spec,customValues(employee,company)))};if(docxTemplates.hasNativeDocx(conteudo_html))await docxTemplates.fillNativeDocx(conteudo_html,(value:string)=>resolveNativeText(value,employee,company));return{kind:'html',html:renderCustomTemplate(docxTemplates.stripNativeDocx(conteudo_html),employee,company,'Prévia do modelo')}};
  const generateAdmission=async(payload:any)=>{
   const employee=await client.get('funcionarios',Number(payload.funcionario_id)),company=await client.get('empresas',employee.empresa_id),cargo=await client.get('cargos',employee.cargo_id);
   if(!employee||!company||!cargo)throw Error('Cadastro admissional incompleto.');
@@ -78,6 +79,7 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
   const benefitById=new Map(benefits.filter(row=>Number(row.ativo)!==0).map(row=>[Number(row.id),row])),chosen=new Map(benefitLinks.filter(row=>Number(row.ativo)!==0&&benefitById.has(Number(row.beneficio_id))).map(row=>[Number(row.beneficio_id),row]));
   for(const row of benefitOverrides.filter(row=>Number(row.ativo)!==0&&benefitById.has(Number(row.beneficio_id))))chosen.set(Number(row.beneficio_id),row);
   const benefitText=[...chosen].map(([id,row])=>benefitById.get(id).nome+': '+new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format((Number(row.valor_centavos)||0)/100)).join('; ');
+  const words:{name:string;title:string;category:string;bytes:Uint8Array}[]=[];
   const documents:any[]=[],merged=await PDFDocument.create();
   for(let index=0;index<plan.length;index++){
    const doc=plan[index],profile=profiles.find(row=>row.documento_key===doc.key);
@@ -86,7 +88,8 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
    if(modelId&&!String(modelId).startsWith('padrao:')&&!custom)throw Error('O modelo personalizado de '+doc.title+' não está ativo ou não existe.');
    const enriched={...employee,cargo_nome:cargo.nome,cbo:cargo.cbo},context={epis:epiRows,benefits:benefitText,config,manualValues:payload.manualValues||{}};
    let bytes:Uint8Array;const spec=custom?decodePdfTemplate(custom.conteudo_html):null;
-   if(spec)bytes=await fillPdfTemplate(spec,customValues(enriched,company,context));else{const html=custom?renderCustomTemplate(custom.conteudo_html,enriched,company,doc.title,context):renderCommercialAdmissionTemplate(doc.key,enriched,company,epiRows,null,config);bytes=await renderTemplatePdf(html,doc.title)}
+   if(spec)bytes=await fillPdfTemplate(spec,customValues(enriched,company,context));else{const html=custom?renderCustomTemplate(docxTemplates.stripNativeDocx(custom.conteudo_html),enriched,company,doc.title,context):renderCommercialAdmissionTemplate(doc.key,enriched,company,epiRows,null,config);bytes=await renderTemplatePdf(html,doc.title)}
+   if(custom&&docxTemplates.hasNativeDocx(custom.conteudo_html)){const word=await docxTemplates.fillNativeDocx(custom.conteudo_html,(value:string)=>resolveNativeText(value,enriched,company,context));words.push({name:admissionDocumentFilename(index,doc.title).replace(/\.pdf$/i,'.docx'),title:doc.title+' · Word editável',category:doc.key+'_editavel',bytes:word!})}
    const source=await PDFDocument.load(bytes);
    for(const page of await merged.copyPages(source,source.getPageIndices()))merged.addPage(page);
    documents.push({category:doc.key,title:doc.title,name:admissionDocumentFilename(index,doc.title),contentBase64:bytesToBase64(bytes)});
@@ -94,6 +97,11 @@ export function createRhAdapters(client:PremiumContractClient,base:any,listAll:(
   const dossier=await merged.save();
   documents.push({category:'dossie_admissao',title:'Dossiê de admissão',name:'00_Dossie_Admissao.pdf',contentBase64:bytesToBase64(dossier)});
   const result=await client.request('POST','/api/v1/documents/admission-batch',{body:{funcionario_id:employee.id,expectedRevision:employee.revision,documents}});
+  // O Word preenchido fica junto dos documentos do funcionário, como no Desktop, e também é baixado.
+  for(const word of words){
+   await client.uploadDocument({file:{name:word.name,mimeType:mime.docx,contentBase64:bytesToBase64(word.bytes)},document:{empresa_id:company.id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria:word.category,titulo:word.title,status_assinatura:'nao_assinado'}});
+   downloadBytes(word.bytes,word.name,mime.docx);
+  }
   return {generated:result.documents.filter((doc:any)=>doc.categoria!=='dossie_admissao'),dossier:'server://file/'+result.documents.find((doc:any)=>doc.categoria==='dossie_admissao').arquivo_id,source:'central',storage:'central'};
  };
  const admission=createAdmissionIntake(client,pickFile,scopeKey);

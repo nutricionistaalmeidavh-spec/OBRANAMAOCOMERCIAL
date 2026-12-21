@@ -1,3 +1,4 @@
+import { batchEditing } from '../utils/batch-editing'
 import {useState} from 'react'
 import {Plus} from 'lucide-react'
 import OperationalSheetGrid,{type SheetColumn,type SheetRow} from './OperationalSheetGrid'
@@ -8,7 +9,7 @@ type Props={
   selectedFront:number|null
   fronts:any[]
   subfronts:any[]
-  operationState?:string
+  operationState?:{state:string;batchEditing?:boolean}|null
   onSaved:()=>void
   onSubSaved:()=>void
 }
@@ -31,7 +32,7 @@ const convertId=(id:unknown)=>isNew(id)?null:Number(id)
 export default function StagesSheetPanel({obraId,selectedFront,fronts,subfronts,operationState,onSaved,onSubSaved}:Props){
   const [newFronts,setNewFronts]=useState<SheetRow[]>([])
   const [newSubs,setNewSubs]=useState<SheetRow[]>([])
-  const disabledReason=operationState&&!['local','migration-required'].includes(operationState)
+  const disabledReason=operationState&&!batchEditing(operationState)
     ?'Edição coletiva disponível somente no modo local homologado. Utilize o cadastro individual no servidor.':undefined
   const addFront=()=>setNewFronts(rows=>[...rows,{id:'novo-etapa-'+(rows.length+1),nome:'',codigo:'',ordem:fronts.length+rows.length+1,status:'ativa',observacoes:''}])
   const addSub=()=>setNewSubs(rows=>[...rows,{id:'novo-sub-'+(rows.length+1),nome:'',codigo:'',pavimento:'Geral',escopo:'',ordem:subfronts.length+rows.length+1,status:'ativa',frente_id:selectedFront}])

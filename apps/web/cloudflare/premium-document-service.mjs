@@ -8,13 +8,13 @@ import {assertDocumentWork,saveDocumentWithLinks} from '../../lan-server/src/doc
 import {withDurableRepositoryTransaction,durableRepositoryConnection} from './premium-repository-connection.mjs';
 import {stagePremiumFile,premiumFileKeyMatches} from './premium-backup.mjs';
 import {PremiumOperationError,assertPremiumPermission,executeIdempotentReceipt,readIdempotentReceipt} from './premium-operation-service.mjs';
-const maxFile=4*1024*1024;
+const maxFile=25*1024*1024;
 const fail=(message,status=400,code='invalid_document')=>{throw new PremiumOperationError(message,status,code)};
 const safeName=value=>String(value||'arquivo').replace(/[<>:"/\\|?*\x00-\x1F]/g,'-').replace(/[. ]+$/g,'').slice(0,120)||'arquivo';
 const idOf=value=>{if(!/^\d+$/.test(String(value))||!Number.isSafeInteger(Number(value))||Number(value)<1)fail('Identificador inválido');return Number(value)};
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function bytes(value){
-  if(typeof value!=='string'||!value||value.length>Math.ceil(maxFile/3)*4||!(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)))fail('Arquivo inválido ou superior a 4 MiB',413);
+  if(typeof value!=='string'||!value||value.length>Math.ceil(maxFile/3)*4||!(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)))fail('Arquivo inválido ou superior a 25 MB',413);
   const data=Buffer.from(value,'base64');if(!data.length||data.length>maxFile||data.toString('base64')!==value)fail('Conteúdo base64 inválido');return data;
 }
 function tenant(storage,companyId){
@@ -69,7 +69,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     if(!employee||employee.deleted_at||!validateAdmissionDocuments(employee,keys.filter(key=>key!=='dossie_admissao')).ok)fail('Cadastro admissional incompleto');
     const staged=[];let total=0;
     for(const document of documents){
-      const data=bytes(document.contentBase64);total+=data.length;if(total>12*1024*1024)fail('Dossiê excede limite',413);
+      const data=bytes(document.contentBase64);total+=data.length;if(total>maxFile)fail('Dossiê excede limite',413);
       let pdf;try{pdf=await PDFDocument.load(data,{updateMetadata:false})}catch{fail('PDF admissional inválido')}
       if(!pdf.getPageCount()||pdf.getPageCount()>60)fail('PDF admissional fora do limite');
       staged.push({document,metadata:await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId+':'+document.category)))});

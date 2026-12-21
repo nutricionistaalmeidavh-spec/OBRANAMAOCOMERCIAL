@@ -32,8 +32,8 @@ try{
  let ready=false;for(let i=0;i<60;i++){if(worker.exitCode!==null)throw Error('workerd encerrou');try{ready=(await fetch(upstream+'/health',{signal:AbortSignal.timeout(1000)})).ok}catch{}if(ready)break;await sleep(1000)}assert.ok(ready);
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  await mkdir('qa-artifacts/premium-browser',{recursive:true});
- browser=await chromium.launch({headless:true});
- const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ browser=await chromium.launch({headless:true,...(process.env.PREMIUM_QA_CHROMIUM?{executablePath:process.env.PREMIUM_QA_CHROMIUM}:{})});
+ const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',async r=>{if(r.status()>=400&&r.url().includes('/transport'))errors.push(r.status()+' '+r.request().postData()+' '+await r.text().catch(()=>''))});
  await page.goto(base+'/premium.html?project=qa-project');
  await page.getByRole('heading',{name:'Tarefas e pendencias'}).waitFor();
  await page.getByLabel('Obra',{exact:true}).selectOption({label:'Residencial Primavera QA'});
@@ -64,8 +64,44 @@ try{
  await page.getByRole('button',{name:'Confirmar importação de 1 registros'}).click();
  await page.getByText('1 registros importados.').waitFor();
  await page.screenshot({path:'qa-artifacts/premium-browser/importacao.png',fullPage:true});
+// P5.1: planilha, folha, ponto, recibos e lote.
+ const shot=name=>page.screenshot({path:'qa-artifacts/premium-browser/'+name+'.png',fullPage:true});
+ const saveDownload=async(button)=>{const wait=page.waitForEvent('download');await button.click();const file=await wait;return {name:file.suggestedFilename(),bytes:await readFile(await file.path())}};
+ await page.getByRole('link',{name:'Orçamento',exact:true}).click();
+ await page.locator('.toolbar select').first().selectOption({label:'Residencial Primavera QA'});
+ await page.getByRole('button',{name:'Editar em planilha'}).click();
+ const cell=page.locator('input[value="10"]').first();await cell.fill('12,5');
+ await page.getByRole('button',{name:/^Salvar 1 linha/}).click();
+ await page.getByText('R$ 125,00').first().waitFor();await shot('planilha');
+ await page.getByRole('link',{name:'Medições',exact:true}).click();await page.getByRole('heading',{name:/Medi/}).first().waitFor();
+ await page.getByRole('link',{name:'Folha',exact:true}).click();
+ const sheet=await saveDownload(page.getByRole('button',{name:'Excel',exact:true}));assert.match(sheet.name,/visao-geral-folha-.*xlsx$/);assert.equal(sheet.bytes.subarray(0,2).toString(),'PK');
+ const payrollPdf=await saveDownload(page.getByRole('button',{name:'PDF',exact:true}));assert.equal(payrollPdf.bytes.subarray(0,5).toString(),'%PDF-');await shot('folha');
+ await page.getByRole('link',{name:'Ponto',exact:true}).click();
+ await page.getByRole('button',{name:'Matriz mensal da equipe'}).click();
+ await page.getByRole('heading',{name:'Matriz mensal de ponto e equipe'}).waitFor();
+ const row=page.getByRole('row').filter({hasText:'Maria Silva QA'}).first();await row.waitFor();
+ await row.locator('select').first().selectOption('trabalho');
+ for(const [index,value] of ['07:02','11:00','12:00','17:03'].entries())await row.locator('input').nth(index).fill(value);
+ await page.getByRole('button',{name:/^Salvar 1 linha/}).click();await page.locator('input[value="07:02"]').first().waitFor();await shot('matriz');
+ await page.getByRole('button',{name:'Ocultar matriz da equipe'}).click();
+ await page.getByRole('button',{name:/^Gerar de todos os ativos/}).click();
+ await page.getByRole('heading',{name:/Créditos de benefícios pendentes/}).waitFor();await shot('recibos-conferencia');
+ await page.getByLabel('Forma de pagamento').selectOption('PIX');
+ const batch=await saveDownload(page.getByRole('button',{name:'Dar baixa e gerar'}));assert.match(batch.name,/^documentos-Maria.*pdf$/);assert.equal(batch.bytes.subarray(0,5).toString(),'%PDF-');
+ await page.getByText(/^2 documento\(s\) de 1 funcionário/).waitFor();await shot('recibos');
+ // A baixa não se repete: na segunda geração não há crédito pendente.
+ await page.locator('.premium-tool-fields select').first().selectOption({label:'Maria Silva QA'});
+ await saveDownload(page.getByRole('button',{name:'Gerar deste funcionário'}));
+ await page.getByRole('link',{name:'Documentos',exact:true}).click();
+ await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
+ await page.getByRole('cell',{name:/^Recibos de benefícios - /}).first().waitFor();await shot('documentos-rh');
+ for(const [index,link] of (await page.locator('nav[aria-label="Módulos Web"] a').all()).entries()){await link.click();await page.waitForTimeout(250);await page.waitForFunction(()=>!/Carregando|Calculando|Preparando|Consultando|Buscando/.test(document.querySelector('.premium-content')?.innerText||''));await page.waitForTimeout(400);
+  const text=await page.locator('.premium-content').innerText();assert.ok(text.trim().length>20,'tela vazia: '+index);assert.ok(!/is not a function|Cannot read|undefined is not|Algo saiu do esperado|Não foi possível carregar|HTTP \d{3}/.test(text),'falha na tela '+index+': '+text.slice(0,300));await page.screenshot({path:'qa-artifacts/premium-browser/tela-'+String(index).padStart(2,'0')+'.png'})}
+ await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'Ponto',exact:true}).click();await page.getByRole('button',{name:/^Gerar de todos/}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=391,'a página não pode rolar para os lados no celular');await shot('celular');
  assert.deepEqual(errors,[]);
  const denied=await browser.newPage();await denied.goto(base+'/premium.html?project=nao-autorizado');await denied.getByRole('alert').waitFor();assert.equal(await denied.locator('nav[aria-label="Módulos Web"]').count(),0);
- console.log('PASS premium browser: renderer Desktop, tarefas, financeiro, upload/download R2, importação atômica, acesso negado');
+ console.log('PASS premium browser: renderer Desktop, tarefas, financeiro, upload/download R2, importação atômica, planilha, exportação da folha, matriz do ponto, recibos em lote, acesso negado');
 }catch(e){if(browser){for(const context of browser.contexts())for(const page of context.pages()){console.error('BROWSER',await page.locator('body').innerText().catch(()=>''));await page.screenshot({path:'qa-artifacts/premium-browser/failure.png',fullPage:true}).catch(()=>{})}}console.error(logs.slice(-15000));throw e}
 finally{await browser?.close();server.close();worker.kill('SIGTERM');await Promise.race([new Promise(r=>worker.once('exit',r)),sleep(5000)]);if(worker.exitCode===null)worker.kill('SIGKILL');await rm(folder,{recursive:true,force:true})}

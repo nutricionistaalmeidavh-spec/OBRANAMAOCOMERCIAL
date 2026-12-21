@@ -1,3 +1,43 @@
-.premium-full-workspace{width:100%;max-width:100%;background:#f3f5f8;color:#172033;padding:18px;border-radius:12px}.premium-full-workspace>header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.premium-full-workspace nav{display:flex;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #d4dde6;margin-bottom:12px}.premium-full-workspace nav a{padding:8px 12px;border-radius:8px;background:#e4ebf4;color:#25466a;text-decoration:none}.premium-full-workspace nav a.active{background:#214f8c;color:white}.premium-tools{padding:12px;background:white;border-radius:10px}.premium-tool-fields{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.premium-tool-fields label{display:grid;gap:5px;min-width:150px}.premium-tools input,.premium-tools select{padding:8px;border:1px solid #ccd8e4;border-radius:6px;max-width:100%}.premium-tools button,.premium-full-workspace>header button{padding:8px 12px;border:1px solid #8ca6c2;border-radius:6px;background:#fff;color:#20476f;margin:3px}.premium-tools button:disabled{opacity:.5}.premium-full-workspace .table-wrap{overflow-x:auto}@media(max-width:720px){.premium-full-workspace{padding:8px}.premium-tool-fields label{width:100%}}
-
-body.premium-renderer-body{min-width:0;min-height:100vh;margin:0;padding:0}.premium-renderer-body #premium-root{width:min(100%,1700px);margin:auto}.premium-renderer-body .premium-full-workspace{min-height:100vh}
+/* Moldura da web. As telas e as cores vêm do Desktop (artisys-desktop.css). */
+body.premium-renderer-body{min-width:0;min-height:100vh;margin:0;padding:0}
+.premium-renderer-body #premium-root{width:100%;margin:0}
+.premium-full-workspace{width:100%;max-width:100%;min-height:100vh;color:var(--heading);background:var(--canvas)}
+.premium-full-workspace>header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px;background:var(--sidebar);color:#fff}
+.premium-full-workspace>header h1{margin:0;font-size:17px;font-weight:700;color:#fff}
+.premium-full-workspace>header button{padding:8px 14px;border:1px solid #ffffff55;border-radius:10px;background:transparent;color:#fff;cursor:pointer}
+.premium-layout{display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start}
+.premium-layout nav[aria-label="Módulos Web"]{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:14px 12px;border-right:1px solid var(--divider);background:var(--panel)}
+.premium-layout nav [role="group"]{display:grid;gap:2px;margin-bottom:14px}
+.premium-layout nav span{padding:4px 10px;font-size:11px;font-weight:700;color:var(--muted)}
+.premium-layout nav a{padding:8px 10px;border-radius:9px;font-size:13px;color:#33415f;text-decoration:none}
+.premium-layout nav a:hover{background:var(--panel-elevated)}
+.premium-layout nav a.active{background:#e6eeff;color:var(--primary-dark);font-weight:700}
+.premium-content{min-width:0;padding:20px 24px 48px}
+.premium-tools{padding:20px;border:1px solid var(--divider);background:var(--panel);border-radius:var(--radius)}
+.premium-tools h1{margin:0 0 4px;font-size:22px;font-weight:750;color:var(--heading)}
+.premium-tools h2{margin:26px 0 4px;font-size:16px;font-weight:700;color:var(--heading)}
+.premium-tools h3{margin:20px 0 4px;font-size:15px;font-weight:700;color:var(--heading)}
+.premium-tools p{margin:4px 0 10px;font-size:13px;color:#4b5875}
+.premium-tools ul{margin:4px 0 10px;padding-left:18px;list-style:disc;font-size:13px}
+.premium-tools [role="alert"]{padding:10px 12px;border-radius:10px;background:#fdecee;color:#8f1f2e}
+.premium-tools [role="status"]{padding:10px 12px;border-radius:10px;background:#e8f6f1;color:#0d5c47}
+.premium-tool-fields{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+.premium-tool-fields label{display:grid;gap:5px;min-width:180px;font-size:13px;color:#4b5875}
+.premium-tools input:not([type="checkbox"]),.premium-tools select{padding:8px 10px;border:1px solid #c5cfdf;border-radius:9px;max-width:100%;background:#fff;color:var(--heading)}
+.premium-tools input[type="checkbox"]{accent-color:var(--primary)}
+.premium-tools button:not(.button):not(.icon-button):not([class*="help"]){padding:9px 14px;border:1px solid #b9c7de;border-radius:10px;background:#fff;color:var(--primary-dark);font-size:13px;font-weight:650;margin:3px 6px 3px 0;cursor:pointer}
+.premium-tools button[type="submit"]:not(.button){background:var(--primary)!important;border-color:var(--primary)!important;color:#fff!important}
+.premium-tools button:disabled{opacity:.5;cursor:default}
+.premium-tools fieldset legend{padding:0 6px;font-size:13px;font-weight:700}
+.premium-full-workspace .table-wrap{overflow-x:auto}
+.premium-readonly{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#eef4ff;color:#17305f}
+@media(max-width:860px){
+ .premium-layout{grid-template-columns:minmax(0,1fr)}
+ .premium-layout nav[aria-label="Módulos Web"]{display:flex;gap:4px;position:static;max-height:none;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--divider)}
+ .premium-layout nav [role="group"]{display:flex;margin:0}
+ .premium-layout nav span{display:none}
+ .premium-layout nav a{white-space:nowrap}
+ .premium-content{padding:12px 10px 40px}
+ .premium-tools{padding:14px}
+ .premium-tool-fields label{width:100%}
+}

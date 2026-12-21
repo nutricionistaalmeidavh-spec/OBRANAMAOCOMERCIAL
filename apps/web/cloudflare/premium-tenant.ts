@@ -101,7 +101,12 @@ export class PremiumTenant {
           if(mode!=='desktop'||input?.method!=='GET')return json(executePremiumOperation(this.state.storage,body.input,body.scope,{allowWrites}));
           return json(readPremiumData(this.state.storage,body.input,body.scope));
         }
-        catch(error){if(error instanceof PremiumReadError||error instanceof PremiumOperationError)return json({error:error.message},error.status);throw error}
+        catch(error){if(error instanceof PremiumReadError||error instanceof PremiumOperationError)return json({error:error.message,code:(error as any).code},error.status);
+          const failure=error as any,message=String(failure?.message||'');
+          if(failure?.code==='revision_conflict')return json({error:message,code:'revision_conflict'},409);
+          // Regra de negócio recusada: a pessoa precisa saber o motivo. Falhas internas continuam genéricas.
+          if(error instanceof Error&&error.constructor===Error&&message&&!/SQLITE|constraint|no such|syntax/i.test(message))return json({error:message.slice(0,500),code:'rejected'},400);
+          throw error}
       }
       if(path==='/health')return json({provisioned:true,backup:await this.state.storage.get('backupHealth')||null});
       return json({backup:await this.backup(companyId)});

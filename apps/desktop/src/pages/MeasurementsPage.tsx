@@ -1,3 +1,4 @@
+import { batchEditing } from '../utils/batch-editing'
 import { Edit3, Paperclip, Plus, FileSpreadsheet } from 'lucide-react'
 import OperationalSheetGrid,{type SheetColumn,type SheetRow} from '../components/OperationalSheetGrid'
 import MeasurementsProgressPanel from '../components/MeasurementsProgressPanel'
@@ -33,7 +34,7 @@ export default function MeasurementsPage() {
     const lists = await Promise.all(active.map((m: any) => window.fluxoDre.medicoes.itensMedidos.list({ medicao_id: m.id }).then((rows: any[]) => rows.map(r => ({ ...r, medicao_id: m.id })))))
     return lists.flat()
   }, [items.data])
-  const localPlanning=planningStorage.data&&['local','migration-required'].includes(planningStorage.data.state)
+  const localPlanning=batchEditing(planningStorage.data)
   const progress=useAsync(()=>progressOpen&&work&&localPlanning
     ?window.fluxoDre.operationalSheet.p1Measurements({obraId:Number(work),competencia:progressCompetence})
     :Promise.resolve({items:[],contracts:[],competencia:progressCompetence}),

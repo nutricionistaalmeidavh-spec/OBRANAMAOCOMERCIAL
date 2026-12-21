@@ -1,3 +1,4 @@
+import { batchEditing } from '../utils/batch-editing'
 import HelpTip from './HelpTip'
 import {useState} from 'react'
 import OperationalSheetGrid,{type SheetColumn,type SheetRow} from './OperationalSheetGrid'
@@ -43,7 +44,7 @@ export default function TimeMatrixPanel({competencia,refresh}:{competencia:strin
   const state=useAsync(()=>window.fluxoDre.storage.moduleState('rh'),[])
   const companies=useAsync(()=>window.fluxoDre.empresas.list(),[])
   const works=useAsync(()=>window.fluxoDre.obras.list(empresaId?{empresa_id:Number(empresaId)}:{}),[empresaId])
-  const local=!!state.data&&['local','migration-required'].includes(state.data.state)
+  const local=batchEditing(state.data)
   const sheet=useAsync(()=>local?window.fluxoDre.operationalSheet.p1TimeMatrix({
     competencia,...(obraId?{obraId:Number(obraId)}:{}),...(empresaId?{empresaId:Number(empresaId)}:{})
   }):Promise.resolve({rows:[],employeeCount:0,truncated:false}),

@@ -7,7 +7,7 @@ export function premiumTransport(projectId:string,fetchImpl=fetch){
     if(input.method!=='GET'&&!input.requestId)throw Error('Identificador idempotente obrigatório');
     const response=await fetchImpl('/api/v1/web-premium/transport',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-obn-project':projectId},cache:'no-store',body:JSON.stringify(input),signal});
     if(!response.ok){
-      const payload=await response.json().catch(()=>({}));const error=Object.assign(new Error('Não foi possível executar a operação autorizada (HTTP '+response.status+').'),{status:response.status,code:payload.code||payload.error,details:payload});
+      const payload=await response.json().catch(()=>({}));const error=Object.assign(new Error(typeof payload.error==='string'&&/\s/.test(payload.error)?payload.error:'Não foi possível executar a operação autorizada (HTTP '+response.status+').'),{status:response.status,code:payload.code||payload.error,details:payload});
       throw error;
     }
     return response.json();

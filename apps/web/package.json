@@ -49,7 +49,7 @@
     "pretest": "npm run schema:premium && npm run ocr:stage",
     "prebuild": "npm run schema:premium && npm run ocr:stage",
     "postinstall": "npm run schema:premium && npm run ocr:stage",
-    "qa:premium:schema": "npm run schema:premium && node --test scripts/premium-schema-check.mjs",
+    "qa:premium:schema": "npm run schema:premium && node --test scripts/premium-schema-check.mjs scripts/premium-sheet-check.mjs",
     "qa:premium:runtime": "npm run schema:premium && node scripts/qa-premium-runtime.mjs"
   },
   "dependencies": {

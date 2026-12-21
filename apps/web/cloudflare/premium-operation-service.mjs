@@ -1,3 +1,7 @@
+import {commitSheet} from './premium-sheet-service.mjs';
+import {ConcurrencyService} from '../../lan-server/src/concurrency-service.mjs';
+import {OperationalP1Core} from '../../desktop/electron/services/operational-p1-core.mjs';
+import fieldInboxModule from '../../lan-server/src/field-inbox.cjs';
 import {runUniversalImport,universalAreas,validateUniversalImport} from './premium-universal-import.mjs';
 import {createHash} from 'node:crypto';
 import {LanRepositoryCore,TABLE_FIELDS} from '../../lan-server/src/repository-core.mjs';
@@ -71,6 +75,13 @@ for(const [path,fn,action] of [['import/preview','importPreview','view'],['impor
   post('rh/payroll/'+path,'rh',action,'payroll',fn,{financialEffect:!['importPreview','overview','pending'].includes(fn),bodyKey:fn==='importUndo'?'importacao_id':fn==='removeVariable'?'id':fn==='pending'?'competencia':undefined,wrapOk:fn==='removeVariable'});
 read('rh/payroll/import/history','rh','payroll','importHistory',{queryLimit:true});
 for(const [path,fn,action] of [['get','get','view'],['auto-fill','autoFill','edit'],['save','save','edit'],['document-context','documentContext','view']])post('rh/time/'+path,'rh',action,'time',fn);
+for(const [path,domain] of [['planning/sheet','planning'],['operation/sheet','operation'],['finance/sheet','finance']])post(path,domain,'edit','sheet','commit');
+read('planning/measurement-map','planning','sheet','measurements');
+read('rh/time/matrix','rh','sheet','timeMatrix');
+post('rh/time/matrix','rh','edit','sheet','timeCommit');
+read('field/obra360/progress','operation','obra360','progress',{queryId:'workId'});
+read('field/obra360/history','operation','obra360','history');
+post('field/obra360/progress','operation','edit','obra360','save');
 // Canonical, atomic registry import. No arbitrary table names or IDs from a spreadsheet.
 const registryImportFields={
  empresas:new Set(['razao_social','nome_fantasia','cnpj','telefone','email','endereco','observacoes']),
@@ -160,9 +171,21 @@ export function assertPremiumPermission(op,scope,allowWrites=false){
   if(op.service?.financialEffect)extra.push(['finance','edit']);
   if(extra.some(([domain,action])=>!scope.permissions?.[domain]?.includes(action)))fail('Permissão de vínculo insuficiente',403,'forbidden');
 }
+function batchService(repo,db){
+  const revisions=new ConcurrencyService({db}),time=new TimeService({repository:repo});
+  // Cada ficha é gravada com a revisão lida nesta mesma transação; o conflito por marcação já foi conferido linha a linha.
+  const timeService={save:payload=>{const point=db.prepare('SELECT id FROM pontos_mensais WHERE funcionario_id=? AND competencia=?').get(payload.funcionario_id,payload.competencia);
+    return time.save({...payload,expectedRevision:point?revisions.current('pontos_mensais',point.id)||revisions.initialize('pontos_mensais',point.id):undefined})}};
+  const core=new OperationalP1Core({db:{get:(table,id)=>repo.get(table,id),db:{prepare:sql=>db.prepare(sql),transaction:fn=>fn}},timeService});
+  return {commit:body=>commitSheet(repo,db,body),measurements:query=>core.measurementOverview(query),timeMatrix:query=>core.timeMatrix(query),timeCommit:body=>core.commitTime(body)};
+}
 function services(repo,db){
   const options={repository:repo};
-  return {finance:new FinanceService(options),planning:new PlanningService(options),field:new FieldService(options),procurement:new ProcurementService(options),contracts:new ContractsService(options),measurements:new MeasurementService(options),payroll:new PayrollService(options),time:new TimeService(options),compensation:new CompensationPolicyService(options),rdoCatalog:new FieldRdoCatalog(options),rdoMaterials:new RdoMaterialConsumption(options),bank:new BankFinanceService({db}),notes:domainCore.createReceivedNotesService(db),locations:{
+  return {finance:new FinanceService(options),planning:new PlanningService(options),field:new FieldService(options),procurement:new ProcurementService(options),contracts:new ContractsService(options),measurements:new MeasurementService(options),payroll:new PayrollService(options),time:new TimeService(options),compensation:new CompensationPolicyService(options),rdoCatalog:new FieldRdoCatalog(options),rdoMaterials:new RdoMaterialConsumption(options),bank:new BankFinanceService({db}),sheet:batchService(repo,db),obra360:(()=>{const inbox=new fieldInboxModule.FieldInbox({database:{db}});return {
+    progress:id=>inbox.progressList(id),
+    history:query=>inbox.historyList({workId:pos(query.workId),nivel:query.nivel===undefined?undefined:Number(query.nivel),date:query.date,limit:query.limit}),
+    save:body=>inbox.progressSave(body)
+  }})(),notes:domainCore.createReceivedNotesService(db),locations:{
     counts:id=>locationIntegrity.locationCounts(db,id),
     batch:input=>input.dryRun!==false?locationBatch.batchLocations({db,save:(t,d)=>repo.save(t,d)},pos(input.obra_id),input.spec,{dryRun:true}):locationBatch.applyLocationBatch({db,save:(t,d)=>repo.save(t,d)},pos(input.obra_id),input.spec)
   }};

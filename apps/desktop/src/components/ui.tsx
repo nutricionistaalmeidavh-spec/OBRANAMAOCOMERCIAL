@@ -20,7 +20,9 @@ export function Button({ children, variant = 'primary', icon, ...props }: React.
 
 export function Loading({ label = 'Carregando dados...' }: { label?: string }) { return <div className="state"><LoaderCircle className="spin"/><p>{label}</p></div> }
 export function Empty({ title = 'Nenhum registro encontrado', description = 'Adicione o primeiro item para começar.', action }: { title?: string; description?: string; action?: ReactNode }) { return <div className="state"><FileQuestion/><strong>{title}</strong><p>{description}</p>{action}</div> }
-export function ErrorState({ error, retry }: { error: Error; retry?: () => void }) { return <div className="state error-state"><AlertTriangle/><strong>Não foi possível carregar</strong><p>{error.message}</p>{retry && <Button onClick={retry}>Tentar novamente</Button>}<details><summary>Detalhes técnicos</summary>{(error as any).details || error.stack}</details></div> }
+// O servidor pode devolver os detalhes como objeto; exibi-lo direto derrubaria a tela.
+const errorDetails = (error: any): string => { const value = error?.details; return typeof value === 'string' && value ? value : value ? JSON.stringify(value) : String(error?.stack || error?.message || '') }
+export function ErrorState({ error, retry }: { error: Error; retry?: () => void }) { return <div className="state error-state"><AlertTriangle/><strong>Não foi possível carregar</strong><p>{error.message}</p>{retry && <Button onClick={retry}>Tentar novamente</Button>}<details><summary>Detalhes técnicos</summary>{errorDetails(error)}</details></div> }
 
 export function SearchInput({ value, onChange, placeholder = 'Buscar...' }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
   return <label className="search"><Search size={17}/><input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}/></label>

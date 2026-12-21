@@ -1,7 +1,7 @@
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {registryFields,type RegistryKind} from '../../desktop/src/components/RegistryFields';
 
-const MAX_UPLOAD=4*1024*1024,MAX_ROWS=1000,MAX_COLS=64,MAX_SHEET_BYTES=5*1024*1024;
+const MAX_UPLOAD=25*1024*1024,MAX_ROWS=1000,MAX_COLS=64,MAX_SHEET_BYTES=5*1024*1024;
 export function safeDownloadName(name:string){return String(name||'arquivo').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,120)||'arquivo'}
 export function downloadBytes(data:Uint8Array|string,name:string,type='application/octet-stream'){
  const blob=new Blob([typeof data==='string'?data:new Uint8Array(data)],{type});
@@ -15,7 +15,7 @@ export function bytesToBase64(bytes:Uint8Array){
  return btoa(binary);
 }
 export async function toUpload(file:File){
- if(!file.size||file.size>MAX_UPLOAD)throw Error('Selecione um arquivo de até 4 MiB.');
+ if(!file.size||file.size>MAX_UPLOAD)throw Error('Selecione um arquivo de até 25 MB.');
  return {name:safeDownloadName(file.name),mimeType:file.type||'application/octet-stream',contentBase64:bytesToBase64(new Uint8Array(await file.arrayBuffer()))};
 }
 function csvDelimiter(text:string){
@@ -122,7 +122,7 @@ export async function buildReportPdf(title:string,headers:string[],rows:unknown[
 }
 export type ScanImage={bytes:Uint8Array;mime:string};
 export async function buildScanPdf(images:ScanImage[]){
- if(!images.length||images.length>12||images.reduce((sum,item)=>sum+item.bytes.length,0)>MAX_UPLOAD)throw Error('Selecione até 12 páginas, no máximo 4 MiB no total.');
+ if(!images.length||images.length>12||images.reduce((sum,item)=>sum+item.bytes.length,0)>MAX_UPLOAD)throw Error('Selecione até 12 páginas, no máximo 25 MB no total.');
  const doc=await PDFDocument.create();
  for(const image of images){if(!['image/png','image/jpeg'].includes(image.mime))throw Error('Use apenas imagens PNG ou JPEG.');
   const embedded=image.mime==='image/png'?await doc.embedPng(image.bytes):await doc.embedJpg(image.bytes);
@@ -130,7 +130,7 @@ export async function buildScanPdf(images:ScanImage[]){
   const page=doc.addPage([595.28,841.89]),scale=Math.min((595.28-36)/embedded.width,(841.89-36)/embedded.height),w=embedded.width*scale,h=embedded.height*scale;
   page.drawImage(embedded,{x:(595.28-w)/2,y:(841.89-h)/2,width:w,height:h});
  }
- const pdf=await doc.save();if(pdf.length>MAX_UPLOAD)throw Error('PDF excede 4 MiB; reduza a resolução das imagens.');return pdf;
+ const pdf=await doc.save();if(pdf.length>MAX_UPLOAD)throw Error('PDF excede 25 MB; reduza a resolução das imagens.');return pdf;
 }
 
 export async function exportBrowserSpreadsheet(payload:{format?:string;filename?:string;columns:{key:string;label:string}[];rows:Record<string,unknown>[]}){
