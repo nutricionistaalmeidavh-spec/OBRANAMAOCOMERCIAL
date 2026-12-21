@@ -45,6 +45,19 @@ const POLYMORPHIC = Object.freeze({
   tarefas_obra: { type: 'origem_tipo', id: 'origem_id', targets: { rdo: 'rdos', rdo_ocorrencia: 'rdo_ocorrencias', medicao: 'medicoes' } },
   importacao_linhas: { type: 'entidade_tipo', id: 'entidade_id', targets: 'same' }
 })
+// Vínculos guardados dentro de texto. `each(valor, troca)` devolve o texto com os IDs trocados.
+const swap = (prefix, target) => ({ target, each: (value, change) => { const match = String(value).match(new RegExp('^' + prefix + '(\\d+)$')); return match ? prefix + change(Number(match[1])) : value } })
+const json = (value, change) => { let data; try { data = JSON.parse(value) } catch { return value } return data && typeof data === 'object' ? JSON.stringify(change(data)) : value }
+const TEXT_REFS = Object.freeze({
+  folha_lancamentos: { tipo: [swap('beneficio_', 'beneficios')] },
+  obra360_andamento: { servico: [swap('etapa:', 'etapas_obra')] },
+  obra360_historico: { servico: [swap('etapa:', 'etapas_obra')] },
+  empresas: { politica_recibos: [{ target: 'beneficios', self: true, each: (value, change) => String(value).trim().startsWith('{') ? json(value, data => Array.isArray(data.benefitIds) ? { ...data, benefitIds: data.benefitIds.map(change) } : data) : value }] },
+  empresa_documentos_admissionais: { configuracao_json: [
+    { target: 'cargos', each: (value, change) => json(value, data => data.modelos_por_cargo ? { ...data, modelos_por_cargo: Object.fromEntries(Object.entries(data.modelos_por_cargo).map(([role, model]) => [/^\d+$/.test(role) ? String(change(Number(role))) : role, model])) } : data) },
+    { target: 'modelos_documento_rh', each: (value, change) => json(value, data => data.modelos_por_cargo ? { ...data, modelos_por_cargo: Object.fromEntries(Object.entries(data.modelos_por_cargo).map(([role, model]) => [role, /^\d+$/.test(String(model)) ? (typeof model === 'number' ? change(model) : String(change(Number(model)))) : model])) } : data) }
+  ] }
+})
 // Caminho e nome físico pertencem a cada lado; não entram na comparação de conteúdo.
 const SIDE_COLUMNS = Object.freeze({ arquivos: ['caminho', 'nome_armazenado'] })
 const CLOCK_COLUMNS = new Set(['created_at', 'updated_at'])
@@ -184,4 +197,4 @@ function writeRow(port, meta, key, row, exists) {
   return key === null ? String(port.rows('SELECT last_insert_rowid() AS id')[0].id) : key
 }
 
-module.exports = { TABLES, ORDER, SPLIT, POLYMORPHIC, SIDE_COLUMNS, tableMeta, localTables, keyOf, keyValues, getRow, sameContent, comparable, encodeRow, encode, decode, ensureChangeTracking, syncMeta, setInfo, stateOf, markState, withExactCopy, refExists, hasChildren, uniqueOwner, writeRow }
+module.exports = { TABLES, ORDER, SPLIT, POLYMORPHIC, TEXT_REFS, SIDE_COLUMNS, tableMeta, localTables, keyOf, keyValues, getRow, sameContent, comparable, encodeRow, encode, decode, ensureChangeTracking, syncMeta, setInfo, stateOf, markState, withExactCopy, refExists, hasChildren, uniqueOwner, writeRow }

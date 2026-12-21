@@ -2,11 +2,10 @@
 /** Lado do Desktop: traduz IDs, envia só o que mudou, aplica o que veio da web e guarda conflitos. */
 const core = require('./tenant-sync.cjs')
 const { digest } = require('./tenant-sync-server.cjs')
-const { TABLES, ORDER, SPLIT, POLYMORPHIC, SIDE_COLUMNS, tableMeta, localTables, keyOf, getRow, sameContent, encodeRow, stateOf, withExactCopy, refExists, hasChildren, uniqueOwner, writeRow, syncMeta } = core
+const { TABLES, ORDER, SPLIT, POLYMORPHIC, TEXT_REFS, SIDE_COLUMNS, tableMeta, localTables, keyOf, getRow, sameContent, encodeRow, stateOf, withExactCopy, refExists, hasChildren, uniqueOwner, writeRow, syncMeta } = core
 // Tabelas que ganham empresa_id na nuvem e não têm a coluna no Desktop.
 const COMPANY_TABLES = new Set(['cargos', 'beneficios', 'epis', 'cargo_beneficios', 'funcionario_beneficios', 'funcionario_epis', 'funcionario_obras', 'folha_lancamentos', 'pagamentos_funcionario', 'pontos_mensais', 'ponto_marcacoes', 'folhas_pagamento', 'funcionarios'])
 const MAX_ROWS = 300, MAX_BYTES = 3 * 1024 * 1024
-const HOLD = Symbol('hold')
 
 class TenantSyncClient {
   constructor({ port, uuid }) { this.port = port; this.uuid = uuid }
@@ -56,9 +55,10 @@ class TenantSyncClient {
     for (const column of meta.columns) {
       if (meta.byId && column === 'id') continue
       const ref = meta.refs[column], value = row[column]
-      if (!ref || value === null || value === undefined) { out[column] = core.encode(value); continue }
+      // Vínculo textual sem número (ex.: "padrao:recibo_epi") não aponta para registro.
+      if (!ref || value === null || value === undefined || (ref.soft && !/^\d+$/.test(String(value)))) { out[column] = core.encode(value); continue }
       const target = this.map(ref.table, value, this.refVariant(ref.table, company))
-      if (target) { out[column] = Number(target.remote_key); continue }
+      if (target) { out[column] = typeof value === 'string' ? target.remote_key : Number(target.remote_key); continue }
       const vanished = !refExists(this.port, ref.table, value)
       if (meta.required.has(column)) return { hold: vanished ? 'Vínculo local ausente em ' + column + '.' : 'Aguardando o envio de ' + ref.table + '.' }
       out[column] = null
@@ -73,6 +73,12 @@ class TenantSyncClient {
         if (!linked && refExists(this.port, target, row[poly.id])) partial = true
       }
     }
+    for (const [column, rules] of Object.entries(TEXT_REFS[table] || {})) for (const rule of rules) if (out[column] !== null && out[column] !== undefined) out[column] = rule.each(out[column], id => {
+      const linked = this.map(rule.target, id, this.refVariant(rule.target, rule.self ? Number(row.id) : company))
+      if (linked) return Number(linked.remote_key)
+      if (tableMeta(this.port, rule.target) && refExists(this.port, rule.target, id)) partial = true
+      return id
+    })
     if (COMPANY_TABLES.has(table)) { const mapped = this.map('empresas', company); if (!mapped) return { hold: 'Aguardando o envio da empresa.' }; out.empresa_id = Number(mapped.remote_key) }
     if (table === 'arquivos') { const file = files[String(row.id)]; if (!file) return { hold: 'Aguardando o envio do arquivo.' }; out.caminho = file.caminho; out.hash = file.hash ?? out.hash; out.tamanho = file.tamanho ?? out.tamanho }
     return { row: out, partial }
@@ -85,9 +91,9 @@ class TenantSyncClient {
     for (const [column, value] of Object.entries(row)) {
       if (!meta.columns.includes(column) || (meta.byId && column === 'id')) continue
       const ref = meta.refs[column]
-      if (!ref || value === null) { out[column] = value; continue }
+      if (!ref || value === null || (ref.soft && !/^\d+$/.test(String(value)))) { out[column] = value; continue }
       const target = this.mapRemote(ref.table, value)
-      if (target) out[column] = Number(target.local_key)
+      if (target) out[column] = typeof value === 'string' ? target.local_key : Number(target.local_key)
       else if (ref.soft) out[column] = null
       else return { hold: ref.table }
     }
@@ -96,6 +102,7 @@ class TenantSyncClient {
       const target = poly.targets === 'same' ? row[poly.type] : poly.targets[row[poly.type]]
       if (target && ORDER.has(target)) out[poly.id] = Number(this.mapRemote(target, row[poly.id])?.local_key) || null
     }
+    for (const [column, rules] of Object.entries(TEXT_REFS[table] || {})) for (const rule of rules) if (out[column] !== null && out[column] !== undefined) out[column] = rule.each(out[column], id => Number(this.mapRemote(rule.target, id)?.local_key) || id)
     return { row: out, variant }
   }
 

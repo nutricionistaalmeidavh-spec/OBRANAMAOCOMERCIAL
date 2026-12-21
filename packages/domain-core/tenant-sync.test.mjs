@@ -147,6 +147,26 @@ test('duas empresas compartilham o cargo do Desktop, cada uma com sua cópia na 
   assert.equal(one(p.local, "SELECT salario_base_centavos v FROM cargos WHERE nome='Pedreiro A'").v, 350000)
   assert.equal(one(p.cloud, "SELECT COUNT(*) n FROM cargos WHERE nome='Pedreiro A' AND salario_base_centavos=350000").n, 2); assert.deepEqual(p.verify(), [])
 })
+test('vínculos guardados em texto acompanham a troca de números', () => {
+  const p = pair(), s = seed(p.local), b = run(p.local, "INSERT INTO empresas(razao_social) VALUES('Construtora B')")
+  const other = run(p.local, 'INSERT INTO funcionarios(empresa_id,cargo_id,nome,cpf) VALUES(?,?,?,?)', b, s.role, 'João Lima', '99988877766')
+  const benefit = run(p.local, "INSERT INTO beneficios(nome,tipo) VALUES('Cesta básica','alimentacao')")
+  p.local.prepare('UPDATE empresas SET politica_recibos=? WHERE id=?').run(JSON.stringify({ version: 1, benefitIds: [benefit], point: true, receipts: true }), b)
+  const sheet = run(p.local, "INSERT INTO folhas_pagamento(empresa_id,competencia) VALUES(?,'2026-12')", b)
+  run(p.local, "INSERT INTO folha_lancamentos(folha_id,funcionario_id,tipo,descricao,natureza,valor_centavos) VALUES(?,?,?,'Cesta','credito',100)", sheet, other, 'beneficio_' + benefit)
+  run(p.local, "INSERT INTO empresa_documentos_admissionais(empresa_id,documento_key,modelo_id,configuracao_json) VALUES(?,'ficha','padrao:ficha',?)", b, JSON.stringify({ modelos_por_cargo: { [s.role]: 'padrao:ficha' } }))
+  const front = run(p.local, "INSERT INTO etapas_obra(obra_id,nome) VALUES(?,'Alvenaria')", s.work)
+  run(p.local, "INSERT INTO obra360_andamento(obra_id,nivel,servico,updated_at) VALUES(?,1,?,'2026-12-21')", s.work, 'etapa:' + front)
+  assert.deepEqual(p.sync().stuck, [])
+  const cloudBenefit = one(p.cloud, "SELECT id FROM beneficios WHERE nome='Cesta básica' AND empresa_id=?", b).id
+  assert.notEqual(cloudBenefit, benefit)
+  assert.equal(one(p.cloud, 'SELECT tipo t FROM folha_lancamentos').t, 'beneficio_' + cloudBenefit)
+  assert.deepEqual(JSON.parse(one(p.cloud, 'SELECT politica_recibos v FROM empresas WHERE id=?', b).v).benefitIds, [cloudBenefit])
+  const profile = one(p.cloud, 'SELECT modelo_id m,configuracao_json c FROM empresa_documentos_admissionais'), role = one(p.cloud, "SELECT id FROM cargos WHERE nome='Pedreiro A' AND empresa_id=?", b).id
+  assert.equal(profile.m, 'padrao:ficha'); assert.deepEqual(JSON.parse(profile.c).modelos_por_cargo, { [role]: 'padrao:ficha' })
+  assert.deepEqual(p.verify(), []); p.cloud.prepare("UPDATE folha_lancamentos SET valor_centavos=150").run(); p.sync()
+  assert.equal(one(p.local, 'SELECT tipo t FROM folha_lancamentos').t, 'beneficio_' + benefit); assert.deepEqual(p.verify(), [])
+})
 test('regras do banco continuam ativas depois de sincronizar', () => {
   const p = pair(); seed(p.local); p.sync()
   const names = db => db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name NOT LIKE 'tenant_sync_%'").get().n
