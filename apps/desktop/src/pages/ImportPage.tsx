@@ -20,7 +20,7 @@ export default function ImportPage() {
   const [companyId, setCompanyId] = useState(() => new URLSearchParams(routeLocation.search).get('empresa') || '')
   const [workId, setWorkId] = useState('')
   const works = useAsync(() => window.fluxoDre.obras.list(), [])
-  const budgetWorkId = area === 'orcamento' && workId ? Number(workId) : undefined
+  const destinationWorkId = ['orcamento','financeiro'].includes(area) && workId ? Number(workId) : undefined
   const [isDragging, setIsDragging] = useState(false)
   const [mappingSource, setMappingSource] = useState('')
   const [message, setMessage] = useState('')
@@ -86,7 +86,7 @@ export default function ImportPage() {
     if (!file || !companyId || !sheet || !area) return
     setError(''); setMessage('')
     try {
-      const saved = await window.fluxoDre.importadorUniversal.exportIssues(file.token, { sheet, area, mapping, companyId, workId: budgetWorkId })
+      const saved = await window.fluxoDre.importadorUniversal.exportIssues(file.token, { sheet, area, mapping, companyId, workId: destinationWorkId })
       if (saved?.path) setMessage('Relatório completo de erros salvo em: ' + saved.path)
     } catch (e: any) { setError(e.message) }
   }
@@ -105,15 +105,16 @@ export default function ImportPage() {
     if (!file || !companyId || !area) { setError('Selecione uma empresa e confirme a área de destino antes da prévia.'); return }
     setLoading(true); setError('')
     try {
-      setPreview(await window.fluxoDre.importadorUniversal.preview(file.token, { sheet, area, mapping, companyId, workId: budgetWorkId, page, pageSize: 25 }))
+      setPreview(await window.fluxoDre.importadorUniversal.preview(file.token, { sheet, area, mapping, companyId, workId: destinationWorkId, page, pageSize: 25 }))
     } catch (e: any) { setError(e.message) }
     finally { setLoading(false) }
   }
   const universalCommit = async () => {
+    if (preview && (preview.workId ?? undefined) !== destinationWorkId) { setPreview(null); setError('A obra mudou. Confira a prévia novamente.'); return }
     if (!file || !companyId || !preview || preview.missing.length || preview.invalid || preview.alreadyImported || !preview.total) return
     setLoading(true); setError('')
     try {
-      setResult(await window.fluxoDre.importadorUniversal.commit(file.token, { sheet, area, mapping, companyId, workId: budgetWorkId }))
+      setResult(await window.fluxoDre.importadorUniversal.commit(file.token, { sheet, area, mapping, companyId, workId: destinationWorkId }))
       setPreview(null); setFile(null)
     } catch (e: any) { setError(e.message) }
     finally { setLoading(false) }
@@ -197,13 +198,14 @@ function UniversalSetup({file,sheet,area,mapping,mappingSource,setSheet,setArea,
       <Field label="Detecção automática"><div className="locked-value">{area ? (labels[selectedSheet?.area] || 'Área selecionada manualmente') : 'Inconclusiva — escolha a área acima'}</div></Field>
     </div>
     <div className="card-body">
-      {area==='orcamento' && <div style={{marginBottom:14}}>
+      {['orcamento','financeiro'].includes(area) && <div style={{marginBottom:14}}>
         <Field label="Obra de destino para toda a aba">
           <select value={workId} onChange={event=>setWorkId(event.target.value)}>
             <option value="">Usar a coluna de obra da planilha</option>
-            {works.map((work:any)=><option key={work.id} value={work.id}>{work.nome}{work.codigo?' — '+work.codigo:''}</option>)}
+            {works.map((work:any)=><option key={work.id} value={work.id}>{work.nome}{work.codigo?' — '+work.codigo:''} · #{work.id}</option>)}
           </select>
         </Field>
+        {area==='financeiro' && !workId && <p>Use o nome ou código de uma obra cadastrada. Linhas sem obra serão lançadas sem vínculo.</p>}
         {worksError && <div className="notice">Não foi possível carregar as obras. Reabra o importador ou use a coluna de obra.</div>}
         {workId && <p>Todas as linhas serão vinculadas à obra escolhida, mesmo se existir uma coluna de obra no arquivo. Nenhuma obra será criada pelo nome.</p>}
       </div>}
@@ -212,7 +214,7 @@ function UniversalSetup({file,sheet,area,mapping,mappingSource,setSheet,setArea,
       <p>Para cada campo do sistema, selecione a coluna correspondente na sua planilha. Campos obrigatórios não mapeados serão apontados na prévia.</p>
       <div className="form-grid form-grid-3">
         {Object.entries(mapping).map(([field])=><Field key={field} label={field.replaceAll('_',' ')}>
-          <select aria-label={`Coluna de origem para ${field}`} disabled={area==='orcamento' && !!workId && field==='obra'} value={area==='orcamento' && !!workId && field==='obra' ? '' : mapping[field] || ''} onChange={(event)=>setMapping({ ...mapping, [field]: event.target.value })}>
+          <select aria-label={`Coluna de origem para ${field}`} disabled={['orcamento','financeiro'].includes(area) && !!workId && field==='obra'} value={['orcamento','financeiro'].includes(area) && !!workId && field==='obra' ? '' : mapping[field] || ''} onChange={(event)=>setMapping({ ...mapping, [field]: event.target.value })}>
             <option value="">Coluna de origem: não mapear</option>
             {headers.map((header:string)=><option key={header} value={header}>{header}</option>)}
           </select>

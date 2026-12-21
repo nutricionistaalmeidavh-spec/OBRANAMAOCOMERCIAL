@@ -266,8 +266,9 @@ class BankFinanceService {
     const fileHash = sha(bytes)
     const mapping = payload.mapping && typeof payload.mapping === 'object' && !Array.isArray(payload.mapping) ? payload.mapping : {}
     const parsed = parseFile({ format, content: decode(bytes), mapping })
-    const previewHash = sha([account.id, account.empresa_id, format, fileHash, JSON.stringify(parsed.mapping)].join('|'))
-    return { account, name, format, fileHash, previewHash, parsed }
+    const obraId = payload.obraId == null || payload.obraId === '' ? null : this.p0.work(account.empresa_id,payload.obraId)
+    const previewHash = sha([account.id, obraId, account.empresa_id, format, fileHash, JSON.stringify(parsed.mapping)].join('|'))
+    return { account, name, format, fileHash, previewHash, parsed, obraId }
   }
   inspect(payload) {
     const input = this.bankInput(payload)
@@ -285,7 +286,7 @@ class BankFinanceService {
       if (preview.length < 150) preview.push({ ...row, duplicate })
     }
     return {
-      fileName: input.name, format: input.format, previewHash: input.previewHash,
+      obraId: input.obraId, fileName: input.name, format: input.format, previewHash: input.previewHash,
       duplicatedFile: !!existingImport, previousImportId: existingImport?.id || null,
       headers: input.parsed.headers, mapping: input.parsed.mapping,
       total: input.parsed.total, importable: importableCount, duplicates: duplicateCount,
@@ -297,15 +298,16 @@ class BankFinanceService {
   previewImport(payload) { return this.inspect(payload) }
   confirmImport(payload) {
     const input = this.bankInput(payload)
-    if (!payload.previewHash || payload.previewHash !== input.previewHash) throw new Error('Arquivo ou mapeamento mudou. Revise novamente a prévia.')
+    if (!payload.previewHash || payload.previewHash !== input.previewHash) throw new Error('Arquivo ou mapeamento mudou. Confira também a obra. Revise novamente a prévia.')
     if (input.parsed.invalid.length && payload.acceptInvalid !== true) throw new Error('Revise as linhas inválidas ou confirme explicitamente a importação parcial.')
     const db = this.db
     db.exec('BEGIN IMMEDIATE')
     try {
+      if (input.obraId) this.p0.work(input.account.empresa_id,input.obraId)
       const old = db.prepare('SELECT * FROM extrato_importacoes WHERE conta_bancaria_id=? AND arquivo_sha256=?').get(input.account.id,input.fileHash)
       if (old) { db.exec('COMMIT'); return { duplicateFile: true, importId: old.id, imported: 0, duplicates: input.parsed.rows.length, rejected: input.parsed.invalid.length } }
       for(const transaction of input.parsed.rows) this.p2.assertOpen(input.account.empresa_id,transaction.date)
-      const ins = db.prepare('INSERT INTO extrato_importacoes(empresa_id,conta_bancaria_id,nome_arquivo,formato,arquivo_sha256,mapeamento_json,total_linhas,importadas,duplicadas,rejeitadas) VALUES (?,?,?,?,?,?,?,?,?,?)').run(input.account.empresa_id,input.account.id,input.name,input.format,input.fileHash,JSON.stringify(input.parsed.mapping),input.parsed.total,0,0,input.parsed.invalid.length)
+      const ins = db.prepare('INSERT INTO extrato_importacoes(empresa_id,conta_bancaria_id,nome_arquivo,formato,arquivo_sha256,mapeamento_json,total_linhas,importadas,duplicadas,rejeitadas) VALUES (?,?,?,?,?,?,?,?,?,?)').run(input.account.empresa_id,input.account.id,input.name,input.format,input.fileHash,JSON.stringify({...input.parsed.mapping, obraDestinoId: input.obraId}),input.parsed.total,0,0,input.parsed.invalid.length)
       const importId = Number(ins.lastInsertRowid)
       const has = db.prepare('SELECT id FROM transacoes_bancarias WHERE conta_bancaria_id=? AND chave_transacao=?')
       const save = db.prepare('INSERT INTO transacoes_bancarias(empresa_id,conta_bancaria_id,importacao_id,chave_transacao,data,descricao,valor_centavos,origem_identificador,origem_linha) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -361,6 +363,9 @@ class BankFinanceService {
     if(!Number.isSafeInteger(pageSize)||pageSize<1||pageSize>500)throw Error('Limite por página inválido (1–500).')
     if(!Number.isSafeInteger(skip)||skip<0||skip>1000000)throw Error('Deslocamento de página inválido.')
     if (!['all','pending','partial','reconciled'].includes(String(status))) throw new Error('Situação de conciliação inválida.')
+    // The destination belongs to the import batch. Active reconciliation overrides it.
+    const destination = "CASE WHEN json_valid(i.mapeamento_json) THEN json_extract(i.mapeamento_json,'$.obraDestinoId') END"
+    const pendingDestination = "CASE WHEN NOT EXISTS (SELECT 1 FROM reconciliacao_lotes r WHERE r.transacao_bancaria_id=t.id AND r.status='active') THEN " + destination + " END"
     const clauses=['t.empresa_id=?','t.conta_bancaria_id=?']
     const params=[a.empresa_id,a.id]
     if (startDate) { clauses.push('t.data>=?');params.push(dateISO(startDate)) }
@@ -368,10 +373,10 @@ class BankFinanceService {
     if (search) { clauses.push('LOWER(t.descricao) LIKE ?');params.push('%'+String(search).toLowerCase().slice(0,100)+'%') }
     if (obraId!==undefined && obraId!==null && obraId!=='') {
       const validWork=this.p0.work(a.empresa_id,obraId)
-      clauses.push("EXISTS (SELECT 1 FROM reconciliacao_lotes l JOIN reconciliacao_alocacoes al ON al.lote_id=l.id JOIN pagamentos_conta p ON p.id=al.pagamento_id JOIN contas c ON c.id=p.conta_id WHERE l.transacao_bancaria_id=t.id AND l.status='active' AND c.empresa_id=? AND c.obra_id=? AND c.deleted_at IS NULL)")
-      params.push(a.empresa_id,validWork)
+      clauses.push("(" + pendingDestination + "=? OR EXISTS (SELECT 1 FROM reconciliacao_lotes l JOIN reconciliacao_alocacoes al ON al.lote_id=l.id JOIN pagamentos_conta p ON p.id=al.pagamento_id JOIN contas c ON c.id=p.conta_id WHERE l.transacao_bancaria_id=t.id AND l.status='active' AND c.empresa_id=? AND c.obra_id=? AND c.deleted_at IS NULL))")
+      params.push(validWork,a.empresa_id,validWork)
     }
-    const sql="SELECT * FROM (SELECT t.id,t.data,t.descricao,t.valor_centavos,t.origem_identificador,t.importacao_id,t.created_at,COALESCE((SELECT SUM(x.valor_centavos) FROM reconciliacao_alocacoes x JOIN reconciliacao_lotes l ON l.id=x.lote_id WHERE l.transacao_bancaria_id=t.id AND l.status='active'),0) conciliado_centavos FROM transacoes_bancarias t WHERE "+clauses.join(' AND ')+") q"+
+    const sql="SELECT * FROM (SELECT "+pendingDestination+" AS obra_importacao_id,t.id,t.data,t.descricao,t.valor_centavos,t.origem_identificador,t.importacao_id,t.created_at,COALESCE((SELECT SUM(x.valor_centavos) FROM reconciliacao_alocacoes x JOIN reconciliacao_lotes l ON l.id=x.lote_id WHERE l.transacao_bancaria_id=t.id AND l.status='active'),0) conciliado_centavos FROM transacoes_bancarias t LEFT JOIN extrato_importacoes i ON i.id=t.importacao_id AND i.empresa_id=t.empresa_id AND i.conta_bancaria_id=t.conta_bancaria_id WHERE "+clauses.join(' AND ')+") q"+
       (status==='pending'?" WHERE q.conciliado_centavos=0":status==='partial'?" WHERE q.conciliado_centavos>0 AND q.conciliado_centavos<ABS(q.valor_centavos)":status==='reconciled'?" WHERE q.conciliado_centavos>=ABS(q.valor_centavos)":"")+
       " ORDER BY q.data DESC,q.id DESC LIMIT ? OFFSET ?"
     return this.db.prepare(sql).all(...params,pageSize,skip)

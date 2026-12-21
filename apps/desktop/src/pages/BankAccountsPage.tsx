@@ -11,7 +11,7 @@ type Bank = { id:number; empresa_id:number; nome:string; banco_nome:string; agen
 type MovementFilter = { status:'all'|'pending'|'partial'|'reconciled'; obraId:string;startDate:string;endDate:string;search:string }
 const blankFilter = ():MovementFilter=>({ status:'all',obraId:'',startDate:'',endDate:'',search:'' })
 type PreviewRow = { line:number; date:string; description:string; amountCents:number; duplicate:boolean }
-type Preview = { previewHash:string; total:number; importable:number; duplicates:number; invalid:number; invalidRows:{line:number;reason:string}[]; preview:PreviewRow[]; headers:string[]; mapping:Record<string,number|string>; duplicatedFile:boolean; coveredByManualBalance?:number; manualBalanceDate?:string|null }
+type Preview = { obraId?:number|null; previewHash:string; total:number; importable:number; duplicates:number; invalid:number; invalidRows:{line:number;reason:string}[]; preview:PreviewRow[]; headers:string[]; mapping:Record<string,number|string>; duplicatedFile:boolean; coveredByManualBalance?:number; manualBalanceDate?:string|null }
 type Result = { duplicateFile:boolean; imported:number; duplicates:number; rejected:number; importId:number }
 type Draft = { id?:number; nome:string; bancoNome:string; agencia:string; contaIdentificador:string; tipoConta:string; saldoInicial:string; saldoReferenciaData:string; requestId:string }
 const blank = ():Draft => ({ nome:'', bancoNome:'', agencia:'', contaIdentificador:'', tipoConta:'corrente', saldoInicial:'0,00', saldoReferenciaData:new Date().toISOString().slice(0,10), requestId:crypto.randomUUID() })
@@ -47,6 +47,7 @@ export default function BankAccountsPage(){
   const [headers,setHeaders]=useState<string[]>([])
   const [delimiter,setDelimiter]=useState(';')
   const [showMapping,setShowMapping]=useState(false)
+  const [importWork,setImportWork]=useState('')
   const [preview,setPreview]=useState<Preview|null>(null)
   const [acceptInvalid,setAcceptInvalid]=useState(false)
   const [result,setResult]=useState<Result|null>(null)
@@ -82,7 +83,7 @@ export default function BankAccountsPage(){
       setVersion(v=>v+1)
     }catch(err){setError((err as Error).message)}finally{setWorking(false)}
   }
-  const resetFile=()=>{setFile(null);setBase64('');setPreview(null);setResult(null);setAcceptInvalid(false);setError('');setHeaders([]);setMapping({})}
+  const resetFile=()=>{setImportWork('');setFile(null);setBase64('');setPreview(null);setResult(null);setAcceptInvalid(false);setError('');setHeaders([]);setMapping({})}
 
   const submitBank=async(event:FormEvent)=>{
     event.preventDefault();setError('');setWorking(true)
@@ -111,7 +112,9 @@ export default function BankAccountsPage(){
     }catch(err){setError((err as Error).message)}
     finally{setWorking(false)}
   }
+  const workLabel=(id:number)=>works.data?.find(w=>w.id===id)?.nome || 'Obra #'+id
   const uploadPayload=()=>({
+    obraId:importWork?Number(importWork):undefined,
     empresaId:Number(empresaId), contaBancariaId:Number(bankId), fileName:file?.name||'',
     format:file?.name.split('.').pop()?.toLowerCase(), contentBase64:base64,
     mapping:{ ...Object.fromEntries(Object.entries(mapping).filter(([,v])=>v!=='').map(([k,v])=>[k,Number(v)])),delimiter }
@@ -201,6 +204,12 @@ export default function BankAccountsPage(){
         <div className="bank-card-title"><div><h2>Importar extrato — {selected.nome}</h2><p>Importações não geram baixas automáticas. Lançamentos anteriores ou na data de um saldo manual informado não são somados novamente ao saldo.</p></div><FileUp size={23}/></div>
         <div className="bank-import-grid">
           <Field label="Arquivo OFX ou CSV"><input type="file" accept=".csv,.ofx" onChange={e=>void chooseFile(e.target.files?.[0]||null)}/></Field>
+          <Field label="Obra das novas movimentações">
+            <select disabled={!file||working} value={importWork} onChange={e=>{setImportWork(e.target.value);setPreview(null);setResult(null)}}>
+              <option value="">Definir na conciliação</option>
+              {works.data?.map(w=><option key={w.id} value={w.id}>{w.nome} · #{w.id}</option>)}
+            </select>
+          </Field>
           <div className="bank-import-action"><Button disabled={!base64||working||!selected.ativo} onClick={()=>void doPreview()}>{working?'Processando...':'Conferir prévia'}</Button></div>
         </div>
         {!!file&&<p className="bank-hint">Arquivo selecionado: {file.name} — {(file.size/1024).toFixed(1)} KB.</p>}
@@ -212,6 +221,7 @@ export default function BankAccountsPage(){
         </details>}
         {preview&&<div className="bank-preview" aria-live="polite">
           <h3>Prévia do extrato</h3>
+          {preview.obraId && <p>Destino das novas movimentações: <strong>{workLabel(preview.obraId)}</strong>. A conciliação terá prioridade. Duplicadas permanecem inalteradas.</p>}
           {preview.duplicatedFile&&<div className="bank-message">Este arquivo já foi importado nesta conta.</div>}
           {!!preview.coveredByManualBalance&&<div className="bank-message" role="status">{preview.coveredByManualBalance} movimentação(ões) até {displayDate(preview.manualBalanceDate||'')} já cobertas pelo saldo manual: serão preservadas para conferência, mas não somadas novamente ao caixa.</div>}
           <div className="bank-stats"><span><strong>{preview.total}</strong> linhas</span><span><strong>{preview.importable}</strong> novas</span><span><strong>{preview.duplicates}</strong> duplicadas</span><span><strong>{preview.invalid}</strong> inválidas</span></div>
@@ -234,13 +244,13 @@ export default function BankAccountsPage(){
           <Field label="Descrição"><input placeholder="Buscar no extrato" value={filterDraft.search} onChange={e=>updateFilter('search',e.target.value)}/></Field>
           <div className="bank-filter-actions"><Button type="submit">Aplicar filtros</Button><Button variant="secondary" type="button" onClick={()=>{setPage(0);setFilterDraft(blankFilter());setActiveFilter(blankFilter())}}>Limpar</Button><Button type="button" variant="secondary" disabled={exporting||!transactions.data?.length} onClick={()=>void exportTransactions()}>{exporting?'Exportando...':'Exportar CSV completo'}</Button></div>
         </form>
-        <p>{transactions.data?.length||0} movimentação(ões) nesta página, a partir do registro {page*500+1}. A visão por obra inclui apenas movimentações já atribuídas por conciliação. O CSV exporta todas as páginas dos filtros atuais.</p>
+        <p>{transactions.data?.length||0} movimentação(ões) nesta página, a partir do registro {page*500+1}. O filtro usa a obra do extrato até a primeira conciliação. Depois, usa as obras dos lançamentos conciliados. O CSV exporta todas as páginas dos filtros atuais.</p>
         <div className="bank-filter-actions"><Button variant="secondary" type="button" disabled={page===0||transactions.loading} onClick={()=>setPage(v=>Math.max(0,v-1))}>Página anterior</Button><span aria-live="polite">Página {page+1}</span><Button variant="secondary" type="button" disabled={transactions.loading||(transactions.data?.length||0)<500} onClick={()=>setPage(v=>v+1)}>Próxima página</Button></div>
       </Card>}
       {selected&&tab==='conciliacao'&&<BankReconciliationPanel empresaId={Number(empresaId)} contaBancariaId={selected.id} movements={transactions.data||[]} onChanged={()=>setVersion(v=>v+1)}/>}
       {tab==='auditoria'&&<BankPeriodAuditPanel empresaId={Number(empresaId)} works={works.data||[]} banks={banks.data||[]}/>} 
       {(tab==='extratos'||tab==='conciliacao')&&<div className="bank-history-grid">
-        <Card><h2>Movimentações importadas</h2>{transactions.loading?<Loading/>:transactions.error?<ErrorState error={transactions.error} retry={transactions.reload}/>:!transactions.data?.length?<Empty title="Sem movimentações" description="Importe o primeiro extrato para visualizar seus lançamentos."/>:<div className="bank-table"><table><thead><tr><th>Data</th><th>Descrição</th><th>Valor</th><th>Conciliação</th></tr></thead><tbody>{transactions.data.map(tx=><tr key={tx.id}><td>{displayDate(tx.data)}</td><td>{tx.descricao}</td><td>{money(tx.valor_centavos)}</td><td>{Number(tx.conciliado_centavos||0)>=Math.abs(tx.valor_centavos)?'Conciliado':Number(tx.conciliado_centavos)>0?'Parcial':'Pendente'}</td></tr>)}</tbody></table></div>}</Card>
+        <Card><h2>Movimentações importadas</h2>{transactions.loading?<Loading/>:transactions.error?<ErrorState error={transactions.error} retry={transactions.reload}/>:!transactions.data?.length?<Empty title="Sem movimentações" description="Importe o primeiro extrato para visualizar seus lançamentos."/>:<div className="bank-table"><table><thead><tr><th>Data</th><th>Descrição</th><th>Obra do extrato</th><th>Valor</th><th>Conciliação</th></tr></thead><tbody>{transactions.data.map(tx=><tr key={tx.id}><td>{displayDate(tx.data)}</td><td>{tx.descricao}</td><td>{tx.obra_importacao_id?workLabel(tx.obra_importacao_id):tx.conciliado_centavos?'Ver conciliação':'—'}</td><td>{money(tx.valor_centavos)}</td><td>{Number(tx.conciliado_centavos||0)>=Math.abs(tx.valor_centavos)?'Conciliado':Number(tx.conciliado_centavos)>0?'Parcial':'Pendente'}</td></tr>)}</tbody></table></div>}</Card>
         {tab==='extratos'&&<Card><h2>Histórico de importações</h2>{imports.loading?<Loading/>:imports.error?<ErrorState error={imports.error} retry={imports.reload}/>:!imports.data?.length?<Empty title="Nenhuma importação" description="O histórico será exibido após a confirmação do primeiro extrato."/>:<div className="bank-table"><table><thead><tr><th>Arquivo</th><th>Novas</th><th>Duplicadas</th></tr></thead><tbody>{imports.data.map(x=><tr key={x.id}><td>{x.nome_arquivo}</td><td>{x.importadas}</td><td>{x.duplicadas}</td></tr>)}</tbody></table></div>}</Card>}
       </div>}
     </>}
