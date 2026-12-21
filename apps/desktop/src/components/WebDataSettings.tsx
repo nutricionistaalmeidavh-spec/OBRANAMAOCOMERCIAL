@@ -1,0 +1,74 @@
+import { useEffect, useState } from 'react'
+import { Button, Card, Confirm } from './ui'
+
+type Issue = { table:string; key:string; reason:string; from:'web'|'desktop' }
+type Conflict = { id:number; table:string; title:string; localDeleted:boolean; remoteDeleted:boolean; local:Record<string,unknown>|null; remote:Record<string,unknown>|null }
+export type WebDataState = {
+  enabled:boolean; running:boolean; progress:{label:string;done:number|null;total:number|null}|null; lastError:string|null
+  mode:'desktop'|'mirror'|'bidirectional'; pending:number; conflicts:Conflict[]; issues:Issue[]
+  lastSyncAt?:string|null; backupPath?:string|null; verification?:{ok:boolean;at:string;records:number;tables:Array<{table:string;local:number;remote:number;missingRemote:string[];missingLocal:string[];different:string[]}>}|null
+}
+type Api = { state():Promise<WebDataState>; start():Promise<WebDataState>; run():Promise<WebDataState>; verify():Promise<WebDataState>; setMode(mode:string):Promise<WebDataState>; resolve(id:number,choice:string):Promise<unknown>; onStateChanged(listener:(state:any)=>void):()=>void }
+const api = ():Api|undefined => (window.fluxoDre as any)?.webData
+
+const LABELS:Record<string,string> = { contas:'Conta', pagamentos_conta:'Pagamento', funcionarios:'Funcionário', cargos:'Cargo', obras:'Obra', empresas:'Empresa', clientes:'Cliente', fornecedores:'Fornecedor', documentos:'Documento', arquivos:'Arquivo', rdos:'Diário de obra', medicoes:'Medição', folhas_pagamento:'Folha', folha_lancamentos:'Lançamento da folha', pontos_mensais:'Ficha de ponto', ponto_marcacoes:'Marcação de ponto', itens_orcamentarios:'Item do orçamento', tarefas_obra:'Tarefa', contratos_obra:'Contrato', pedidos_compra:'Pedido de compra', notas_recebidas:'Nota recebida', movimentacoes_estoque:'Movimento de estoque' }
+const label = (table:string) => LABELS[table] || table.replaceAll('_', ' ')
+const field = (name:string) => name.replace(/_centavos$/, '').replace(/_id$/, '').replaceAll('_', ' ')
+const value = (name:string, content:unknown) => content === null || content === undefined || content === '' ? '—' : name.endsWith('_centavos') ? (Number(content) / 100).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }) : String(content)
+const when = (stamp?:string|null) => stamp ? new Date(stamp).toLocaleString('pt-BR') : 'ainda não'
+
+export default function WebDataSettings() {
+  const [state, setState] = useState<WebDataState|null>(null)
+  const [error, setError] = useState('')
+  const [confirm, setConfirm] = useState<'start'|'open'|null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    const service = api()
+    if (!service) return
+    let active = true
+    service.state().then(next => { if (active) setState(next) }).catch(reason => { if (active) setError(reason.message) })
+    const off = service.onStateChanged(next => { if (active) setState(old => next.progressOnly ? (old ? { ...old, running:next.running, progress:next.progress } : old) : next) })
+    return () => { active = false; off() }
+  }, [])
+  if (!api() || !state) return error ? <Card><p role="alert">{error}</p></Card> : null
+  const run = async (task:() => Promise<unknown>) => {
+    setBusy(true); setError('')
+    try { await task(); setState(await api()!.state()) } catch (reason) { setError((reason as Error).message); setState(await api()!.state().catch(() => state)) } finally { setBusy(false) }
+  }
+  const working = busy || state.running, progress = state.progress, report = state.verification
+  return <Card>
+    <h3>Obra na Mão Web</h3>
+    {!state.enabled && <>
+      <p>Leva todos os dados deste computador para a web. Antes de enviar, o sistema faz uma cópia de segurança aqui. Nada é apagado deste computador.</p>
+      <Button disabled={working} onClick={() => setConfirm('start')}>Levar os dados para a web</Button>
+    </>}
+    {state.enabled && <>
+      <p><strong>{state.mode === 'bidirectional' ? 'Edição liberada nos dois lados.' : 'Web liberada só para consulta.'}</strong> Última sincronização: {when(state.lastSyncAt)}. {state.pending ? `${state.pending} alterações por enviar.` : 'Nada pendente para enviar.'}</p>
+      <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+        <Button disabled={working} onClick={() => run(() => api()!.run())}>Sincronizar agora</Button>
+        <Button variant="secondary" disabled={working} onClick={() => run(() => api()!.verify())}>Conferir os dados</Button>
+        {state.mode === 'mirror' && <Button variant="secondary" disabled={working || state.conflicts.length > 0} onClick={() => setConfirm('open')}>Liberar edição na web</Button>}
+        {state.mode === 'bidirectional' && <Button variant="secondary" disabled={working} onClick={() => run(() => api()!.setMode('mirror'))}>Voltar a web para só consulta</Button>}
+      </div>
+    </>}
+    {progress && <p role="status">{progress.label}{progress.total ? `: ${progress.done} de ${progress.total}` : '…'}</p>}
+    {(error || state.lastError) && <p role="alert">{error || state.lastError}</p>}
+    {report && (report.ok
+      ? <p>Conferência de {when(report.at)}: {report.records} registros iguais nos dois lados.</p>
+      : <div role="alert"><p>Conferência de {when(report.at)}: há diferenças.</p><ul>{report.tables.map(item => <li key={item.table}>{label(item.table)}: {item.missingRemote.length} faltando na web, {item.missingLocal.length} faltando no Desktop, {item.different.length} com conteúdo diferente</li>)}</ul></div>)}
+    {state.conflicts.length > 0 && <section><h4>Alterados nos dois lados</h4><p>Escolha qual versão vale. Enquanto você não escolher, nada é substituído.</p>
+      {state.conflicts.map(item => <div key={item.id} style={{ borderTop:'1px solid var(--border, #ddd)', padding:'10px 0' }}>
+        <strong>{label(item.table)}: {item.title}</strong>
+        {item.localDeleted && <p>Excluído neste computador e alterado na web.</p>}
+        {item.remoteDeleted && <p>Excluído na web e alterado neste computador.</p>}
+        {Object.keys(item.local || {}).length > 0 && <table><thead><tr><th>Campo</th><th>Desktop</th><th>Web</th></tr></thead><tbody>{Object.keys(item.local || {}).map(name => <tr key={name}><td>{field(name)}</td><td>{value(name, item.local?.[name])}</td><td>{value(name, item.remote?.[name])}</td></tr>)}</tbody></table>}
+        <div style={{ display:'flex', gap:8, marginTop:8 }}>
+          <Button variant="secondary" disabled={working} onClick={() => run(() => api()!.resolve(item.id, 'local'))}>{item.localDeleted ? 'Manter excluído' : 'Usar a do Desktop'}</Button>
+          <Button variant="secondary" disabled={working} onClick={() => run(() => api()!.resolve(item.id, 'remote'))}>{item.remoteDeleted ? 'Excluir aqui também' : 'Usar a da web'}</Button>
+        </div>
+      </div>)}</section>}
+    {state.issues.length > 0 && <details><summary>{state.issues.length} registros aguardando</summary><ul>{state.issues.map(item => <li key={item.from + item.table + item.key}>{label(item.table)} {item.key}: {item.reason}</li>)}</ul></details>}
+    <Confirm open={confirm === 'start'} title="Levar os dados para a web" description="O sistema faz uma cópia de segurança neste computador, envia os dados e confere registro por registro. A web começa só para consulta. Mantenha o computador ligado até terminar." onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void run(() => api()!.start()) }}/>
+    <Confirm open={confirm === 'open'} title="Liberar edição na web" description="Depois de uma nova conferência, a web também poderá criar, alterar e excluir dados. As mudanças chegam a este computador quando ele estiver ligado e com internet." onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void run(() => api()!.setMode('bidirectional')) }}/>
+  </Card>
+}

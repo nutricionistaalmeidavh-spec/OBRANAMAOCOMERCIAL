@@ -1,7 +1,7 @@
 import {executePremiumOperation} from '../cloudflare/premium-operation-service.mjs';
 import {executePremiumDocumentOperation,isPremiumDocumentOperation} from '../cloudflare/premium-document-service.mjs';
 import {exerciseP2} from './premium-p2-fixture';
-import {PremiumTenant, premiumTenantOperation, premiumReadOperation} from '../cloudflare/premium-tenant';
+import {PremiumTenant, premiumTenantOperation, premiumReadOperation, premiumSyncOperation} from '../cloudflare/premium-tenant';
 import {mutateWebAccess} from '../backend/license-service';
 import {durableSqlitePort,initializeTenant} from '../../../packages/domain-core/sqlite-port.mjs';
 import {initializeOperationalSchema} from '../cloudflare/premium-operational-schema.mjs';
@@ -106,6 +106,15 @@ export default {async fetch(request:Request,env:any){
     const input=await request.json();
     const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('browser-fixture'));
     return stub.fetch(new Request('https://qa.internal/browser',{method:'POST',body:JSON.stringify({companyId:'company-browser',input})}));
+  }
+  if(path==='/sync-desktop'&&request.method==='POST'){
+    const input=await request.json() as any;
+    if(input.op==='hello'){const ready=await premiumTenantOperation(env,'company-b','initialize');if(!ready.ok)return ready}
+    return premiumSyncOperation(env,'company-b',input);
+  }
+  if(path==='/sync-web'&&request.method==='POST'){
+    const actions=['view','create','edit','delete','approve'];
+    return premiumReadOperation(env,'company-b',await request.json(),{role:'admin',principal:true,actorId:'web:qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,actions]))});
   }
   if(path==='/license-check')try{return await licenseCheck(env)}catch(error){return json({error:String(error)},500)}
   if(path==='/revoke/company-a'){

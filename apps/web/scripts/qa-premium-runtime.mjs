@@ -4,6 +4,7 @@ import {createServer} from 'node:net';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 const server=createServer();
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -38,6 +39,9 @@ try{
   for(const key of ['crud','revision','idempotency','finance','procurement','contracts','measurement','payroll','time','rdo','bank','nfe','documents','registryImport'])assert.equal(p2[key],true,'P2 '+key);
   assert.ok(p2.receipts>=20);
   console.log('PASS P2: CRUD, revisões, idempotência, financeiro, compras, contratos, medições, RH, ponto, RDO, bancos, NF-e e documentos');
+  const {exerciseSync}=await import('./qa-premium-sync.mjs');
+  await exerciseSync(base,fileURLToPath(new URL('../../desktop/database/migrations',import.meta.url)));
+  console.log('PASS P4: carga inicial, conferência, incremental nos dois sentidos, arquivos, conflito e dono único');
   const result=await call('/exercise/company-a');
   assert.equal(result.companyId,'company-a');
   assert.equal(result.foreignRejected,true);

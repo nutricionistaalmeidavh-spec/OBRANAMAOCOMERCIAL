@@ -1,17 +1,21 @@
 import schema from './premium-schema.generated.json' with {type:'json'};
 const quote=name=>{if(!/^[a-zA-Z_][a-zA-Z_0-9]*$/.test(name))throw Error('Identificador inválido');return '"'+name+'"'};
 const tables=schema.entries.filter(x=>x.type==='table').map(x=>x.name);
-const maxRows=20000,maxBytes=8*1024*1024;
+// A Cloudflare aceita 10 GB por Durable Object. O teto abaixo protege só a memória
+// (128 MB) usada enquanto a cópia de segurança é montada; não limita o banco.
+const maxBytes=64*1024*1024;
 const byteSize=value=>new TextEncoder().encode(JSON.stringify(value)).length;
 const columns=(port,name)=>port.rows('PRAGMA table_info('+quote(name)+')').map(row=>row.name);
 function scalar(value){
   if(value===null||typeof value==='string'||(typeof value==='number'&&Number.isFinite(value)&&(!Number.isInteger(value)||Number.isSafeInteger(value))))return value;
-  throw Error('Tipo SQLite não suportado pelo snapshot piloto; nenhuma cópia parcial será criada.');
+  if(value instanceof ArrayBuffer||ArrayBuffer.isView(value)){const bytes=value instanceof ArrayBuffer?new Uint8Array(value):new Uint8Array(value.buffer,value.byteOffset,value.byteLength);return {$b64:Buffer.from(bytes).toString('base64')}}
+  throw Error('Tipo SQLite não suportado pelo snapshot; nenhuma cópia parcial será criada.');
 }
+const isBlob=value=>!!value&&typeof value==='object'&&typeof value.$b64==='string';
 function insert(port,name,row,allowed){
   const keys=Object.keys(row||{});
   if(keys.length!==allowed.length||!keys.every(key=>allowed.includes(key)))throw Error('Colunas divergentes: '+name);
-  port.run('INSERT INTO '+quote(name)+' ('+keys.map(quote).join(',')+') VALUES ('+keys.map(()=>'?').join(',')+')',...keys.map(key=>scalar(row[key])));
+  port.run('INSERT INTO '+quote(name)+' ('+keys.map(quote).join(',')+') VALUES ('+keys.map(()=>'?').join(',')+')',...keys.map(key=>isBlob(row[key])?Buffer.from(row[key].$b64,'base64'):scalar(row[key])));
 }
 function startSchema(port){
   const existing=new Set(port.rows("SELECT name FROM sqlite_master WHERE type='table'").map(row=>row.name));
@@ -48,29 +52,25 @@ export function captureOperationalSnapshot(port,companyId){
     assertCompany(port,companyId);
     const [meta]=port.rows('SELECT version,hash FROM premium_schema WHERE singleton=1');
     if(meta?.version!==schema.version||meta?.hash!==schema.hash)throw Error('Schema não validado');
-    let remaining=maxRows,bytes=0;
+    let bytes=0;
     const data=tables.map(name=>{
-      const raw=port.rows('SELECT * FROM '+quote(name)+' LIMIT ?',remaining+1);
-      if(raw.length>remaining)throw Error('Limite de linhas do piloto excedido');
-      remaining-=raw.length;
+      const raw=port.rows('SELECT * FROM '+quote(name));
       const rows=raw.map(row=>Object.fromEntries(Object.entries(row).map(([key,value])=>[key,scalar(value)])));
       bytes+=byteSize(rows);
-      if(bytes>maxBytes)throw Error('Limite de bytes do piloto excedido');
+      if(bytes>maxBytes)throw Error('Cópia de segurança excede a memória disponível');
       return {name,rows};
     });
     const sequences=port.rows('SELECT name,seq FROM sqlite_sequence ORDER BY name').filter(row=>tables.includes(row.name));
     const snapshot={format:1,companyId,version:schema.version,hash:schema.hash,tables:data,sequences};
-    if(byteSize(snapshot)>maxBytes)throw Error('Limite de bytes do piloto excedido');
     return snapshot;
   });
 }
 export function restoreEmptyOperationalSnapshot(port,snapshot,companyId){
-  if(!snapshot||snapshot.format!==1||snapshot.companyId!==companyId||snapshot.version!==schema.version||snapshot.hash!==schema.hash||byteSize(snapshot)>maxBytes)throw Error('Snapshot incompatível');
+  if(!snapshot||snapshot.format!==1||snapshot.companyId!==companyId||snapshot.version!==schema.version||snapshot.hash!==schema.hash)throw Error('Snapshot incompatível');
   if(!Array.isArray(snapshot.tables)||snapshot.tables.length!==tables.length||!Array.isArray(snapshot.sequences))throw Error('Manifesto inválido');
   const data=new Map(snapshot.tables.map(item=>[item.name,item.rows]));
   if(data.size!==tables.length||!tables.every(name=>Array.isArray(data.get(name))))throw Error('Manifesto divergente');
   const total=[...data.values()].reduce((sum,rows)=>sum+rows.length,0);
-  if(total>maxRows)throw Error('Limite de linhas excedido');
   return port.transaction(()=>{
     assertCompany(port,companyId);startSchema(port);
     for(const name of tables){

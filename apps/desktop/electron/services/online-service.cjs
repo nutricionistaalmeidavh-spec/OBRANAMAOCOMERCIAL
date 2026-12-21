@@ -296,6 +296,11 @@ class OnlineService {
     return this.request('/api/desktop/web-premium/transport',{deviceToken:this.requireToken(),input})
   }
 
+  /** Sincronização de dados com a web; arquivos grandes precisam de mais tempo. */
+  async tenantSync(input) {
+    return this.request('/api/desktop/web-premium/sync',{deviceToken:this.requireToken(),input},120000)
+  }
+
   async premiumRead(input) {
     if(input?.method!=='GET'||typeof input.path!=='string')throw new Error('Piloto Web somente leitura.')
     return this.request('/api/desktop/web-premium/transport',{deviceToken:this.requireToken(),input})

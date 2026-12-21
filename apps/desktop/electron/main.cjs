@@ -58,6 +58,7 @@ const { OnlineService } = require('./services/online-service.cjs')
 const { CanonicalStorageOnboardingService } = require('./services/canonical-storage-onboarding-service.cjs')
 const { SyncCoordinator } = require('./services/sync-coordinator.cjs')
 const { OperationalSyncDataProvider } = require('./services/lan-sync-data-provider.cjs')
+const { TenantSyncService } = require('./services/tenant-sync-service.cjs')
 
 let mainWindow
 let tray
@@ -70,10 +71,11 @@ async function withSyncStopped(operation, restart = true) {
   connectionMaintenance = true
   try {
     await services.sync.stop()
+    await services.tenantSync.stop()
     return await operation()
   } finally {
     connectionMaintenance = false
-    if (restart && !quitting) services.sync.start()
+    if (restart && !quitting) { services.sync.start(); services.tenantSync.schedule() }
   }
 }
 
@@ -159,7 +161,14 @@ function createServices() {
   const canonicalStorage = new CanonicalStorageOnboardingService({ online, storage, serverDiscovery, lanSetup, refreshCapabilities: () => moduleStorage.refreshCapabilities() })
   const backup = new BackupService({ db, ...paths })
   const migration = new ModuleMigrationService({ database: db, storage, moduleStorage, lanClient: dataAccess.remote, backup, appVersion: app.getVersion() })
+  const tenantSync = new TenantSyncService({
+    database: db, online, backup, product,
+    source: () => syncDataProvider.runtimeState().source,
+    documentsDir: () => files.documentsDir,
+    onStateChanged: state => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('web-data:state-changed', state) }
+  })
   return {
+    tenantSync,
     paths, db, dataAccess, storage, serverDiscovery, serverReconnect, moduleStorage, migration, lanCredentials, lanHost, lanSetup, files, documentRoot, explorer, explorerContext,
     backup, canonicalStorage,
     importer: new ImportService({ db }),
@@ -522,7 +531,9 @@ function registerIpc() {
   ipcMain.handle('universal-import:commit', envelope(async ({token,options})=>{const value=await services.universalImport.commit(token,options);if(options?.area==='estoque')stockChanged();return value}))
   ipcMain.handle('backup:create', envelope(() => services.backup.create()))
   ipcMain.handle('backup:restore', envelope(() => withSyncStopped(async () => {
+    const previousIdentity = services.tenantSync.identity()
     const result = await services.backup.restore()
+    if (result?.restored) services.tenantSync.afterRestore(previousIdentity)
     if (result?.restored) { services.db.db.prepare('DELETE FROM desktop_sync_scope WHERE id=1').run(); try { services.db.db.prepare('DELETE FROM desktop_sync_extra_scopes').run() } catch {} }
     return result
   })))
@@ -581,6 +592,7 @@ function registerIpc() {
     if (!accounts.isolated) throw new Error('Troca de contas indisponível com pasta de dados personalizada.')
     if (!accounts.list().some(account => account.id === id)) throw new Error('Conta não cadastrada.')
     if (id === accounts.selected) return { switched: false }
+    await services.tenantSync.stop()
     await services.sync.stop()
     app.relaunch({ args: [...process.argv.slice(1).filter(arg => !arg.startsWith('--obra-account=')), '--obra-account=' + id] })
     app.quit()
@@ -632,6 +644,12 @@ function registerIpc() {
   ipcMain.handle('online:sync-add-project', envelope(async ({ workId, remoteProjectId }) => { requireSyncAvailable(); const result = await services.sync.addProject({ workId, remoteProjectId }); services.sync.run({ retryNow: true }).catch(() => {}); return result }))
   ipcMain.handle('online:sync-link-field-rdo', envelope(({ date, workId }) => { requireSyncAvailable(); return services.sync.linkFieldRdo(String(date || ''), workId) }))
   ipcMain.handle('online:sync-resolve-local', envelope(({ id, resolution }) => withSyncStopped(() => services.sync.resolveLocalConflict(id, resolution))))
+  ipcMain.handle('web-data:state', envelope(() => services.tenantSync.state()))
+  ipcMain.handle('web-data:start', envelope(() => { requireSyncAvailable(); return services.tenantSync.start() }))
+  ipcMain.handle('web-data:run', envelope(() => { requireSyncAvailable(); return services.tenantSync.run() }))
+  ipcMain.handle('web-data:verify', envelope(() => { requireSyncAvailable(); return services.tenantSync.verify() }))
+  ipcMain.handle('web-data:mode', envelope(({ mode }) => { requireSyncAvailable(); return services.tenantSync.setMode(mode) }))
+  ipcMain.handle('web-data:resolve', envelope(({ id, choice }) => { requireSyncAvailable(); return services.tenantSync.resolve(id, choice) }))
   ipcMain.handle('online:sync-pull', envelope(({ sinceRevision }) => services.online.syncPull(sinceRevision)))
   ipcMain.handle('online:sync-push', envelope(({ changes }) => services.online.syncPush(changes)))
   ipcMain.handle('online:mobile-summary', envelope(({ summary }) => services.online.publishMobileSummary(summary)))
@@ -684,6 +702,7 @@ app.whenReady().then(async () => {
     await refreshModuleCapabilitiesSafe()
     await createWindow()
     services.sync.start()
+    services.tenantSync.schedule()
   }
   catch (error) { console.error(error); mainWindow = new BrowserWindow({ icon: trayIcon(), width: 900, height: 650, backgroundColor: '#f3f5f8' }); await mainWindow.loadURL(fallbackPage('Não foi possível abrir o Obra na Mão.', error.stack)) }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else showMainWindow() })
@@ -694,7 +713,7 @@ app.on('before-quit', (event) => {
   if (quitting || !services) return
   event.preventDefault()
   quitting = true
-  Promise.allSettled([services.sync.stop(), services.scanner.dispose(), services.lanHost.stop()]).finally(() => { destroyTray(); services.db.close(); app.quit() })
+  Promise.allSettled([services.sync.stop(), services.tenantSync.stop(), services.scanner.dispose(), services.lanHost.stop()]).finally(() => { destroyTray(); services.db.close(); app.quit() })
 })
 process.on('uncaughtException', (error) => { console.error(error); dialog.showErrorBox('Erro inesperado', error.message) })
 process.on('unhandledRejection', (error) => console.error(error))

@@ -41,6 +41,14 @@ jobs:
         run: npm run qa:admin-parity
       - name: Validate D1 migrations locally
         run: npx wrangler d1 migrations apply obra-na-mao-comercial --local --config wrangler.jsonc
+      - name: Install Desktop and LAN dependencies for the sync end-to-end test
+        working-directory: .
+        run: |
+          npm --prefix apps/lan-server ci --workspaces=false --ignore-scripts --no-audit --no-fund
+          cd apps/desktop && npm install --workspaces=false --ignore-scripts --no-audit --no-fund && npm rebuild better-sqlite3
+      - name: Test shared tenant sync engine
+        working-directory: .
+        run: node --test packages/domain-core/tenant-sync.test.mjs
       - name: Test premium workerd runtime and R2 locally
         run: npm run qa:premium:runtime
       - name: Test critical web flows

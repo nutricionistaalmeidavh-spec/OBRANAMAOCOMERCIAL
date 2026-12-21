@@ -1,5 +1,6 @@
 import {captureOperationalSnapshot,restoreEmptyOperationalSnapshot} from './premium-operational-schema.mjs';
-const maxFile=16*1024*1024,maxFiles=40,maxFileTotal=64*1024*1024,maxSnapshot=8*1024*1024;
+// 25 MiB por arquivo é o limite que o Desktop já aplica. R2 não limita quantidade nem total.
+const maxFile=25*1024*1024,maxManifest=4*1024*1024,partBytes=4*1024*1024,maxParts=64;
 const retainedBackups=30;
 const tenant=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(id))throw Error('Empresa inválida');return 'premium/'+id+'/'};
 const validSha=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
@@ -20,38 +21,87 @@ export async function stagePremiumFile(bucket,companyId,bytes,objectId){
   // The business transaction must persist these exact metadata values. Uncommitted objects are harmless orphans.
   return {caminho:key,hash,tamanho:bytes.byteLength};
 }
+// O conteúdo foi conferido na gravação e nunca é sobrescrito: o inventário basta
+// para a cópia diária, sem baixar todos os arquivos da empresa todo dia.
+async function fileInventory(bucket,companyId){
+  const found=new Map();let cursor;
+  do{
+    const page=await bucket.list({prefix:tenant(companyId)+'files/',include:['customMetadata'],limit:1000,cursor});
+    for(const object of page.objects)found.set(object.key,object);
+    cursor=page.truncated?page.cursor:undefined;
+  }while(cursor);
+  return found;
+}
 async function verifyFiles(bucket,snapshot){
   const rows=snapshot.tables.find(table=>table.name==='arquivos')?.rows;
-  if(!Array.isArray(rows)||rows.length>maxFiles||rows.reduce((sum,row)=>sum+Number(row.tamanho),0)>maxFileTotal)throw Error('Manifesto de arquivos acima do limite do piloto');
-  for(const row of rows){
+  if(!Array.isArray(rows))throw Error('Manifesto de arquivos ausente');
+  const pending=rows.filter(row=>!String(row.caminho).startsWith('missing://file/'));
+  if(!pending.length)return;
+  const inventory=await fileInventory(bucket,snapshot.companyId);
+  for(const row of pending){
     if(!premiumFileKeyMatches(snapshot.companyId,row.hash,row.caminho)||!Number.isSafeInteger(row.tamanho)||row.tamanho<0||row.tamanho>maxFile)throw Error('Arquivo ainda não vinculado ao armazenamento R2');
-    const object=await bucket.get(row.caminho);
-    if(!object||object.size!==row.tamanho||await digest(await object.arrayBuffer())!==row.hash)throw Error('Arquivo R2 ausente ou checksum divergente');
+    const object=inventory.get(row.caminho);
+    if(!object||object.size!==row.tamanho||object.customMetadata?.sha256!==row.hash)throw Error('Arquivo R2 ausente ou checksum divergente');
   }
+}
+const partKey=(companyId,id,index)=>tenant(companyId)+'backup-parts/'+id+'/'+String(index).padStart(3,'0')+'.json';
+/** Divide as linhas em blocos de ~4 MiB; cada bloco é [[tabela, linhas], ...]. */
+function splitSnapshot(snapshot){
+  const texts=[];let current=[],size=0;
+  const flush=()=>{if(current.length){texts.push('['+current.map(([name,rows])=>'['+JSON.stringify(name)+',['+rows.join(',')+']]').join(',')+']');current=[];size=0}};
+  for(const {name,rows} of snapshot.tables)for(const row of rows){
+    const text=JSON.stringify(row);
+    if(size&&size+text.length>partBytes)flush();
+    if(!current.length||current.at(-1)[0]!==name)current.push([name,[]]);
+    current.at(-1)[1].push(text);size+=text.length;
+  }
+  flush();
+  if(texts.length>maxParts)throw Error('Cópia de segurança com partes demais');
+  return texts;
+}
+async function putVerified(bucket,key,data,companyId,sha256){
+  await bucket.put(key,data,{customMetadata:{companyId,sha256},httpMetadata:{contentType:'application/json'}});
+  const verified=await bucket.get(key);
+  if(!verified||verified.size!==data.byteLength||await digest(await verified.arrayBuffer())!==sha256)throw Error('Backup recém gravado não passou na verificação');
 }
 export async function writePremiumBackup(port,bucket,companyId,stamp=new Date()){
   const snapshot=captureOperationalSnapshot(port,companyId);
   await verifyFiles(bucket,snapshot);
-  const data=new TextEncoder().encode(JSON.stringify(snapshot));
-  if(data.byteLength>maxSnapshot)throw Error('Snapshot excede limite');
-  const sha256=await digest(data),id=stamp.toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomUUID();
-  await bucket.put(tenant(companyId)+'backups/'+id+'.json',data,{customMetadata:{companyId,sha256},httpMetadata:{contentType:'application/json'}});
-  const key=tenant(companyId)+'backups/'+id+'.json';
-  const verified=await bucket.get(key);
-  if(!verified||verified.size!==data.byteLength||await digest(await verified.arrayBuffer())!==sha256)throw Error('Backup recém gravado não passou na verificação');
+  const id=stamp.toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomUUID();
+  const parts=[];let bytes=0;
+  for(const [index,text] of splitSnapshot(snapshot).entries()){
+    const data=new TextEncoder().encode(text),sha256=await digest(data),key=partKey(companyId,id,index);
+    await putVerified(bucket,key,data,companyId,sha256);
+    parts.push({key,sha256,bytes:data.byteLength});bytes+=data.byteLength;
+  }
+  const {tables,...header}=snapshot;
+  const manifest=new TextEncoder().encode(JSON.stringify({...header,format:2,tableNames:tables.map(table=>table.name),parts}));
+  const sha256=await digest(manifest),key=tenant(companyId)+'backups/'+id+'.json';
+  await putVerified(bucket,key,manifest,companyId,sha256);
   // Only after the new manifest was read back and verified. File objects are never deleted.
   let retentionPending=false;
   try{await retainPremiumBackups(bucket,companyId,key)}catch{retentionPending=true}
-  return {id,sha256,bytes:data.byteLength,schemaVersion:snapshot.version,retentionPending};
+  return {id,sha256,bytes:bytes+manifest.byteLength,parts:parts.length,schemaVersion:snapshot.version,retentionPending};
 }
 export async function readVerifiedPremiumBackup(bucket,companyId,id){
   if(typeof id!=='string'||!/^[A-Za-z0-9_-]{20,120}$/.test(id))throw Error('Identificador inválido');
   const object=await bucket.get(tenant(companyId)+'backups/'+id+'.json');
-  if(!object||object.size>maxSnapshot||object.customMetadata?.companyId!==companyId)throw Error('Backup ausente ou divergente');
+  if(!object||object.size>maxManifest*2||object.customMetadata?.companyId!==companyId)throw Error('Backup ausente ou divergente');
   const data=await object.arrayBuffer();
   if(!validSha(object.customMetadata?.sha256)||await digest(data)!==object.customMetadata.sha256)throw Error('Checksum do backup divergente');
-  const snapshot=JSON.parse(new TextDecoder().decode(data));
+  let snapshot=JSON.parse(new TextDecoder().decode(data));
   if(snapshot.companyId!==companyId)throw Error('Backup de outra empresa');
+  if(snapshot.format===2){
+    const {parts,tableNames,...header}=snapshot,rows=new Map(tableNames.map(name=>[name,[]]));
+    if(!Array.isArray(parts)||parts.length>maxParts)throw Error('Partes do backup inválidas');
+    for(const [index,part] of parts.entries()){
+      if(part.key!==partKey(companyId,id,index)||!validSha(part.sha256))throw Error('Parte do backup divergente');
+      const stored=await bucket.get(part.key),bytes=stored&&await stored.arrayBuffer();
+      if(!bytes||bytes.byteLength!==part.bytes||await digest(bytes)!==part.sha256)throw Error('Parte do backup ausente ou corrompida');
+      for(const [name,items] of JSON.parse(new TextDecoder().decode(bytes))){if(!rows.has(name))throw Error('Tabela desconhecida no backup');for(const item of items)rows.get(name).push(item)}
+    }
+    snapshot={...header,format:1,tables:tableNames.map(name=>({name,rows:rows.get(name)}))};
+  }
   await verifyFiles(bucket,snapshot);return snapshot;
 }
 export async function restorePremiumBackupToEmpty(port,bucket,companyId,id){
@@ -70,6 +120,11 @@ export async function retainPremiumBackups(bucket,companyId,newKey){
   if(entries.some(row=>!row.key.startsWith(prefix)||!/^[A-Za-z0-9_-]{20,120}\.json$/.test(row.key.slice(prefix.length))||row.customMetadata?.companyId!==companyId||!validSha(row.customMetadata?.sha256)))throw Error('Inventário contém objetos não reconhecidos');
   const older=entries.filter(row=>row.key!==newKey).sort((a,b)=>a.key.localeCompare(b.key));
   const remove=older.slice(0,entries.length-retainedBackups);
-  if(remove.length)await bucket.delete(remove.map(row=>row.key));
+  for(const row of remove){
+    const id=row.key.slice(prefix.length,-5),stored=await bucket.list({prefix:tenant(companyId)+'backup-parts/'+id+'/',limit:maxParts});
+    // Manifesto primeiro: uma interrupção deixa partes órfãs, nunca um backup listado sem partes.
+    await bucket.delete([row.key]);
+    if(stored.objects.length)await bucket.delete(stored.objects.map(part=>part.key));
+  }
   return remove.length;
 }
