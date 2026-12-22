@@ -1,4 +1,4 @@
-export function createPlanningServiceClass({planningCurve}) {
+export function createPlanningServiceClass({planningCurve,planningCash}) {
 return class PlanningService {
   constructor({ repository }) {
     if (!repository?.connection || !repository?.get) throw new Error('Repositório LAN inválido para Planejamento.')
@@ -30,7 +30,8 @@ return class PlanningService {
 
     const fronts = this.db.prepare(`
       SELECT f.id,f.nome,
-        COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) orcado_centavos
+        COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) orcado_centavos,
+        COALESCE((SELECT SUM(c.valor_centavos) FROM contas c WHERE c.obra_id=f.obra_id AND c.frente_id=f.id AND c.tipo='pagar' AND c.deleted_at IS NULL AND c.status!='cancelado'),0) realizado_centavos
       FROM frentes_obra f
       LEFT JOIN itens_orcamentarios i ON i.frente_id=f.id AND i.obra_id=f.obra_id AND i.deleted_at IS NULL
       WHERE f.obra_id=? AND f.deleted_at IS NULL
@@ -40,13 +41,15 @@ return class PlanningService {
       id: front.id,
       nome: front.nome,
       orcado_centavos: Number(front.orcado_centavos || 0),
-      realizado_centavos: 0
+      realizado_centavos: Number(front.realizado_centavos || 0)
     }))
+
+    const accounts = this.db.prepare("SELECT tipo, competencia, SUM(valor_centavos) valor FROM contas WHERE obra_id=? AND deleted_at IS NULL AND status!='cancelado' GROUP BY tipo, competencia ORDER BY competencia").all(id)
 
     return {
       budget_centavos: Number(budget || 0),
       curve,
-      cash: [],
+      cash: planningCash(accounts),
       fronts
     }
   }

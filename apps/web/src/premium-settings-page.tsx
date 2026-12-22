@@ -1,5 +1,5 @@
 import * as React from 'react';
-import {Cloud,DatabaseBackup,FolderOpen,HardHat,Monitor} from 'lucide-react';
+import {Cloud,DatabaseBackup,FolderOpen,HardHat,Monitor,RotateCcw} from 'lucide-react';
 import {Button,Card,PageHeader} from '../../desktop/src/components/ui';
 import TeamAccessSettings from '../../desktop/src/components/TeamAccessSettings';
 import type {PremiumContractClient} from './premium-contract-client';
@@ -8,13 +8,14 @@ type Row=Record<string,any>;
 const moment=(value?:string|null)=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'ainda não ocorreu';
 function Group({title,description,children}:{title:string;description:string;children:React.ReactNode}){return <section className="settings-group"><div className="settings-group-heading"><div><h2>{title}</h2><p>{description}</p></div></div><div className="settings-group-grid">{children}</div></section>}
 export function PremiumSettingsPage({client,portal}:{client:PremiumContractClient;portal:PremiumPortal}){
- const [status,setStatus]=React.useState<Row|null>(null),[info,setInfo]=React.useState<Row|null>(null),[backup,setBackup]=React.useState<Row|null>(null),[message,setMessage]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
+ const [status,setStatus]=React.useState<Row|null>(null),[info,setInfo]=React.useState<Row|null>(null),[backup,setBackup]=React.useState<Row|null>(null),[copies,setCopies]=React.useState<Row[]>([]),[copy,setCopy]=React.useState(''),[typed,setTyped]=React.useState(''),[message,setMessage]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
  const load=React.useCallback(async()=>{
-  const results=await Promise.allSettled([client.status().then(setStatus),portal.settings().then(setInfo),portal.health().then((data:Row)=>setBackup(data.backup||{}))]);
+  const results=await Promise.allSettled([client.status().then(setStatus),portal.settings().then(setInfo),portal.health().then((data:Row)=>setBackup(data.backup||{})),portal.backups().then((data:Row)=>setCopies(data.backups||[]))]);
   const failed=results.find(item=>item.status==='rejected') as PromiseRejectedResult|undefined;setError(failed?String(failed.reason?.message||failed.reason):'');
  },[client,portal]);
  React.useEffect(()=>{void load()},[load]);
  const createBackup=async()=>{setBusy(true);setMessage('Criando cópia de segurança…');setError('');try{await portal.backup();await load();setMessage('Cópia de segurança criada.')}catch(e){setMessage('');setError((e as Error).message)}finally{setBusy(false)}};
+ const restore=async()=>{setBusy(true);setMessage('Restaurando. Não feche esta página…');setError('');try{const result=await portal.restore(copy);setCopy('');setTyped('');await load();setMessage('Dados restaurados: '+result.changed+' registro(s) voltaram e '+result.removed+' foram removidos. A situação anterior ficou guardada em uma nova cópia.')}catch(e){setMessage('');setError((e as Error).message)}finally{setBusy(false)}};
  const editing=status?.writeEnabled!==false;
  return <>
   <PageHeader title="Configurações" description="Dados, equipe, cópias de segurança e preferências da versão web."/>
@@ -25,6 +26,9 @@ export function PremiumSettingsPage({client,portal}:{client:PremiumContractClien
   <Group title="Equipe e acessos" description="O mesmo cadastro de colaboradores, permissões e computadores usado no Desktop."><TeamAccessSettings onMessage={text=>{setMessage(text)}}/></Group>
   <Group title="Arquivos e proteção" description="Onde ficam os documentos e as cópias de segurança.">
    <Card className="setting-card setting-card-compact"><DatabaseBackup size={21}/><div className="setting-card-copy"><h3>Cópia de segurança</h3><p>Automática, uma vez por dia. Última: {moment(backup?.lastSuccessAt)}.</p>{backup?.lastFailureAt&&(!backup.lastSuccessAt||backup.lastFailureAt>backup.lastSuccessAt)&&<p role="alert">A última tentativa falhou em {moment(backup.lastFailureAt)}. O sistema tenta de novo sozinho.</p>}</div><Button disabled={busy} onClick={()=>void createBackup()}>Criar cópia agora</Button></Card>
+   <Card className="setting-card setting-card-compact"><RotateCcw size={21}/><div className="setting-card-copy"><h3>Voltar a uma cópia</h3><p>Todos os dados da empresa voltam à data escolhida, na web e no Desktop. Antes, o sistema guarda a situação atual.</p>
+    <label className="field"><span>Cópia</span><select aria-label="Cópia de segurança" value={copy} disabled={busy} onChange={e=>{setCopy(e.target.value);setTyped('')}}><option value="">Escolha a cópia</option>{copies.map(item=><option key={item.id} value={item.id}>{moment(item.createdAt)}</option>)}</select></label>
+    {copy&&<label className="field"><span>Digite RESTAURAR para confirmar</span><input value={typed} disabled={busy} onChange={e=>setTyped(e.target.value)}/></label>}</div><Button variant="secondary" disabled={busy||!copy||typed!=='RESTAURAR'} onClick={()=>void restore()}>Restaurar dados</Button></Card>
    <Card className="setting-card setting-card-compact"><FolderOpen size={21}/><div className="setting-card-copy"><h3>Documentos</h3><p>Guardados na nuvem, separados por empresa e obra. Cada arquivo pode ter até 25 MB.</p></div></Card>
   </Group>
   <Group title="Preferências" description="Definições gerais do sistema.">

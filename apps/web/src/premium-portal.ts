@@ -11,6 +11,8 @@ export function premiumPortal(projectId:string,fetchImpl:typeof fetch=(...args)=
   settings,
   health:()=>call('GET','/api/v1/web-premium/health'),
   backup:()=>call('POST','/api/v1/web-premium/backup',{}),
+  backups:()=>call('GET','/api/v1/web-premium/backups'),
+  restore:(backupId:string)=>call('POST','/api/v1/web-premium/restore',{backupId}),
   online:{
    session:settings,
    memberEmployees:async()=>(await settings()).employees,

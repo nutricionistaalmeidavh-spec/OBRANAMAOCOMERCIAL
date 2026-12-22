@@ -1,6 +1,6 @@
 import { LanRepository } from '../../lan-server/src/repository.mjs';
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 // Build-time only: use the real LAN migration engine, never replay ALTER/DROP on workerd.
 const db=new LanRepository({filename:':memory:'});
@@ -25,7 +25,10 @@ try {
     if(!ready.length)throw Error('Dependência cíclica entre seeds LAN');
     for(const seed of ready){ordered.push(seed);remaining.delete(seed.table)}
   }
-  const schema={version:result.version,entries,seeds:ordered};
+  // Empresas já criadas sobem de versão com as mesmas migrações do servidor. 52 foi a primeira versão da web.
+  const folder=fileURLToPath(new URL('../../lan-server/migrations',import.meta.url));
+  const upgrades=readdirSync(folder).filter(name=>/^\d+.*\.sql$/.test(name)&&parseInt(name,10)>52).sort().map(name=>({version:parseInt(name,10),sql:readFileSync(folder+'/'+name,'utf8')}));
+  const schema={version:result.version,entries,seeds:ordered,upgrades};
   schema.hash=createHash('sha256').update(JSON.stringify({version:result.version,entries})).digest('hex');
   writeFileSync(new URL('../cloudflare/premium-schema.generated.json',import.meta.url),JSON.stringify(schema,null,2)+'\n');
   console.log('Schema LAN validado:',schema.version,entries.length,schema.hash);

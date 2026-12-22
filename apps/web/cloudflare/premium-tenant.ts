@@ -1,6 +1,6 @@
 import { durableSqlitePort, initializeTenant } from '../../../packages/domain-core/sqlite-port.mjs';
-import { initializeOperationalSchema } from './premium-operational-schema.mjs';
-import { writePremiumBackup, restorePremiumBackupToEmpty } from './premium-backup.mjs';
+import { initializeOperationalSchema ,ensureOperationalSchema} from './premium-operational-schema.mjs';
+import { writePremiumBackup, restorePremiumBackupToEmpty ,listPremiumBackups,restorePremiumBackupOver} from './premium-backup.mjs';
 import { effectiveWebAccess } from '../backend/web-premium-entitlement';
 import {executePremiumSync,premiumSyncInfo,PremiumSyncError} from './premium-sync-service.mjs';
 import {isPremiumDocumentOperation,executePremiumDocumentOperation} from './premium-document-service.mjs';
@@ -22,6 +22,7 @@ async function currentlyAuthorized(env:Env,companyId:string){
 }
 /** Internal-only namespace. Only the authenticated Worker may obtain a stub. */
 export class PremiumTenant {
+  private schemaReady=false;
   constructor(private state:State,private env:Env={}){}
   private port(){return durableSqlitePort(this.state.storage)}
   private companyId(){
@@ -61,7 +62,7 @@ export class PremiumTenant {
   }
   async fetch(request:Request){
     const path=new URL(request.url).pathname;
-    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/data','/sync','/info'].includes(path))return json({error:'not_found'},404);
+    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/data','/sync','/info','/backups','/restore'].includes(path))return json({error:'not_found'},404);
     const body=await request.json().catch(()=>null) as {companyId?:unknown;backupId?:unknown;input?:unknown;scope?:unknown}|null;
     if(!validCompany(body?.companyId))return json({error:'invalid_company'},400);
     const companyId=body.companyId;
@@ -82,6 +83,14 @@ export class PremiumTenant {
         finally{await this.state.storage.deleteAll()}
       }
       if(this.companyId()!==companyId)return json({error:'tenant_mismatch'},403);
+      // Versão nova publicada: a empresa sobe de versão antes da primeira operação.
+      if(!this.schemaReady){ensureOperationalSchema(this.port());this.schemaReady=true}
+      if(path==='/backups')return json({backups:this.env.FILES?await listPremiumBackups(this.env.FILES,companyId):[]});
+      if(path==='/restore'){
+        if(!this.env.FILES||typeof body.backupId!=='string')return json({error:'Escolha uma cópia de segurança.'},400);
+        try{return json(await restorePremiumBackupOver(this.port(),this.env.FILES,companyId,body.backupId))}
+        catch(error){return json({error:error instanceof Error&&!/SQLITE|constraint/i.test(error.message)?error.message:'Não foi possível restaurar. Nada foi alterado.'},409)}
+      }
       if(path==='/info')return json(premiumSyncInfo(this.port()));
       if(path==='/sync'){
         if(!this.env.FILES)return json({error:'premium_storage_unavailable'},503);
@@ -118,7 +127,7 @@ export async function provisionPremiumTenant(env:Env,companyId:string){
   if(!validCompany(companyId))return json({error:'invalid_company'},400);
   return premiumTenantOperation(env,companyId,'initialize');
 }
-export async function premiumTenantOperation(env:Env,companyId:string,operation:'initialize'|'backup'|'health'|'restore-check'|'info',backupId?:string){
+export async function premiumTenantOperation(env:Env,companyId:string,operation:'initialize'|'backup'|'health'|'restore-check'|'info'|'backups'|'restore',backupId?:string){
   if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.PREMIUM_TENANTS)return json({error:'premium_pilot_disabled'},503);
   if(!validCompany(companyId))return json({error:'invalid_company'},400);
   const name=operation==='restore-check'?'restore:'+companyId+':'+crypto.randomUUID():'company:'+companyId;

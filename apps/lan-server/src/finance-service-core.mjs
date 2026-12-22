@@ -143,7 +143,10 @@ return class FinanceService {
       if (!reasons.length && Number(work.percentual_fisico) < 100) reasons.push('acompanhar progresso')
       return { ...work, motivo: reasons.join(' | '), nivel: reasons.some(reason => /vencido|acima/.test(reason)) ? 'critico' : 'atencao' }
     })
-    const measured = 0
+    const measured = Number(this.db.prepare(`
+      SELECT COALESCE(SUM(m.valor_liquido_centavos),0) total FROM medicoes m JOIN obras o ON o.id=m.obra_id
+      WHERE m.deleted_at IS NULL AND m.status!='cancelada'${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}
+    `).get(companyParams).total)
     return {
       ...sums,
       resultado: Number(sums.receitas) - Number(sums.despesas),

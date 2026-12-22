@@ -61,6 +61,23 @@ export async function exerciseSync(base,migrationsDir){
     service.resolve(conflict.id,'local');await service.running;
     assert.equal((await web('GET','/api/v1/contas/2')).valor_centavos,888);
     const end=await service.verify();assert.equal(end.verification.ok,true,JSON.stringify(end.verification.tables));assert.equal(end.pending,0);
+    // Restauração na nuvem: volta os dados e o Desktop recebe a volta como alteração comum.
+    const ops=async(op,id='')=>{const res=await fetch(base+'/ops/'+op+'/company-b'+(id?'?backupId='+id:''),{signal:AbortSignal.timeout(120000)}),data=await res.json();if(!res.ok)throw Error(data.error);return data};
+    const saved=(await ops('backup')).backup.id;
+    assert.ok((await ops('backups')).backups.some(item=>item.id===saved));
+    const wrong=await web('GET','/api/v1/contas/3');
+    await web('PUT','/api/v1/contas/3',{expectedRevision:wrong.revision,data:{...wrong,descricao:'Alterada por engano'}});
+    const extra=await web('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Criado por engano'});
+    await service.run();
+    assert.equal(db.db.prepare('SELECT descricao d FROM contas WHERE id=3').get().d,'Alterada por engano');
+    const restored=await ops('restore',saved);assert.ok(restored.changed>=1&&restored.removed>=1&&restored.safetyBackupId);
+    assert.equal((await web('GET','/api/v1/contas/3')).descricao,wrong.descricao);
+    await assert.rejects(web('GET','/api/v1/fornecedores/'+extra.id));
+    await service.run();
+    assert.equal(db.db.prepare('SELECT descricao d FROM contas WHERE id=3').get().d,wrong.descricao);
+    assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Criado por engano'").get().n,0);
+    const after=await service.verify();assert.equal(after.verification.ok,true,JSON.stringify(after.verification.tables));
+    console.log('PASS restauração da nuvem:',restored.changed,'alterados,',restored.removed,'removidos');
     // Outro computador não pode misturar uma base diferente.
     await assert.rejects(post('/sync-desktop',{op:'hello',client:'outro-computador'}),/Outro computador/);
   }finally{await service.stop();db.close();await rm(folder,{recursive:true,force:true})}

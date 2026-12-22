@@ -339,6 +339,26 @@ function paymentStatus(account, paid) {
 }
 
 
+const RECEIVABLE_OPEN = new Set(['pendente','vencido'])
+/**
+ * Conta a receber gerada por uma medição ou contrato. Regra única do Desktop, do servidor e da web:
+ * - editar sem informar a empresa mantém a conta existente e atualiza os valores;
+ * - deixar de ser cobrável cancela a conta só se ela ainda não tem recebimento;
+ * - a situação respeita os recebimentos já lançados.
+ */
+function syncLinkedReceivable({ existing = null, conta = null, billable, settled = false, values, paid = 0, save }) {
+  if (!billable) {
+    if (existing && RECEIVABLE_OPEN.has(existing.status) && !(paid > 0)) return save({ id:Number(existing.id), status:'cancelado' })
+    return existing
+  }
+  if (!existing && !conta?.empresa_id) return null
+  const informed = conta?.empresa_id ? conta : {}
+  const status = settled ? 'recebido'
+    : paid > 0 ? paymentStatus({ tipo:'receber', valor_centavos:values.valor_centavos }, paid)
+    : existing && RECEIVABLE_OPEN.has(existing.status) ? existing.status : 'pendente'
+  return save({ ...informed, tipo:'receber', ...values, descricao:informed.descricao || existing?.descricao || values.descricao, status, ...(existing ? { id:Number(existing.id) } : {}) })
+}
+
 const PAYROLL_IMPORT_DEFINITIONS = Object.freeze([
   { field:'salario_centavos', key:'remuneracao.salario', tipo:'salario', descricao:'Salário', natureza:'credito', quinzena:1 },
   { field:'vale_adiantamento_centavos', key:'remuneracao.vale_adiantamento', tipo:'vale_adiantamento', descricao:'Vale / adiantamento', natureza:'credito', quinzena:2 },
@@ -388,7 +408,7 @@ function createPayrollImportEngine(adapter) {
     if (companies.length !== 1) throw new Error('Selecione uma empresa específica antes de importar a planilha.')
     return Number(companies[0].id)
   }
-  const employeePool = empresaId => db.prepare("SELECT * FROM funcionarios WHERE deleted_at IS NULL AND status='ativo' AND empresa_id=? ORDER BY nome COLLATE NOCASE,id").all(empresaId)
+  const employeePool = empresaId => db.prepare("SELECT * FROM funcionarios WHERE deleted_at IS NULL AND LOWER(TRIM(COALESCE(status,'')))='ativo' AND empresa_id=? ORDER BY nome COLLATE NOCASE,id").all(empresaId)
   const resolveEmployee = (row, empresaId) => {
     const employees = employeePool(empresaId)
     const cpf = String(row?.cpf || '').replace(/\D/g,'')
@@ -951,5 +971,6 @@ module.exports = {
   planningCash,
   rdoChildRows,
   rdoOccurrenceTask,
-  paymentStatus
+  paymentStatus,
+  syncLinkedReceivable
 }

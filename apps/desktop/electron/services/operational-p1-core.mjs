@@ -87,7 +87,7 @@ export class OperationalP1Core {
     const obraId=payload.obraId?requireWork(payload.obraId):null
     const empresaId=payload.empresaId?Number(payload.empresaId):null
     if(empresaId!==null&&(!Number.isSafeInteger(empresaId)||empresaId<=0))throw new Error('Empresa inválida.')
-    const conditions=["e.deleted_at IS NULL","e.status='ativo'"]
+    const conditions=["e.deleted_at IS NULL","LOWER(TRIM(COALESCE(e.status,'')))='ativo'"]
     const args=[]
     if(obraId){conditions.push('e.obra_atual_id=?');args.push(obraId)}
     if(empresaId){conditions.push('e.empresa_id=?');args.push(empresaId)}

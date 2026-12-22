@@ -121,16 +121,28 @@ class TenantSyncService {
       client.setInfo({ replaces: null })
     }
     if (hello.mode !== 'desktop') client.setInfo({ mode: hello.mode })
+    this.remoteVersion = hello.schemaVersion || null
     return hello
   }
   /** Envia e recebe até não restar nada que possa avançar. */
   async cycle() {
-    const client = this.client, issues = new Map()
+    const client = this.client, issues = new Map(), layout = JSON.stringify(client.layout())
+    for (const { table, columns } of client.gainedColumns()) {
+      let after = null
+      do { const page = await this.call('columns', { table, columns, after }); client.adoptColumns(table, page.items); after = page.next } while (after)
+    }
+    if (JSON.stringify(client.info.layout) !== layout) client.setInfo({ layout: JSON.parse(layout) })
+    let refresh = !!client.info.remoteVersion && !!this.remoteVersion && client.info.remoteVersion !== this.remoteVersion
     for (let round = 0; round < 5; round++) {
       issues.clear()
       const sent = await this.push(issues), received = await this.pull(issues)
-      if (!sent && !received) break
+      if (sent || received) continue
+      if (!refresh) break
+      // A web foi atualizada: reenvia só os registros que ela ainda não tem completos.
+      refresh = false
+      for (const table of TABLES) { const result = await this.compareTable(table); if (result) client.requeue(table, result.different) }
     }
+    if (this.remoteVersion && !refresh) client.setInfo({ remoteVersion: this.remoteVersion })
     client.setInfo({ issues: [...issues.values()].slice(0, 100), lastSyncAt: new Date().toISOString() })
   }
   async push(issues) {
@@ -140,7 +152,7 @@ class TenantSyncService {
     for (;;) {
       const batch = client.collect({ skip, files: this.uploaded || {} })
       if (!batch.changes.length) { for (const hold of batch.holds) if (!hold.partial) issues.set(hold.id, { table: hold.table, key: hold.localKey, reason: hold.reason, from: 'desktop' }); break }
-      const { results } = await this.call('push', { changes: batch.changes.map(TenantSyncClient.wire) })
+      const { results } = await this.call('push', { since: client.since(), changes: batch.changes.map(TenantSyncClient.wire) })
       const outcome = client.acknowledge(batch.changes, results)
       sent += outcome.progress
       for (const item of outcome.stuck) { skip.add(item.id); issues.set(item.id, { table: item.table, key: item.localKey, reason: item.reason, from: 'desktop' }) }
@@ -167,7 +179,7 @@ class TenantSyncService {
       if (!Object.keys(files).length) continue
       const batch = client.collect({ files, skip, tables: ['arquivos'] })
       if (!batch.changes.length) break
-      const { results } = await this.call('push', { changes: batch.changes.map(TenantSyncClient.wire) })
+      const { results } = await this.call('push', { since: client.since(), changes: batch.changes.map(TenantSyncClient.wire) })
       const outcome = client.acknowledge(batch.changes, results)
       sent += outcome.progress
       for (const item of outcome.stuck) { skip.add(item.id); issues.set(item.id, { table: item.table, key: item.localKey, reason: item.reason, from: 'desktop' }) }
@@ -214,17 +226,22 @@ class TenantSyncService {
     fs.writeFileSync(target + '.part', bytes); fs.renameSync(target + '.part', target)
     return { caminho: target, nome_armazenado: name }
   }
+  async compareTable(table) {
+    const client = this.client
+    if (!this.database.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table)) return null
+    const items = []
+    let after = null, columns = []
+    do { const page = await this.call('manifest', { table, after, columns: client.manifestColumns(table) }); items.push(...page.items); columns = page.columns; after = page.next } while (after)
+    return client.compare(table, items, columns)
+  }
   /** Conferência: compara cada registro dos dois lados pelo conteúdo. */
   async compare() {
     const client = this.client, tables = []
     let head = null, records = 0
     for (const [index, table] of TABLES.entries()) {
       this.step('Conferindo os dados', index, TABLES.length)
-      if (!this.database.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table)) continue
-      const items = []
-      let after = null, columns = []
-      do { const page = await this.call('manifest', { table, after, columns: client.manifestColumns(table) }); items.push(...page.items); columns = page.columns; after = page.next } while (after)
-      const result = client.compare(table, items, columns)
+      const result = await this.compareTable(table)
+      if (!result) continue
       records += result.local
       if (result.missingRemote.length || result.missingLocal.length || result.different.length) tables.push({ ...result, missingRemote: result.missingRemote.slice(0, 20), missingLocal: result.missingLocal.slice(0, 20), different: result.different.slice(0, 20) })
     }

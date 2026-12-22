@@ -15,8 +15,8 @@ import {createTimeServiceClass} from '../../lan-server/src/time-service-core.mjs
 import {createProcurementServiceClass} from '../../lan-server/src/procurement-service-core.mjs';
 import {createFieldRdoCatalogClass} from '../../lan-server/src/field-rdo-catalog-core.mjs';
 import {createRdoMaterialConsumptionClass} from '../../lan-server/src/rdo-material-consumption-core.mjs';
-import {ContractsService} from '../../lan-server/src/contracts-service.mjs';
-import {MeasurementService} from '../../lan-server/src/measurement-service.mjs';
+import {createContractsServiceClass} from '../../lan-server/src/contracts-service-core.mjs';
+import {createMeasurementServiceClass} from '../../lan-server/src/measurement-service-core.mjs';
 import {CompensationPolicyService} from '../../lan-server/src/compensation-policy-service.mjs';
 import bankModule from '../../lan-server/src/bank-finance.cjs';
 import locationBatch from '../../lan-server/src/location-batch.cjs';
@@ -29,7 +29,13 @@ const FinanceService=createFinanceServiceClass(domainCore),PlanningService=creat
 const FieldService=createFieldServiceClass(domainCore),PayrollService=createPayrollServiceClass(domainCore),TimeService=createTimeServiceClass(domainCore);
 const ProcurementService=createProcurementServiceClass(domainCore,xml=>parseNfeXml(xml,SaxesParser));
 const FieldRdoCatalog=createFieldRdoCatalogClass(domainCore),RdoMaterialConsumption=createRdoMaterialConsumptionClass(domainCore,FieldRdoCatalog);
+const ContractsService=createContractsServiceClass(domainCore),MeasurementService=createMeasurementServiceClass(domainCore);
 const {BankFinanceService}=bankModule;
+/** Edição escolhida no Desktop e guardada na sincronização; decide se contrato gera conta a receber. */
+const storedEdition=db=>{
+  if(!db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='tenant_sync_meta'").get())return null;
+  try{return JSON.parse(db.prepare('SELECT info FROM tenant_sync_meta WHERE singleton=1').get()?.info||'{}').edition||null}catch{return null}
+};
 export class PremiumOperationError extends Error{constructor(message,status=400,code='invalid_operation'){super(message);this.status=status;this.code=code}}
 const fail=(message,status=400,code='invalid_operation')=>{throw new PremiumOperationError(message,status,code)};
 const isRecord=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -207,6 +213,7 @@ function executeService(op,scope,repo,db){
   if(s.attach)return method(op.id,pos(body.documento_id));
   if(s.catalog){const work=repo.get('obras',pos(op.query.obra_id));if(!work||work.deleted_at)fail('Obra não encontrada',404);return method({companyId:work.empresa_id,workId:work.id})}
   if(s.bodyKey){const result=method(s.bodyKey==='competencia'?body[s.bodyKey]:pos(body[s.bodyKey]));return s.wrapOk?{ok:result}:result}
+  if(s.service==='contracts'&&s.fn!=='addendum')body.edition=storedEdition(db)||body.edition||'construtora';
   if(s.injectId)body.id=op.id;
   if(s.injectActor)body.actorId=actor;
   if(s.actor)return method(body,actor);
@@ -224,6 +231,17 @@ function executeGeneric(op,repo){
   const row=repo.get(op.table,op.id);
   if(!row||row.deleted_at)fail('Registro não encontrado',404);
   if(op.method==='PUT')return v.update(op.table,op.id,op.revision,op.body.data);
+  if(op.method==='DELETE'&&op.table==='etapas_obra'){
+    // O Desktop exclui a etapa de verdade e recusa quando há vínculos; a web faz igual.
+    for(const {name} of repo.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all())
+      for(const link of repo.db.prepare('PRAGMA foreign_key_list("'+name+'")').all()){
+        if(link.table!=='etapas_obra'||['SET NULL','CASCADE'].includes(String(link.on_delete).toUpperCase()))continue;
+        if(repo.db.prepare('SELECT 1 AS ok FROM "'+name+'" WHERE "'+link.from+'"=? LIMIT 1').get(op.id))fail('Esta etapa tem registros vinculados e não pode ser excluída.',409,'linked_records');
+      }
+    v.remove(op.table,op.id,op.revision);
+    repo.db.prepare('DELETE FROM etapas_obra WHERE id=?').run(op.id);
+    return {ok:true};
+  }
   if(op.method==='DELETE'){if(!v.remove(op.table,op.id,op.revision))fail('Registro não encontrado',404);return {ok:true}}
   fail('Método não suportado',405);
 }

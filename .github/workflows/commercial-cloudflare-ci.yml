@@ -49,6 +49,8 @@ jobs:
       - name: Test shared tenant sync engine
         working-directory: .
         run: node --test packages/domain-core/tenant-sync.test.mjs
+      - name: Compare business rules between Desktop and web
+        run: npm run qa:premium:parity
       - name: Test premium workerd runtime and R2 locally
         run: npm run qa:premium:runtime
       - name: Test critical web flows

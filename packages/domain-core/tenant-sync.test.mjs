@@ -34,7 +34,7 @@ function pair() {
       const files = Object.fromEntries(client.pendingFiles(1000).map(f => [String(f.id), { caminho: 'premium/x/' + f.id, hash: f.hash }]))
       const batch = client.collect({ files, skip })
       if (!batch.changes.length) { stuck = [...stuck, ...batch.holds.filter(h => !h.partial)]; break }
-      const out = client.acknowledge(batch.changes, server.applyPush(cp, { client: client.clientId(), changes: batch.changes.map(TenantSyncClient.wire) }).results)
+      const out = client.acknowledge(batch.changes, server.applyPush(cp, { client: client.clientId(), since: client.since(), changes: batch.changes.map(TenantSyncClient.wire) }).results)
       for (const s of out.stuck) { skip.add(s.id); stuck.push(s) }
       if (out.progress && out.stuck.length === 0) skip.clear()
     }
@@ -180,6 +180,66 @@ test('registro do celular conferido na web volta conferido para o Desktop', () =
   const local = one(p.local, 'SELECT * FROM field_inbox')
   assert.equal(local.status, 'applied'); assert.equal(JSON.parse(local.payload_json).funcionarioId, person)
 })
+const pays = (db, bill, value, date) => { run(db, 'INSERT INTO pagamentos_conta(conta_id,valor_centavos,data) VALUES(?,?,?)', bill, value, date); const t = one(db, 'SELECT SUM(valor_centavos) v FROM pagamentos_conta WHERE conta_id=?', bill).v, total = one(db, 'SELECT valor_centavos v FROM contas WHERE id=?', bill).v; db.prepare('UPDATE contas SET status=?,data_efetiva=? WHERE id=?').run(t < total ? 'parcialmente_pago' : 'pago', date, bill) }
+const paid = db => one(db, 'SELECT COALESCE(SUM(valor_centavos),0) v FROM pagamentos_conta').v
+test('toda referência entre tabelas sincronizadas tem destino sincronizado', () => {
+  const p = pair(), known = new Set(clientModule.TABLES)
+  for (const db of [p.local, p.cloud]) for (const table of known) for (const ref of db.prepare(`PRAGMA foreign_key_list("${table}")`).all()) assert.ok(known.has(ref.table), table + '.' + ref.from + ' -> ' + ref.table)
+})
+test('consumo de material do diário de obra migra', () => {
+  const p = pair(), s = seed(p.local), rdo = run(p.local, "INSERT INTO rdos(obra_id,data) VALUES(?,'2026-12-01')", s.work)
+  const move = run(p.local, "INSERT INTO movimentacoes_estoque(obra_id,tipo,descricao,unidade,quantidade,data) VALUES(?,'entrada','Cimento','sc',2,'2026-12-01')", s.work)
+  run(p.local, "INSERT INTO rdo_material_requisicoes(request_id,rdo_id,revisao,payload_hash) VALUES('r1',?,1,'h')", rdo)
+  run(p.local, "INSERT INTO rdo_material_efeitos(rdo_id,request_id,movimentacao_id,descricao,unidade,delta_quantidade) VALUES(?,'r1',?,'Cimento','sc',2)", rdo, move)
+  assert.deepEqual(p.sync().stuck, []); assert.deepEqual(p.verify(), [])
+  assert.equal(one(p.cloud, 'SELECT COUNT(*) n FROM rdo_material_efeitos').n, 1)
+})
+for (const choice of ['remote', 'local']) test('mesma conta paga nos dois lados pergunta antes de somar: ' + choice, () => {
+  const p = pair(), s = seed(p.local); p.sync()
+  pays(p.local, s.bill, 6000, '2026-12-22'); pays(p.cloud, s.bill, 6000, '2026-12-23'); p.sync()
+  assert.equal(paid(p.cloud), 10000)
+  const list = p.client.conflicts(); assert.deepEqual(list.map(c => [c.kind, c.table, c.title]), [['overlap', 'pagamentos_conta', 'Cimento']])
+  p.client.resolve(list[0].id, choice); p.sync(); p.sync()
+  assert.deepEqual([paid(p.local), paid(p.cloud)], choice === 'remote' ? [10000, 10000] : [16000, 16000])
+  assert.equal(p.client.conflicts().length, 0); assert.deepEqual(p.verify(), [])
+  assert.equal(one(p.local, 'SELECT status v FROM contas').v, 'pago')
+})
+test('baixas parciais diferentes nos dois lados se somam e quitam a conta sozinhas', () => {
+  const p = pair(), s = seed(p.local); p.sync()
+  pays(p.local, s.bill, 2000, '2026-12-22'); pays(p.cloud, s.bill, 4000, '2026-12-23')
+  assert.equal(one(p.local, 'SELECT status v FROM contas').v, 'parcialmente_pago'); p.sync(); p.sync()
+  assert.equal(p.client.conflicts().length, 0); assert.deepEqual([paid(p.local), paid(p.cloud)], [10000, 10000])
+  for (const db of [p.local, p.cloud]) assert.deepEqual({ ...one(db, 'SELECT status,data_efetiva FROM contas') }, { status: 'pago', data_efetiva: '2026-12-23' })
+  assert.deepEqual(p.verify(), [])
+})
+test('pagar a mais só no Desktop não vira pergunta', () => {
+  const p = pair(), s = seed(p.local); p.sync(); pays(p.local, s.bill, 9000, '2026-12-22'); p.sync()
+  assert.equal(p.client.conflicts().length, 0); assert.equal(paid(p.cloud), 13000)
+})
+test('salário pago nos dois lados: desfazer o do Desktop desfaz também a baixa da folha', () => {
+  const p = pair(), s = seed(p.local)
+  const sheet = run(p.local, "INSERT INTO folhas_pagamento(empresa_id,competencia) VALUES(?,'2026-12')", s.company)
+  const bill = run(p.local, "INSERT INTO contas(tipo,empresa_id,descricao,competencia,vencimento,valor_centavos) VALUES('pagar',?,'Folha 2026-12','2026-12','2026-12-05',600000)", s.company); p.sync()
+  const salary = (db, date) => {
+    const has = db.prepare('PRAGMA table_info(pagamentos_funcionario)').all().some(c => c.name === 'empresa_id')
+    const id = run(db, `INSERT INTO pagamentos_funcionario(${has ? 'empresa_id,' : ''}folha_id,funcionario_id,competencia,quinzena,valor_centavos,data,status) VALUES(${has ? s.company + ',' : ''}?,?,'2026-12',1,300000,?,'pago')`, sheet, s.person, date)
+    run(db, 'INSERT INTO pagamentos_conta(conta_id,valor_centavos,data,observacoes) VALUES(?,300000,?,?)', bill, date, 'RH pagamento funcionário #' + id)
+  }
+  salary(p.local, '2026-12-22'); salary(p.cloud, '2026-12-23'); p.sync(); p.sync()
+  assert.equal(one(p.cloud, 'SELECT COUNT(*) n FROM pagamentos_funcionario').n, 1)
+  const [c] = p.client.conflicts(); assert.deepEqual([c.table, c.title], ['pagamentos_funcionario', 'Maria'])
+  p.client.resolve(c.id, 'remote'); p.sync(); p.sync()
+  for (const db of [p.local, p.cloud]) { assert.equal(one(db, 'SELECT COUNT(*) n FROM pagamentos_funcionario').n, 1); assert.equal(one(db, 'SELECT SUM(valor_centavos) v FROM pagamentos_conta WHERE conta_id=?', bill).v, 300000) }
+  assert.deepEqual(p.verify(), [])
+})
+test('saídas de estoque nos dois lados não deixam saldo negativo sem avisar', () => {
+  const p = pair(), s = seed(p.local), move = (db, tipo, qty) => run(db, "INSERT INTO movimentacoes_estoque(obra_id,tipo,descricao,unidade,quantidade,data) VALUES(?,?,'Cimento','sc',?,'2026-12-02')", s.work, tipo, qty)
+  move(p.local, 'entrada', 10); p.sync(); move(p.local, 'saida', 8); move(p.cloud, 'saida', 8); p.sync()
+  const [c] = p.client.conflicts(); assert.deepEqual([c.kind, c.table], ['overlap', 'movimentacoes_estoque'])
+  p.client.resolve(c.id, 'remote'); p.sync(); assert.deepEqual(p.verify(), [])
+  assert.equal(one(p.cloud, "SELECT SUM(CASE tipo WHEN 'entrada' THEN quantidade ELSE -quantidade END) v FROM movimentacoes_estoque").v, 2)
+  move(p.local, 'saida', 1); move(p.cloud, 'saida', 1); p.sync(); assert.equal(p.client.conflicts().length, 0)
+})
 test('regras do banco continuam ativas depois de sincronizar', () => {
   const p = pair(); seed(p.local); p.sync()
   const names = db => db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name NOT LIKE 'tenant_sync_%'").get().n
@@ -190,4 +250,15 @@ test('conferência acusa diferença gravada por fora', () => {
   const p = pair(), s = seed(p.local); p.sync()
   p.cloud.exec('UPDATE tenant_sync_meta SET applying=1'); p.cloud.prepare('UPDATE contas SET valor_centavos=1 WHERE id=?').run(s.bill); p.cloud.exec('UPDATE tenant_sync_meta SET applying=0')
   assert.deepEqual(p.verify().map(r => [r.table, r.different]), [['contas', [String(s.bill)]]])
+})
+test('colunas novas: a web atualizada recebe os valores e o Desktop atualizado não apaga os da web', () => {
+  const p = pair(), s = seed(p.local); p.client.setInfo({ layout: p.client.layout() }); p.sync()
+  p.cloud.exec("ALTER TABLE obras ADD COLUMN regiao TEXT; UPDATE obras SET regiao='Sul'"); p.sync()
+  p.local.exec('ALTER TABLE obras ADD COLUMN regiao TEXT')
+  const cp = nodeSqlitePort(p.cloud), client = new TenantSyncClient({ port: nodeSqlitePort(p.local), uuid })
+  assert.deepEqual(client.gainedColumns(), [{ table: 'obras', columns: ['regiao'] }])
+  client.adoptColumns('obras', server.columnValues(cp, { table: 'obras', columns: ['regiao'] }).items)
+  assert.equal(one(p.local, 'SELECT regiao r FROM obras WHERE id=?', s.work).r, 'Sul')
+  assert.equal(client.pendingCount(), 0)
+  client.requeue('obras', [s.work]); assert.equal(client.collect().changes.length, 1)
 })

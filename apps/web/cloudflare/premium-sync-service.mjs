@@ -10,7 +10,8 @@ const sha=value=>createHash('sha256').update(value).digest('hex');
 export function premiumSyncInfo(port){
   const meta=core.syncMeta(port);
   if(!meta)return {mode:'desktop'};
-  return {mode:meta.info.mode||'desktop',edition:meta.info.edition||null,epoch:meta.uid,seq:meta.seq,verifiedAt:meta.info.verifiedAt||null,lastSyncAt:meta.info.lastSyncAt||null};
+  const [schema]=port.rows("SELECT name FROM sqlite_master WHERE type='table' AND name='premium_schema'").length?port.rows('SELECT version FROM premium_schema WHERE singleton=1'):[];
+  return {schemaVersion:schema?.version||null,mode:meta.info.mode||'desktop',edition:meta.info.edition||null,epoch:meta.uid,seq:meta.seq,verifiedAt:meta.info.verifiedAt||null,lastSyncAt:meta.info.lastSyncAt||null};
 }
 const assertOwner=(port,client)=>{
   const info=core.syncMeta(port)?.info||{};
@@ -63,11 +64,12 @@ export async function executePremiumSync(port,bucket,companyId,input){
       if(key.startsWith('missing://file/'))continue;
       if(!premiumFileKeyMatches(companyId,change.row?.hash,key)||!(await bucket.head(key)))fail('Envie o arquivo antes do cadastro dele.',409,'file_required');
     }
-    const result=server.applyPush(port,{client,changes:input.changes});
+    const result=server.applyPush(port,{client,changes:input.changes,since:Number.isSafeInteger(input.since)&&input.since>=0?input.since:0});
     core.setInfo(port,{lastSyncAt:new Date().toISOString(),verifiedAt:null});
     return result;
   }
   if(input.op==='pull')return server.pull(port,{since:Number(input.since),limit:input.limit});
+  if(input.op==='columns')return server.columnValues(port,input);
   if(input.op==='manifest')return server.manifest(port,input);
   if(input.op==='verified'){
     // O Desktop conferiu registro a registro. Uma mudança posterior invalida a conferência.

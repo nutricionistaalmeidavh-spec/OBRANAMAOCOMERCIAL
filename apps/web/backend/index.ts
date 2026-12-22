@@ -302,6 +302,22 @@ export const handler=router({
     if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
     return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'backup');
   }],
+  'GET /api/v1/web-premium/backups':[...secured,async(ctx)=>{
+    const scope=await premiumBrowserContext(ctx.user!,String(runtimeRequest()?.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
+    return premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'backups');
+  }],
+  'POST /api/v1/web-premium/restore':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
+    const backupId=String(asRecord(ctx.body).backupId||'');
+    if(!/^[A-Za-z0-9_-]{20,120}$/.test(backupId))return error('Escolha uma cópia de segurança.',400);
+    const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'restore',backupId);
+    if(response.ok)await audit(scope.member,ctx.user!,'web_backup_restored',{backupId});
+    return response;
+  }],
   'POST /api/v1/web-premium/restore-check':[...secured,async(ctx)=>{
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);

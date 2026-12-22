@@ -139,8 +139,8 @@ export default {async fetch(request:Request,env:any){
     const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('p2-fixture'));
     return stub.fetch(new Request('https://qa.internal/p2',{method:'POST',body:JSON.stringify({companyId:'company-p2'})}));
   }
-  const op=path.match(/^\/ops\/(backup|health|restore-check)\/(company-[ab])$/);
-  if(op)return premiumTenantOperation(env,op[2],op[1] as 'backup'|'health'|'restore-check',new URL(request.url).searchParams.get('backupId')||undefined);
+  const op=path.match(/^\/ops\/(backup|backups|restore|health|restore-check)\/(company-[ab])$/);
+  if(op)return premiumTenantOperation(env,op[2],op[1] as 'backup'|'backups'|'restore'|'health'|'restore-check',new URL(request.url).searchParams.get('backupId')||undefined);
   const match=path.match(/^\/(initialize|exercise)\/(company-[ab])$/);
   if(!match)return json({error:'not_found'},404);
   const companyId=match[2],namespace=match[1]==='initialize'?env.PREMIUM_TENANTS:env.QA_TENANTS;

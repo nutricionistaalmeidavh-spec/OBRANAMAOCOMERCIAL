@@ -181,9 +181,11 @@ return class PayrollService {
       editavel: 1,
       status: 'pendente'
     }
+    const confirmed = this.db.prepare("SELECT id FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND quinzena=? AND status='pago'").get(employee.id, payload.competencia, data.quinzena)
+    if (confirmed) throw new Error('Esta quinzena já está paga; não é permitido criar ou editar variáveis.')
     if (data.id) {
       const current = this.repository.get('folha_lancamentos', data.id)
-      if (!current || Number(current.empresa_id) !== Number(employee.empresa_id) || !current.editavel || current.status === 'pago') {
+      if (!current || Number(current.empresa_id) !== Number(employee.empresa_id) || !current.editavel || current.status === 'pago' || Number(current.funcionario_id) !== Number(employee.id) || Number(current.folha_id) !== Number(sheet.id)) {
         throw new Error('Este lançamento não pode ser alterado.')
       }
     }
@@ -272,7 +274,7 @@ return class PayrollService {
     const empresaId = Number(payload.empresa_id) || null
     const obraId = Number(payload.obra_id) || null
 
-    const employeeWhere = ["deleted_at IS NULL", "status='ativo'"]
+    const employeeWhere = ["deleted_at IS NULL", "LOWER(TRIM(COALESCE(status,'')))='ativo'"]
     const employeeParams = []
     if (empresaId) { employeeWhere.push('empresa_id=?'); employeeParams.push(empresaId) }
     if (obraId) { employeeWhere.push('obra_atual_id=?'); employeeParams.push(obraId) }

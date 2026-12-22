@@ -13,7 +13,8 @@ class TenantSyncClient {
     core.ensureChangeTracking(this.port, this.uuid())
     this.port.run('CREATE TABLE IF NOT EXISTS tenant_sync_map (tbl TEXT NOT NULL, local_key TEXT NOT NULL, variant INTEGER NOT NULL DEFAULT 0, remote_key TEXT NOT NULL, remote_seq INTEGER NOT NULL DEFAULT 0, synced_seq INTEGER NOT NULL DEFAULT 0, sent_hash TEXT, PRIMARY KEY(tbl,local_key,variant), UNIQUE(tbl,remote_key))')
     this.port.run('CREATE TABLE IF NOT EXISTS tenant_sync_inbox (tbl TEXT NOT NULL, remote_key TEXT NOT NULL, seq INTEGER NOT NULL, row_json TEXT, reason TEXT, PRIMARY KEY(tbl,remote_key))')
-    this.port.run('CREATE TABLE IF NOT EXISTS tenant_sync_conflicts (id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, local_key TEXT NOT NULL, variant INTEGER NOT NULL DEFAULT 0, remote_key TEXT NOT NULL, remote_seq INTEGER NOT NULL, remote_row TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(tbl,local_key,variant))')
+    this.port.run('CREATE TABLE IF NOT EXISTS tenant_sync_force (tbl TEXT NOT NULL, local_key TEXT NOT NULL, PRIMARY KEY(tbl,local_key))')
+    this.port.run('CREATE TABLE IF NOT EXISTS tenant_sync_conflicts (id INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, local_key TEXT NOT NULL, variant INTEGER NOT NULL DEFAULT 0, remote_key TEXT NOT NULL, remote_seq INTEGER NOT NULL, remote_row TEXT, kind TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(tbl,local_key,variant))')
   }
   get info() { return syncMeta(this.port)?.info || {} }
   setInfo(patch) { return core.setInfo(this.port, patch) }
@@ -49,7 +50,7 @@ class TenantSyncClient {
   /** Linha local -> linha da nuvem. `partial` indica vínculo opcional ainda não enviado. */
   toRemote(table, row, variant, files = {}) {
     const meta = tableMeta(this.port, table), out = {}
-    let partial = false
+    let partial = false, waiting = false
     const company = COMPANY_TABLES.has(table) ? this.companyOf(table, row, variant) : Number(row.empresa_id) || null
     if (COMPANY_TABLES.has(table) && !company) return { hold: 'Defina a empresa deste cadastro no Desktop.' }
     for (const column of meta.columns) {
@@ -76,9 +77,10 @@ class TenantSyncClient {
     for (const [column, rules] of Object.entries(TEXT_REFS[table] || {})) for (const rule of rules) if (out[column] !== null && out[column] !== undefined) out[column] = rule.each(out[column], id => {
       const linked = this.map(rule.target, id, this.refVariant(rule.target, rule.self ? Number(row.id) : company))
       if (linked) return Number(linked.remote_key)
-      if (tableMeta(this.port, rule.target) && refExists(this.port, rule.target, id)) partial = true
+      if (tableMeta(this.port, rule.target) && refExists(this.port, rule.target, id)) { partial = true; if (rule.required) waiting = true }
       return id
     })
+    if (waiting) return { hold: 'Aguardando o pagamento que originou esta baixa.' }
     if (COMPANY_TABLES.has(table)) { const mapped = this.map('empresas', company); if (!mapped) return { hold: 'Aguardando o envio da empresa.' }; out.empresa_id = Number(mapped.remote_key) }
     if (table === 'arquivos') { const file = files[String(row.id)]; if (!file) return { hold: 'Aguardando o envio do arquivo.' }; out.caminho = file.caminho; out.hash = file.hash ?? out.hash; out.tamanho = file.tamanho ?? out.tamanho }
     return { row: out, partial }
@@ -130,7 +132,8 @@ class TenantSyncClient {
           if (translated.hold) { holds.push({ id, table, localKey: item.key, reason: translated.hold }); continue }
           const hash = digest(JSON.stringify(translated.row))
           if (translated.partial && item.sent_hash === hash) { holds.push({ id, table, localKey: item.key, reason: 'Vínculo ainda não enviado.', partial: true }); continue }
-          const change = { ...base, op: 'upsert', preferredKey: meta.byId ? item.key : null, row: translated.row, partial: translated.partial, hash }
+          const force = this.port.rows('SELECT 1 AS ok FROM tenant_sync_force WHERE tbl=? AND local_key=?', table, item.key).length > 0
+          const change = { ...base, op: 'upsert', ...(force ? { force } : {}), preferredKey: meta.byId ? item.key : null, row: translated.row, partial: translated.partial, hash }
           bytes += JSON.stringify(change.row).length
           upserts.push(change)
           if (upserts.length >= MAX_ROWS || bytes >= MAX_BYTES) return { changes: upserts, deletes, holds, full: true }
@@ -142,7 +145,7 @@ class TenantSyncClient {
     deletes.sort((a, b) => ORDER.get(b.table) - ORDER.get(a.table))
     return { changes: deletes.slice(0, MAX_ROWS), deletes: [], holds, full: false }
   }
-  static wire(change) { return { table: change.table, localKey: change.localKey, variant: change.variant, key: change.key, base: change.base, op: change.op, ...(change.op === 'upsert' ? { row: change.row, preferredKey: change.preferredKey } : {}) } }
+  static wire(change) { return { table: change.table, localKey: change.localKey, variant: change.variant, key: change.key, base: change.base, op: change.op, ...(change.op === 'upsert' ? { row: change.row, preferredKey: change.preferredKey, ...(change.force ? { force: true } : {}) } : {}) } }
   /** Registra a resposta da nuvem. Devolve quantas linhas avançaram e as que ficaram paradas. */
   acknowledge(changes, results) {
     const stuck = []
@@ -151,6 +154,7 @@ class TenantSyncClient {
       const result = results[index] || { status: 'rejected', reason: 'Sem resposta.' }
       if (result.status === 'ok') {
         progress++
+        if (change.force) this.port.run('DELETE FROM tenant_sync_force WHERE tbl=? AND local_key=?', change.table, change.localKey)
         if (change.op === 'delete') this.port.run('DELETE FROM tenant_sync_map WHERE tbl=? AND local_key=? AND variant=?', change.table, change.localKey, change.variant)
         // Envio parcial continua pendente até o vínculo opcional existir na nuvem.
         else this.link(change.table, change.localKey, change.variant, result.key, result.seq, change.partial ? change.capturedSeq - 1 : change.capturedSeq, change.hash)
@@ -158,6 +162,9 @@ class TenantSyncClient {
         progress++
         this.link(change.table, change.localKey, change.variant, result.key, result.seq, change.capturedSeq - 1)
         if (!sameContent(change.table, change.row, result.row)) this.conflict(change.table, change.localKey, change.variant, result.key, result.seq, result.row)
+      } else if (result.status === 'overlap') {
+        progress++
+        this.conflict(change.table, change.localKey, change.variant, result.key, result.seq, result.row, 'overlap')
       } else if (result.status === 'conflict') {
         progress++
         this.conflict(change.table, change.localKey, change.variant, result.key, result.seq, result.row)
@@ -165,8 +172,8 @@ class TenantSyncClient {
     }))
     return { progress, stuck }
   }
-  conflict(table, localKey, variant, remoteKey, seq, row) {
-    this.port.run('INSERT INTO tenant_sync_conflicts(tbl,local_key,variant,remote_key,remote_seq,remote_row) VALUES(?,?,?,?,?,?) ON CONFLICT(tbl,local_key,variant) DO UPDATE SET remote_key=excluded.remote_key,remote_seq=excluded.remote_seq,remote_row=excluded.remote_row', table, String(localKey), variant, String(remoteKey), Number(seq), row ? JSON.stringify(row) : null)
+  conflict(table, localKey, variant, remoteKey, seq, row, kind = 'edit') {
+    this.port.run('INSERT INTO tenant_sync_conflicts(tbl,local_key,variant,remote_key,remote_seq,remote_row,kind) VALUES(?,?,?,?,?,?,?) ON CONFLICT(tbl,local_key,variant) DO UPDATE SET kind=excluded.kind, remote_key=excluded.remote_key,remote_seq=excluded.remote_seq,remote_row=excluded.remote_row', table, String(localKey), variant, String(remoteKey), Number(seq), row ? JSON.stringify(row) : null, kind)
   }
 
   /** Guarda o que veio da web e avança o cursor na mesma transação. */
@@ -178,9 +185,12 @@ class TenantSyncClient {
         if (mapped && Number(mapped.remote_seq) >= change.seq) continue
         this.port.run('INSERT INTO tenant_sync_inbox(tbl,remote_key,seq,row_json,reason) VALUES(?,?,?,?,NULL) ON CONFLICT(tbl,remote_key) DO UPDATE SET seq=excluded.seq,row_json=excluded.row_json,reason=NULL', change.table, change.key, change.seq, change.deleted ? null : JSON.stringify(change.row))
       }
-      this.setInfo({ cursor })
+      // `seen` só avança quando não há lançamento local por enviar: é o ponto até onde a pessoa já conhecia a web.
+      this.setInfo(this.pendingGuarded() ? { cursor } : { cursor, seen: cursor })
     })
   }
+  pendingGuarded() { return this.port.rows("SELECT 1 AS ok FROM tenant_sync_state s LEFT JOIN tenant_sync_map m ON m.tbl=s.tbl AND m.local_key=s.key WHERE s.tbl IN ('pagamentos_conta','pagamentos_funcionario','movimentacoes_estoque') AND s.deleted=0 AND m.local_key IS NULL LIMIT 1").length > 0 }
+  since() { return Number(this.info.seen || 0) }
   incomingFiles() { return this.port.rows("SELECT remote_key,row_json FROM tenant_sync_inbox WHERE tbl='arquivos' AND row_json IS NOT NULL").map(item => ({ key: item.remote_key, row: JSON.parse(item.row_json), mapped: this.mapRemote('arquivos', item.remote_key) })) }
   /** Aplica a caixa de entrada até não haver mais progresso. `files`: remote_key -> {caminho, nome_armazenado}. */
   applyInbox(files = {}) {
@@ -259,6 +269,7 @@ class TenantSyncClient {
     if (!item) throw new Error('Conflito não encontrado.')
     if (!['local', 'remote'].includes(choice)) throw new Error('Escolha inválida.')
     const meta = tableMeta(this.port, item.tbl)
+    if (item.kind === 'overlap') return this.resolveOverlap(item, meta, choice)
     return withExactCopy(this.port, () => {
       const current = getRow(this.port, meta, item.local_key), local = Number(stateOf(this.port, item.tbl, item.local_key)?.seq || 0)
       if (choice === 'local') {
@@ -279,15 +290,62 @@ class TenantSyncClient {
       return { ok: true }
     })
   }
+  /** `local` mantém os dois lançamentos; `remote` desfaz o deste computador. */
+  resolveOverlap(item, meta, choice) {
+    return withExactCopy(this.port, () => {
+      if (choice === 'local' && item.tbl === 'pagamentos_funcionario') throw new Error('A mesma quinzena não pode ser paga duas vezes. Remova o pagamento deste computador ou exclua o da web.')
+      if (choice === 'local') this.port.run('INSERT INTO tenant_sync_force(tbl,local_key) VALUES(?,?) ON CONFLICT(tbl,local_key) DO NOTHING', item.tbl, item.local_key)
+      else {
+        const drop = (table, key) => { this.port.run('DELETE FROM "' + table + '" WHERE id=?', Number(key)); this.port.run('DELETE FROM tenant_sync_state WHERE tbl=? AND key=?', table, String(key)); this.port.run('DELETE FROM tenant_sync_conflicts WHERE tbl=? AND local_key=?', table, String(key)) }
+        if (hasChildren(this.port, meta, item.local_key)) throw new Error('Este lançamento veio do diário de obra. Mantenha os dois e corrija a quantidade no diário.')
+        // O pagamento de salário também gerou uma baixa na conta da folha.
+        if (item.tbl === 'pagamentos_funcionario') for (const row of this.port.rows('SELECT id FROM pagamentos_conta WHERE observacoes=?', 'RH pagamento funcionário #' + item.local_key)) drop('pagamentos_conta', row.id)
+        drop(item.tbl, item.local_key)
+      }
+      this.port.run('DELETE FROM tenant_sync_conflicts WHERE id=?', item.id)
+      return { ok: true }
+    })
+  }
   conflicts(limit = 100) {
     return this.port.rows('SELECT * FROM tenant_sync_conflicts ORDER BY id LIMIT ?', limit).map(item => {
       const meta = tableMeta(this.port, item.tbl), local = getRow(this.port, meta, item.local_key), remote = item.remote_row ? JSON.parse(item.remote_row) : null
       const translated = remote ? this.toLocal(item.tbl, remote).row || remote : null
       const fields = local && translated ? Object.keys(translated).filter(column => meta.columns.includes(column) && !['created_at', 'updated_at', ...(SIDE_COLUMNS[item.tbl] || [])].includes(column) && JSON.stringify(core.encode(local[column])) !== JSON.stringify(translated[column])) : []
+      if (item.kind === 'overlap') {
+        const shown = ['valor_centavos', 'quantidade', 'unidade', 'data', 'forma_pagamento', 'competencia', 'quinzena', 'observacoes'], view = row => row ? Object.fromEntries(shown.filter(column => row[column] !== null && row[column] !== undefined).map(column => [column, core.encode(row[column])])) : null
+        const parent = item.tbl === 'pagamentos_conta' ? ['contas', 'conta_id', 'descricao'] : item.tbl === 'pagamentos_funcionario' ? ['funcionarios', 'funcionario_id', 'nome'] : null
+        const owner = parent && local ? getRow(this.port, tableMeta(this.port, parent[0]), String(local[parent[1]])) : null
+        return { id: item.id, kind: 'overlap', table: item.tbl, title: String(owner?.[parent[2]] || local?.descricao || item.tbl), localDeleted: false, remoteDeleted: false, local: view(local), remote: view(translated), createdAt: item.created_at }
+      }
       const pick = row => row ? Object.fromEntries(fields.map(column => [column, core.encode(row[column])])) : null
       const source = local || translated || {}
-      return { id: item.id, table: item.tbl, title: String(source.descricao || source.nome || source.razao_social || source.titulo || source.numero || item.tbl + ' ' + item.local_key), localDeleted: !local, remoteDeleted: !remote, local: pick(local), remote: pick(translated), createdAt: item.created_at }
+      return { id: item.id, kind: 'edit', table: item.tbl, title: String(source.descricao || source.nome || source.razao_social || source.titulo || source.numero || item.tbl + ' ' + item.local_key), localDeleted: !local, remoteDeleted: !remote, local: pick(local), remote: pick(translated), createdAt: item.created_at }
     })
+  }
+  layout() { return Object.fromEntries(localTables(this.port).map(table => [table, tableMeta(this.port, table).columns])) }
+  /** Colunas que esta versão do Desktop ganhou desde a última sincronização. */
+  gainedColumns() {
+    const before = this.info.layout
+    if (!before) return []
+    return Object.entries(this.layout()).filter(([table]) => before[table]).map(([table, columns]) => ({ table, columns: columns.filter(column => !before[table].includes(column)) })).filter(item => item.columns.length)
+  }
+  /** A web pode já ter essas colunas preenchidas: traz o valor antes que um envio o apague. */
+  adoptColumns(table, items) {
+    const meta = tableMeta(this.port, table)
+    return withExactCopy(this.port, () => {
+      for (const [key, values] of items) {
+        const mapped = this.mapRemote(table, key), current = mapped && getRow(this.port, meta, mapped.local_key)
+        if (!current || Number(stateOf(this.port, table, mapped.local_key)?.seq || 0) > Number(mapped.synced_seq)) continue
+        const translated = this.toLocal(table, { ...(SPLIT.has(table) ? { empresa_id: Number(this.map('empresas', mapped.variant)?.remote_key) } : {}), ...values })
+        if (translated.hold) continue
+        const row = Object.fromEntries(Object.entries(translated.row).filter(([column]) => Object.hasOwn(values, column)))
+        if (!sameContent(table, row, current)) writeRow(this.port, meta, mapped.local_key, row, true)
+      }
+    })
+  }
+  /** A web ganhou colunas: os registros que diferem voltam para a fila de envio. */
+  requeue(table, keys) {
+    this.port.transaction(() => { for (const key of keys) this.port.run('UPDATE tenant_sync_map SET synced_seq=(SELECT seq FROM tenant_sync_state s WHERE s.tbl=tenant_sync_map.tbl AND s.key=tenant_sync_map.local_key)-1,sent_hash=NULL WHERE tbl=? AND local_key=?', table, String(key)) })
   }
   pendingCount() {
     let total = 0

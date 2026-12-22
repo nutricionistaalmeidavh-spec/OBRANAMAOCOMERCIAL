@@ -23,7 +23,7 @@ const TABLES = Object.freeze([
   'documentos', 'documentos_editaveis', 'modelos_documento_rh', 'empresa_documentos_admissionais',
   'rdo_anexos', 'medicao_anexos', 'contrato_anexos', 'pedido_compra_anexos',
   'folhas_pagamento', 'folha_lancamentos', 'pagamentos_funcionario', 'pontos_mensais', 'ponto_marcacoes',
-  'recebimentos_materiais', 'movimentacoes_estoque', 'material_reclassificacoes', 'rdo_material_linhas', 'rdo_material_revisoes', 'rdo_material_efeitos',
+  'recebimentos_materiais', 'movimentacoes_estoque', 'material_reclassificacoes', 'rdo_material_linhas', 'rdo_material_revisoes', 'rdo_material_requisicoes', 'rdo_material_efeitos',
   'notas_recebidas', 'nota_recebida_itens', 'nota_recebida_xml', 'nota_recebida_contas', 'nota_recebida_rateios',
   'nota_recebida_recebimentos', 'nota_recebida_estornos', 'nota_recebida_estorno_movimentos',
   'contas_bancarias', 'conta_previsao_bancaria', 'extrato_importacoes', 'transacoes_bancarias', 'reconciliacao_lotes', 'reconciliacao_alocacoes',
@@ -51,6 +51,11 @@ const POLYMORPHIC = Object.freeze({
 const swap = (prefix, target) => ({ target, each: (value, change) => { const match = String(value).match(new RegExp('^' + prefix + '(\\d+)$')); return match ? prefix + change(Number(match[1])) : value } })
 const json = (value, change) => { let data; try { data = JSON.parse(value) } catch { return value } return data && typeof data === 'object' ? JSON.stringify(change(data)) : value }
 const TEXT_REFS = Object.freeze({
+  // A baixa da folha guarda no texto o número do pagamento ou do crédito que a gerou. Sem ele, espera.
+  pagamentos_conta: { observacoes: [
+    { ...swap('RH pagamento funcionário #', 'pagamentos_funcionario'), required: true },
+    { ...swap('RH crédito de benefício #', 'folha_lancamentos'), required: true }
+  ] },
   folha_lancamentos: { tipo: [swap('beneficio_', 'beneficios')] },
   obra360_andamento: { servico: [swap('etapa:', 'etapas_obra')] },
   obra360_historico: { servico: [swap('etapa:', 'etapas_obra')] },
@@ -92,7 +97,7 @@ function tableMeta(port, table) {
   const columns = info.map(row => row.name)
   const pk = info.filter(row => row.pk).sort((a, b) => a.pk - b.pk).map(row => row.name)
   const refs = {}
-  for (const row of port.rows('PRAGMA foreign_key_list(' + q(table) + ')')) if (ORDER.has(row.table)) refs[row.from] = { table: row.table, onDelete: String(row.on_delete || '').toUpperCase() }
+  for (const row of port.rows('PRAGMA foreign_key_list(' + q(table) + ')')) if (ORDER.has(row.table) && (row.to === null || row.to === 'id')) refs[row.from] = { table: row.table, onDelete: String(row.on_delete || '').toUpperCase() }
   for (const [column, target] of Object.entries(SOFT[table] || {})) if (columns.includes(column) && !refs[column]) refs[column] = { table: target, soft: true }
   const required = new Set(info.filter(row => row.notnull || row.pk).map(row => row.name))
   const unique = port.rows('PRAGMA index_list(' + q(table) + ')').filter(row => row.unique && row.origin !== 'pk' && !row.partial)

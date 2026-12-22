@@ -101,6 +101,8 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
   importadorUniversal:{template},
   operationalSheet:{exportFile:exportBrowserSpreadsheet,...office.sheets},
   medicoes:{...base.medicoes,importAttachment},
+  contratos:{...base.contratos,create:(data:any)=>client.contractCreate({...data,expectedRevision:data.expectedRevision??data.revision,edition:status.edition}),
+   addendum:async(data:any)=>client.contractAddendum({...data,expectedContractRevision:(await client.get('contratos_obra',Number(data.contrato_id)) as any).revision})},
   compras:{...base.compras,stockExport:exportStock,moveStock:async(data:any)=>notifyStock(await base.compras.moveStock(data)),receiveMaterial:async(data:any)=>notifyStock(await base.compras.receiveMaterial(data)),receiveMany:async(data:any)=>notifyStock(await client.request('POST','/api/v1/procurement/receive-many',{body:data})),onStockChanged:(listener:(event:any)=>void)=>{listeners.add(listener);return()=>listeners.delete(listener)}},
   storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
   return {state:moduleState(module),batchEditing:status.writeEnabled!==false};

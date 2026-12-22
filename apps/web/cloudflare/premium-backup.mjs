@@ -1,4 +1,4 @@
-import {captureOperationalSnapshot,restoreEmptyOperationalSnapshot} from './premium-operational-schema.mjs';
+import {captureOperationalSnapshot,restoreEmptyOperationalSnapshot,restoreSnapshotOver} from './premium-operational-schema.mjs';
 // 25 MiB por arquivo é o limite que o Desktop já aplica. R2 não limita quantidade nem total.
 const maxFile=25*1024*1024,maxManifest=4*1024*1024,partBytes=4*1024*1024,maxParts=64;
 const retainedBackups=30;
@@ -103,6 +103,18 @@ export async function readVerifiedPremiumBackup(bucket,companyId,id){
     snapshot={...header,format:1,tables:tableNames.map(name=>({name,rows:rows.get(name)}))};
   }
   await verifyFiles(bucket,snapshot);return snapshot;
+}
+/** Cópias disponíveis, da mais nova para a mais antiga. */
+export async function listPremiumBackups(bucket,companyId){
+  const prefix=tenant(companyId)+'backups/',page=await bucket.list({prefix,limit:100});
+  return page.objects.map(object=>object.key.slice(prefix.length,-5)).map(id=>{const m=/^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z-/.exec(id);return m?{id,createdAt:`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`}:null}).filter(Boolean).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+}
+export async function restorePremiumBackupOver(port,bucket,companyId,id){
+  const snapshot=await readVerifiedPremiumBackup(bucket,companyId,id);
+  // A situação atual também vira uma cópia: a restauração pode ser desfeita.
+  const before=port.rows('SELECT seq FROM tenant_sync_meta WHERE singleton=1')[0]?.seq,safety=await writePremiumBackup(port,bucket,companyId);
+  if(port.rows('SELECT seq FROM tenant_sync_meta WHERE singleton=1')[0]?.seq!==before)throw Error('Os dados mudaram durante a cópia de segurança. Tente de novo.');
+  return {...restoreSnapshotOver(port,snapshot,companyId),safetyBackupId:safety.id};
 }
 export async function restorePremiumBackupToEmpty(port,bucket,companyId,id){
   return restoreEmptyOperationalSnapshot(port,await readVerifiedPremiumBackup(bucket,companyId,id),companyId);
