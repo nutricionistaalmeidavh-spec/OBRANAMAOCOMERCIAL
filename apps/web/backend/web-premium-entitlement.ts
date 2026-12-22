@@ -14,10 +14,13 @@ export function normalizeWebAccess(value:unknown,now=Date.now()):WebAccess{
   if(until<=now)throw new Error('A validade Web deve estar no futuro.');
   return {enabled:true,expiresAt:new Date(until).toISOString()};
 }
-type CompanyLike={licenseId?:unknown;principalEmail?:unknown;createdBy?:unknown}|null|undefined;
+type CompanyLike={webAccess?:unknown;licenseId?:unknown;principalEmail?:unknown;createdBy?:unknown}|null|undefined;
 const norm=(value:unknown)=>String(value||'').trim().toLowerCase();
+export const isOwnCompany=(company:CompanyLike)=>!!company&&(!company.licenseId||company.licenseId==='owner');
 /** Licença encontrada pelo vínculo da empresa; cadastros antigos não gravavam o caminho inverso. */
 export function companyWebAccess(company:CompanyLike,license:(LicenseLike&{id?:unknown})|null|undefined,companyId:string,now=Date.now()):boolean{
+  // Empresa do próprio dono não tem licença comercial: a liberação fica gravada nela, só pelo painel.
+  if(isOwnCompany(company))return effectiveWebAccess({status:'active',companyId,webAccess:company!.webAccess},companyId,now);
   if(!company||!license||!license.id||String(company.licenseId||'')!==String(license.id))return false;
   return effectiveWebAccess({...license,companyId:license.companyId||companyId},companyId,now);
 }

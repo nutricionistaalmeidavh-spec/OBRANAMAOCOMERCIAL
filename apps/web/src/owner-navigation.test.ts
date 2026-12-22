@@ -63,7 +63,7 @@ async function mount(){
 
 function clickView(view:string){
   // Telas do mesmo assunto ficam em abas dentro do item do menu.
-  const parent={obra:'clients',licenses:'clients',links:'marketing',leads:'marketing'}[view];
+  const parent={obra:'clients',licenses:'overview',links:'marketing',leads:'marketing'}[view];
   if(parent)(document.querySelector(`[data-owner-view="${parent}"]`) as HTMLButtonElement).click();
   (document.querySelector(parent?`[data-owner-tab="${view}"]`:`[data-owner-view="${view}"]`) as HTMLButtonElement).click();
 }
@@ -88,7 +88,7 @@ describe('Central Artisys owner navigation',()=>{
     await mount();
     expect(document.querySelector('[data-owner-shell]')).not.toBeNull();
     expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
-    expect(document.body.textContent).toContain('Início');
+    expect(document.body.textContent).toContain('Resumo');
     expect(document.body.textContent).toContain('Obra na Mão');
     expect(document.body.textContent).toContain('Débora Lactação');
     expect(document.querySelector('[data-metric="companies"]')?.textContent).toContain('2');
@@ -192,7 +192,7 @@ describe('Central Artisys owner navigation',()=>{
     clickView('clients');
     expect(document.querySelector('[data-owner-current="clients"]')).not.toBeNull();
     expect(document.querySelector<HTMLButtonElement>('[data-owner-nav-toggle]')?.getAttribute('aria-expanded')).toBe('false');
-    expect(document.querySelector<HTMLElement>('[data-owner-nav-current]')?.textContent).toContain('Clientes');
+    expect(document.querySelector<HTMLElement>('[data-owner-nav-current]')?.textContent).toContain('Obra na Mão');
   });
 
   it('offers task-based navigation to Débora without granting Obra access',async()=>{
@@ -327,16 +327,12 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.getElementById('deboraLicenseForm')).toBeNull();
   });
 
-  it('takes an owner from the unified client list straight to the relevant Débora license form',async()=>{
+  it('lista as licenças da Débora na área dela e preenche o formulário',async()=>{
     await mount();
-    clickView('clients');
-    const shortcut=document.querySelector<HTMLButtonElement>('[data-debora-email]');
-    expect(shortcut).not.toBeNull();
-    shortcut!.click();
-    expect(document.querySelector<HTMLElement>('[data-owner-shell]')?.dataset.ownerTask).toBe('debora-license');
-    expect(document.querySelector('[data-owner-nav-current]')?.textContent).toBe('Licenças');
-    expect((document.querySelector('#deboraLicenseForm input[name="email"]') as HTMLInputElement).value).toBe(shortcut!.dataset.deboraEmail);
-    expect(document.querySelector('[data-owner-back]')).not.toBeNull();
+    clickView('debora');
+    expect(document.querySelectorAll('[data-debora-license-list] [data-debora-email]')).toHaveLength(deboraClients.length);
+    const shortcut=document.querySelector<HTMLButtonElement>('[data-debora-email]')!;shortcut.click();
+    expect((document.querySelector('#deboraLicenseForm input[name="email"]') as HTMLInputElement).value).toBe(shortcut.dataset.deboraEmail);
   });
   it('provisions Obra na Mão by email and keeps the code only as contingency',async()=>{
     await mount();
@@ -463,34 +459,36 @@ describe('Central Artisys owner navigation',()=>{
     }));
   });
 
-  it('renders a unified client list with product and status filters',async()=>{
+  it('separa por produto: Obra na Mão só mostra clientes do Obra na Mão',async()=>{
     await mount();
+    expect([...document.querySelectorAll('[data-owner-view]')].map(node=>node.textContent)).toEqual(['Início','Obra na Mão','Débora Lactação','Marketing e SEO']);
     clickView('clients');
-    expect(document.body.textContent).toContain('Todos os clientes');
+    expect([...document.querySelectorAll('[data-owner-tab]')].map(node=>node.textContent)).toEqual(['Clientes','Nova empresa']);
     expect(document.body.textContent).toContain('Cliente Ativo');
-    expect(document.body.textContent).toContain('pro@debora.test');
-    const product=document.getElementById('ownerClientProduct') as HTMLSelectElement;
-    product.value='debora-lactacao';
-    product.dispatchEvent(new Event('change',{bubbles:true}));
-    expect((document.querySelector('[data-owner-client][data-product="obra-na-mao"]') as HTMLElement).hidden).toBe(true);
-    expect((document.querySelector('[data-owner-client][data-product="debora-lactacao"]') as HTMLElement).hidden).toBe(false);
-    const search=document.getElementById('ownerClientSearch') as HTMLInputElement;
-    search.value='revogada';
-    search.dispatchEvent(new Event('input',{bubbles:true}));
-    expect(Array.from(document.querySelectorAll<HTMLElement>('[data-owner-client]')).filter(node=>!node.hidden)).toHaveLength(1);
-  });
-
-  it('reúne clientes e licenças em uma lista e deixa o histórico em aba própria',async()=>{
-    await mount();
-    clickView('clients');
-    expect([...document.querySelectorAll('[data-owner-tab]')].map(node=>node.textContent)).toEqual(['Lista','Nova empresa','Histórico']);
-    expect(document.querySelector('[data-metric="license-attention"]')?.textContent).toContain('2');
-    expect(document.body.textContent).toContain('Expira em breve');
+    expect(document.body.textContent).not.toContain('pro@debora.test');
     expect(document.querySelector('[data-company="c1"]')?.closest('article')?.textContent).toContain('Validade 30/09/2027');
+    const search=document.getElementById('ownerClientSearch') as HTMLInputElement;
+    search.value='pendente';search.dispatchEvent(new Event('input',{bubbles:true}));
+    expect(Array.from(document.querySelectorAll<HTMLElement>('[data-owner-client]')).filter(node=>!node.hidden)).toHaveLength(1);
     clickView('licenses');
     expect(document.body.textContent).toContain('Histórico de alterações');
     expect(document.body.textContent).toContain('pro@debora.test');
-    expect(document.querySelector('[data-owner-view="clients"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('mostra as empresas do dono à parte, só com a liberação da web',async()=>{
+    const mine={id:'own1',name:'Minha Construtora',adminEmail:'dono@example.test',status:'active',own:true,license:null,webAccess:{enabled:false,expiresAt:null},webAccessEffective:false,modules:[],channels:[],usersCount:0,projectsCount:1,devicesCount:1,devices:[]};
+    await mount();const base=client.get.getMockImplementation()!;
+    client.get.mockImplementation(async(path:string,query?:Record<string,unknown>)=>path==='/api/owner/companies'?{data:{companies,ownCompanies:[mine]}}:path==='/api/owner/companies/own1'?{data:{company:mine}}:base(path,query));
+    await mountOwnerPortal();clickView('clients');
+    const card=document.querySelector('[data-own-company]')!;expect(card.textContent).toContain('Minha Construtora');expect(card.textContent).toContain('Web não liberada');
+    (card.querySelector('[data-company]') as HTMLButtonElement).click();
+    await vi.waitFor(()=>expect(document.getElementById('webAccessForm')).not.toBeNull());
+    expect(document.getElementById('licenseForm')).toBeNull();
+    client.put.mockResolvedValue({data:{company:{...mine,webAccess:{enabled:true,expiresAt:null},webAccessEffective:true}}});
+    const form=document.getElementById('webAccessForm') as HTMLFormElement;(form.elements.namedItem('webEnabled') as HTMLInputElement).checked=true;
+    form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    await vi.waitFor(()=>expect(document.getElementById('webAccessState')?.textContent).toBe('Web liberada'));
+    expect(client.put).toHaveBeenCalledWith('/api/owner/companies/own1/web-access',{enabled:true,expiresAt:null});
   });
 
   it('volta para a lista ao tocar em Clientes com um cliente aberto',async()=>{

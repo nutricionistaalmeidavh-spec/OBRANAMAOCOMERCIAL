@@ -1,6 +1,6 @@
 import { db, runtimeEnv } from '../cloudflare/sdk';
-import { createLicense, mutateLicense, mutateWebAccess, LicenseConflictError, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
-import { normalizeWebAccess, companyWebAccess } from './web-premium-entitlement';
+import { createLicense, mutateLicense, mutateWebAccess, mutateOwnCompanyWebAccess, LicenseConflictError, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
+import { normalizeWebAccess, companyWebAccess, isOwnCompany } from './web-premium-entitlement';
 import { enqueueLicenseDelivery } from './license-delivery';
 
 type Row=Record<string,any>&{id:string};
@@ -42,7 +42,9 @@ export function companyViews(companies:Row[],licenses:Row[],users:Row[],projects
     const passwordCreatedAt=credentials.find(item=>norm(item.email)===adminEmail)?.created_at||null;
     return{id,name:company?.name||`Licença reservada — ${adminEmail||'sem e-mail'}`,adminEmail,reserved:!company,status:license?.status==='revoked'?'suspended':license?.expiresAt&&license.expiresAt<new Date().toISOString()?'expired':!license?.claimedBy?'pending':'active',license:license?{id:license.id,plan:license.plan,status:license.status,expiresAt:license.expiresAt,maxUsers:license.maxUsers,maxProjects:license.maxProjects,maxDevices:license.maxDevices,advancedServer:license.advancedServer===true,webAccess:license.webAccess||{enabled:false,expiresAt:null},webAccessEffective:companyWebAccess(company as any,license as any,id),claimed:!!license.claimedBy}:null,modules:license?.modules||[],channels:license?.channels||[],passwordCreatedAt,usersCount:companyUsers.length,projectsCount:companyProjects.length,devicesCount:companyDevices.length,users:companyUsers,projects:companyProjects,devices:companyDevices};
   };
-  return{companies:[...companies.filter(company=>!operationIds.has(company.id)).map(company=>view(company,licenses.find(license=>license.id===company.licenseId)||licenses.find(license=>license.companyId===company.id))),...licenses.filter(license=>!license.companyId&&!companies.some(company=>company.licenseId===license.id)&&norm(license.email)!==norm(ownerEmail)).map(license=>view(undefined,license))],operationCompanyIds:[...operationIds]};
+  // As empresas do dono aparecem à parte: sem licença para vender, suspender ou editar, só a liberação da web.
+  const own=(company:Row)=>({...view({...company,principalEmail:company.principalEmail||ownerEmail},undefined),own:true,status:'active',license:null,webAccess:company.webAccess||{enabled:false,expiresAt:null},webAccessEffective:companyWebAccess(company as any,null,company.id)});
+  return{ownCompanies:companies.filter(company=>operationIds.has(company.id)&&isOwnCompany(company as any)).map(own).sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR')),companies:[...companies.filter(company=>!operationIds.has(company.id)).map(company=>view(company,licenses.find(license=>license.id===company.licenseId)||licenses.find(license=>license.companyId===company.id))),...licenses.filter(license=>!license.companyId&&!companies.some(company=>company.licenseId===license.id)&&norm(license.email)!==norm(ownerEmail)).map(license=>view(undefined,license))],operationCompanyIds:[...operationIds]};
 }
 
 export async function managedCompanyInventory(){
@@ -92,7 +94,13 @@ export async function setManagedDeviceStatus(deviceId:string,status:unknown){
 }
 
 export async function updateManagedWebAccess(companyId:string,value:unknown,actor:ManagedActor){
-  const company=(await managedCompanyInventory()).companies.find(item=>item.id===companyId);
+  const inventory=await managedCompanyInventory();
+  if(norm(actor.email)===norm(runtimeEnv().OWNER_EMAIL)&&inventory.ownCompanies.some(item=>item.id===companyId)){
+    let webAccess;try{webAccess=normalizeWebAccess(value)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
+    try{await mutateOwnCompanyWebAccess(companyId,webAccess,{source:'manual',userId:actor.userId,email:actor.email})}catch(error){if(error instanceof LicenseConflictError)throw new ManagedAdminError('Empresa alterada; atualize o painel e tente novamente.',409);throw error}
+    return {company:(await managedCompanyInventory()).ownCompanies.find(item=>item.id===companyId)};
+  }
+  const company=inventory.companies.find(item=>item.id===companyId);
   if(!company?.license||company.reserved)throw new ManagedAdminError('Empresa vinculada não encontrada.',404);
   let webAccess;try{webAccess=normalizeWebAccess(value)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
   let license;try{license=await mutateWebAccess(company.license.id,companyId,webAccess,{source:'manual',userId:actor.userId,email:actor.email})}catch(error){if(error instanceof LicenseConflictError)throw new ManagedAdminError('Licença ou vínculo alterado; atualize o painel e tente novamente.',409);throw error}

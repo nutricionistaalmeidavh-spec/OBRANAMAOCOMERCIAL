@@ -1,7 +1,7 @@
 import { durableSqlitePort, initializeTenant } from '../../../packages/domain-core/sqlite-port.mjs';
 import { initializeOperationalSchema ,ensureOperationalSchema} from './premium-operational-schema.mjs';
 import { writePremiumBackup, restorePremiumBackupToEmpty ,listPremiumBackups,restorePremiumBackupOver} from './premium-backup.mjs';
-import { companyWebAccess } from '../backend/web-premium-entitlement';
+import { companyWebAccess, isOwnCompany } from '../backend/web-premium-entitlement';
 import {executePremiumSync,premiumSyncInfo,startPremiumWeb,PremiumSyncError} from './premium-sync-service.mjs';
 import {isPremiumDocumentOperation,executePremiumDocumentOperation} from './premium-document-service.mjs';
 import {executePremiumOperation,PremiumOperationError} from './premium-operation-service.mjs';
@@ -16,7 +16,8 @@ async function currentlyAuthorized(env:Env,companyId:string){
   if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.DB)return false;
   const row=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='companies' AND id=?").bind(companyId).first<{record_json:string}>();
   const company=row?JSON.parse(row.record_json):null;
-  if(!company?.licenseId||company.licenseId==='owner')return false;
+  if(!company)return false;
+  if(isOwnCompany(company))return companyWebAccess(company,null,companyId);
   const record=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(company.licenseId).first<{record_json:string}>();
   return companyWebAccess(company,record?{...JSON.parse(record.record_json),id:company.licenseId}:null,companyId);
 }

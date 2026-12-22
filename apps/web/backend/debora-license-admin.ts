@@ -32,7 +32,7 @@ export function createDeboraLicenseAdminRoutes(secured: RouterRoutes[string],own
             ORDER BY a.created_at DESC LIMIT 100`).all<{id:string;license_id:string;action:string;source:string;actor_email:string|null;details_json:string;created_at:string;record_json:string|null}>(),
           db.prepare('SELECT id,license_id,email,action,actor,source,details_json,created_at FROM product_license_events WHERE product_code=? ORDER BY created_at DESC LIMIT 100').bind(DEBORA_PRODUCT_CODE).all<{id:string;license_id:string|null;email:string;action:string;actor:string;source:string;details_json:string;created_at:string}>(),
         ]);
-        const obra=(obraResult.results||[]).map(row=>{const license=parseJson(row.record_json);return{id:row.id,product:'obra-na-mao',licenseId:row.license_id,email:String(license.email||''),action:row.action,source:row.source,actor:row.actor_email||'',createdAt:row.created_at,details:parseJson(row.details_json)}});
+        const obra=(obraResult.results||[]).map(row=>{const license=parseJson(row.record_json);return{id:row.id,product:'obra-na-mao',licenseId:row.license_id,email:String(license.email||parseJson(row.details_json).companyName||''),action:row.action,source:row.source,actor:row.actor_email||'',createdAt:row.created_at,details:parseJson(row.details_json)}});
         const debora=(deboraResult.results||[]).map(row=>({id:row.id,product:'debora-lactacao',licenseId:row.license_id||'',email:row.email,action:row.action,source:row.source,actor:row.actor||'',createdAt:row.created_at,details:parseJson(row.details_json)}));
         const events=[...obra,...debora].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,100);
         return json({events});

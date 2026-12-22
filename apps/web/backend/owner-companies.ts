@@ -18,7 +18,7 @@ export function createCompanyRoutes(secured:RouterRoutes[string],deboraSecured:R
  ...createDeboraObservabilityAdminRoutes(deboraSecured),
  ...createDeboraPartnerAdminRoutes(deboraSecured),
  'GET /api/owner/companies':[...secured,async()=>json(await managedCompanyInventory())],
- 'GET /api/owner/companies/:id':[...secured,async(ctx)=>{const company=(await managedCompanyInventory()).companies.find(item=>item.id===ctx.params.id);return company?json({company}):error('Empresa não encontrada.',404)}],
+ 'GET /api/owner/companies/:id':[...secured,async(ctx)=>{const inventory=await managedCompanyInventory(),company=[...inventory.companies,...inventory.ownCompanies].find(item=>item.id===ctx.params.id);return company?json({company}):error('Empresa não encontrada.',404)}],
  'POST /api/owner/companies':[...secured,async(ctx)=>respond(()=>createManagedCompany((ctx.body||{}) as Record<string,unknown>,{userId:ctx.user!.userId,email:ctx.user!.email}),201)],
  // Mutação separada: ligar ou desligar a web não altera plano, módulos nem validade do Desktop.
  'PUT /api/owner/companies/:id/web-access':[...secured,async(ctx)=>respond(()=>updateManagedWebAccess(ctx.params.id,ctx.body,{userId:ctx.user!.userId,email:ctx.user!.email}))],

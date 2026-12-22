@@ -1,5 +1,5 @@
 import { webPremiumCapability } from '../../../packages/contracts/src/web-premium';
-import { companyWebAccess, isCompanyPrincipal } from './web-premium-entitlement';
+import { companyWebAccess, isCompanyPrincipal, isOwnCompany } from './web-premium-entitlement';
 import { provisionPremiumTenant, premiumTenantOperation, premiumReadOperation, premiumSyncOperation } from '../cloudflare/premium-tenant';
 import { createCompanyRoutes } from './owner-companies';
 import { restrictForemanSnapshot } from './field-snapshot-rules';
@@ -211,7 +211,9 @@ async function desktopPremiumStatus(session:RemoteSyncSession){
     const companyId=String(session.device.companyId||'');
     const company=companyId?await getCompany(companyId):null;
     const licenseId=String(company?.licenseId||'');
-    const license=session.member&&licenseId&&licenseId===session.access.licenseId&&licenseId!=='owner'?await getManagedLicense(licenseId):null;
+    const own=!!session.member&&isOwnCompany(company as any);
+    if(!own&&(!session.member||licenseId!==session.access.licenseId))return webPremiumCapability(false,false);
+    const license=own?null:await getManagedLicense(licenseId);
     return webPremiumCapability(companyWebAccess(company as any,license as any,companyId),(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS);
   }catch{return webPremiumCapability(false,false)}
 }
