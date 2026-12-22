@@ -25,6 +25,10 @@
     {
       "binding": "DEBORA_OBSERVABILITY",
       "service": "consulroriaamamenta-o"
+    },
+    {
+      "binding": "CAMPO_CENTRAL",
+      "service": "artisys-campo-central"
     }
   ],
   "assets": {
