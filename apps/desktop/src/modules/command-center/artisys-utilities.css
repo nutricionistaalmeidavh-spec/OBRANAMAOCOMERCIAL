@@ -302,3 +302,5 @@
 .sync-question{padding:14px 16px;border:1px solid #cfddf4;border-radius:10px;background:#f6f9ff}
 .sync-question h2{font-size:14px;margin-bottom:4px}
 .sync-question .setting-form-row{margin-top:10px}
+.checkbox-grid{display:flex;flex-wrap:wrap;gap:10px 22px}
+.checkbox-grid label{display:flex;align-items:center;gap:7px;font-size:14px}
