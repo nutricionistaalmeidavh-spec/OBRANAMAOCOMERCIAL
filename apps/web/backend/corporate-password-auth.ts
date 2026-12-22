@@ -1,5 +1,6 @@
 import { ensurePasswordScope, grantPasswordCompany, parseCompanyScope } from './password-scope';
 import { activationCode } from './license-service';
+import { ACCOUNT_LOCKED, accountGuard } from './login-guard';
 import { createPasswordRecord, sha256Hex, type PasswordRecord, verifyPasswordRecord } from './password-credentials';
 
 type Env={DB:D1Database;OWNER_EMAIL?:string;DEBORA_CENTRAL_EMAIL?:string};
@@ -91,10 +92,12 @@ async function readBody(request:Request){try{return await request.json() as Reco
 const validLicenseCode=(license:License,code:string)=>!!activationCode(code)&&license.code===code;
 async function login(request:Request,env:Env){
   if(!await consumeRateLimit(env,request,'auth-password',10,600))return fail('Muitas tentativas. Aguarde antes de tentar novamente.',429);
-  const body=await readBody(request),email=norm(body.email),password=String(body.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||!password)return fail('E-mail ou senha invÃ¡lidos.',401);
-  const record=await credential(env,email);if(!record||!await verifyPasswordRecord(password,record))return fail('E-mail ou senha invÃ¡lidos.',401);
-  const access=await platformAccess(env,email);if(access?.status==='blocked')return fail('Acesso bloqueado. Procure o administrador.',403);if(access&&access.status!=='active')return fail('Primeiro acesso pendente. Use seu cÃ³digo de liberaÃ§Ã£o.',403);
-  if(!access&&!await licenseByEmail(env,email))return fail('Acesso ainda nÃ£o configurado para esta conta.',403);
+  const body=await readBody(request),email=norm(body.email),password=String(body.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||!password)return fail('E-mail ou senha inválidos.',401);
+  const guard=await accountGuard(env.DB,request,'corporate:'+email);if(!await guard.allowed())return fail(ACCOUNT_LOCKED,429);
+  const record=await credential(env,email);if(!record||!await verifyPasswordRecord(password,record))return fail('E-mail ou senha inválidos.',401);
+  await guard.succeeded();
+  const access=await platformAccess(env,email);if(access?.status==='blocked')return fail('Acesso bloqueado. Procure o administrador.',403);if(access&&access.status!=='active')return fail('Primeiro acesso pendente. Use seu código de liberação.',403);
+  if(!access&&!await licenseByEmail(env,email))return fail('Acesso ainda não configurado para esta conta.',403);
   return createSession(env,email,access?.name);
 }
 type MemberInvite={refId:string;refSnapshot:string;memberId:string;memberSnapshot:string;projectId:string;companyId:string;member:Record<string,unknown>};
@@ -138,6 +141,7 @@ async function firstAccess(request:Request,env:Env){
   const body=await readBody(request),email=norm(body.email),code=String(body.code||'').trim().toUpperCase(),password=String(body.password||''),accessPurpose=String(body.accessPurpose||'').trim();
   if(!/^\S+@\S+\.\S+$/.test(email)||!code||password.length<8)return fail('Informe e-mail, código de liberação e uma senha inicial com ao menos 8 caracteres.',400);
   if(accessPurpose&&!['company-activation','member-invitation'].includes(accessPurpose))return fail('Tipo de primeiro acesso inválido.',400);
+  const guard=await accountGuard(env.DB,request,'first-access:'+email);if(!await guard.allowed())return fail(ACCOUNT_LOCKED,429);
   const access=await platformAccess(env,email);
   if(access?.platformRole==='superadmin')return fail('Use o método administrativo de autenticação.',403);
   if(access?.status==='blocked')return fail('Acesso bloqueado. Procure o administrador.',403);
@@ -193,8 +197,15 @@ async function firstAccess(request:Request,env:Env){
   return createSession(env,email,String(invite?.member.name||access?.name||''),inviteMatch?{accessPurpose:'member-invitation'}:{accessPurpose:'company-activation'});
 }
 async function changePassword(request:Request,env:Env){
-  const user=await sessionUser(env,request);if(!user)return fail('AutenticaÃ§Ã£o necessÃ¡ria.',401);const body=await readBody(request),current=String(body.currentPassword||''),next=String(body.newPassword||'');if(next.length<8)return fail('A nova senha deve ter ao menos 8 caracteres.',400);
-  const record=await credential(env,user.email);if(!record||!await verifyPasswordRecord(current,record))return fail('Senha atual invÃ¡lida.',401);await saveCredential(env,user.email,await createPasswordRecord(next));return json({ok:true});
+  const user=await sessionUser(env,request);if(!user)return fail('Autenticação necessária.',401);
+  const body=await readBody(request),current=String(body.currentPassword||''),next=String(body.newPassword||'');
+  if(next.length<8)return fail('A nova senha deve ter ao menos 8 caracteres.',400);
+  const guard=await accountGuard(env.DB,request,'corporate:'+norm(user.email));if(!await guard.allowed())return fail(ACCOUNT_LOCKED,429);
+  const record=await credential(env,user.email);if(!record||!await verifyPasswordRecord(current,record))return fail('Senha atual inválida.',401);
+  await saveCredential(env,user.email,await createPasswordRecord(next));await guard.succeeded();
+  // Só o aparelho que trocou a senha continua conectado.
+  await env.DB.prepare('DELETE FROM auth_sessions WHERE lower(email)=? AND id<>?').bind(norm(user.email),cookie(request,'obn_session')).run();
+  return json({ok:true});
 }
 
 export async function handleCorporatePasswordAuth(request:Request,env:Env):Promise<Response|null>{

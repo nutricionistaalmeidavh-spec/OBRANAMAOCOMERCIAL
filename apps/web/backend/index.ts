@@ -205,6 +205,8 @@ async function setCanonicalMemberStatus(projectId:string,companyId:string,member
     const {items:devices}=await db.list<Device>('devices',{limit:100});
     const owned=devices.filter(device=>device.companyId===companyId&&device.projectId===projectId&&norm(device.email)===norm(member.email)&&device.status==='active');
     if(owned.length)await db.update('devices',owned.map(device=>({id:device.id,record:{...device,status:'revoked',updatedAt:stamp} as unknown as Record<string,unknown>})));
+    // Sem nenhuma obra ativa, a pessoa sai de todos os aparelhos na hora. Quem ainda trabalha em outra obra continua conectado.
+    if(!(await findAccess(member.email)).some(item=>item.status!=='revoked'))await runtimeEnv().DB.prepare('DELETE FROM auth_sessions WHERE lower(email)=?').bind(norm(member.email)).run();
   }
   return{...next,id:memberId};
 }
