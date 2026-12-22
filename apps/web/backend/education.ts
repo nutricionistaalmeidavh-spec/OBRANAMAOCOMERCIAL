@@ -73,7 +73,7 @@ type EduParticipant = {
     pendingReviews?: ReviewRecord[];
     lessonAttempts?: LessonAttempt[];
 };
-type EduSession = {
+type EduSession = { tokenHash?: string;
     participantId: string;
     expiresAt: string;
     createdAt: string;
@@ -128,11 +128,15 @@ function phone(v: string) { let d = v.replace(/\D/g, ''); if (d.length === 10 ||
 function email(v: string) { const e = v.trim().toLowerCase(); return /^\S+@\S+\.\S+$/.test(e) ? e : ''; }
 const GOOGLE_ONLY_PASSWORD_HASH = '!google-only!';
 async function hash(p: string, s: string) { const b = await crypto.subtle.importKey('raw', enc.encode(p), 'PBKDF2', false, ['deriveBits']), bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(s), iterations: 120000, hash: 'SHA-256' }, b, 256); return Array.from(new Uint8Array(bits), x => x.toString(16).padStart(2, '0')).join(''); }
-async function find(table: string) { const rows = (await db.list<Record<string, unknown>>(table, { limit: 1 })).items, id = String(rows[0]?.participantId || ''); if (!id)
-    return null; const [p] = await db.get<EduParticipant>('edu_participants', [id]); return p ? { ...p, id } : null; }
-async function issue(id: string) { const t = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, ''), stamp = now(); await db.add(sessionTable(t), [{ participantId: id, createdAt: stamp, expiresAt: new Date(Date.now() + EDUCATION_SESSION_TTL_MS).toISOString() }]); return t; }
+/** O índice é um resumo curto: só vale o cadastro cujo celular ou e-mail completo confere. */
+async function find(table: string, matches: (p: EduParticipant) => boolean) { for (const row of (await db.list<Record<string, unknown>>(table, { limit: 50 })).items) { const id = String(row.participantId || ''); if (!id) continue; const [p] = await db.get<EduParticipant>('edu_participants', [id]); if (p && matches(p)) return { ...p, id }; } return null; }
+const byPhone = (value: string) => find(phoneTable(value), p => phone(String(p.phone || '')) === value);
+const byEmail = (value: string) => find(emailTable(value), p => email(String(p.email || '')) === value);
+/** Resumo completo do código da sessão, conferido a cada uso. */
+export async function educationTokenDigest(token: string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token))), x => x.toString(16).padStart(2, '0')).join(''); }
+async function issue(id: string) { const t = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, ''), stamp = now(); await db.add(sessionTable(t), [{ participantId: id, tokenHash: await educationTokenDigest(t), createdAt: stamp, expiresAt: new Date(Date.now() + EDUCATION_SESSION_TTL_MS).toISOString() }]); return t; }
 async function participant(t: string) { if (t.length < 40)
-    return null; const table=sessionTable(t),s = (await db.list<EduSession>(table, { limit: 1 })).items[0]; if (!s)
+    return null; const table=sessionTable(t),tokenHash = await educationTokenDigest(t),s = (await db.list<EduSession>(table, { limit: 50 })).items.find(item => item.tokenHash === tokenHash); if (!s)
     return null; if(s.expiresAt < now()){await db.delete(table,[s.id]);return null} const [p] = await db.get<EduParticipant>('edu_participants', [s.participantId]); return p?.status === 'active' ? { ...p, id: s.participantId } : null; }
 export async function educationParticipantBySession(token: string) { return participant(token); }
 /** Issue the existing collaborator session only after a verified WebAuthn assertion. */
@@ -165,7 +169,7 @@ export async function createCentralEducationSession(input: {
     name?: string;
     role?: EduRole;
 }) { const em = email(input.email); if (!em)
-    throw new Error('E-mail corporativo inválido.'); const desired = input.role && isEducationRole(input.role) ? input.role : 'colaborador'; let p = await find(emailTable(em)); if (!p) {
+    throw new Error('E-mail corporativo inválido.'); const desired = input.role && isEducationRole(input.role) ? input.role : 'colaborador'; let p = await byEmail(em); if (!p) {
     const stamp = now(), x: EduParticipant = { name: input.name || em.split('@')[0], phone: '', email: em, jobRole: educationJobRole(desired), role: desired, status: 'active', passwordSalt: '', passwordHash: GOOGLE_ONLY_PASSWORD_HASH, mustChangePassword: false, createdAt: stamp, updatedAt: stamp }, [id] = await db.add('edu_participants', [x]);
     if (!id)
         throw new Error('Não foi possível preparar o acesso à Universidade.');
@@ -178,7 +182,7 @@ else if (input.role && p.role !== desired) {
 } return { token: await issue(p.id), participant: pub(p) }; }
 export async function ensureEducationPhoneParticipant(input: { phone: string; name: string; employeeId?: string; companyId?: string; companyName?: string; jobRole?: string }) {
     const ph = phone(input.phone); if (!ph) throw new Error('Celular inválido.');
-    let p = await find(phoneTable(ph));
+    let p = await byPhone(ph);
     const stamp = now();
     if (!p) {
         const s = crypto.randomUUID().replace(/-/g, ''), x: EduParticipant = {
@@ -201,21 +205,21 @@ export async function ensureEducationPhoneParticipant(input: { phone: string; na
     return { participant: pub(p) };
 }
 export async function educationPhoneAccessState(inputPhone: string) {
-    const ph = phone(inputPhone); if (!ph) return null; const p = await find(phoneTable(ph)); if (!p || p.status !== 'active') return null;
+    const ph = phone(inputPhone); if (!ph) return null; const p = await byPhone(ph); if (!p || p.status !== 'active') return null;
     return { exists: true, needsPasswordSetup: p.mustChangePassword === true, participant: { id:p.id,name:p.name,companyName:p.companyName||null } };
 }
 export async function claimEducationPhonePassword(inputPhone: string, nextPassword: string) {
-    const ph = phone(inputPhone); if (!ph || nextPassword.length < 8) return null; const p = await find(phoneTable(ph));
+    const ph = phone(inputPhone); if (!ph || nextPassword.length < 8) return null; const p = await byPhone(ph);
     if (!p || p.status !== 'active' || p.mustChangePassword !== true) return null;
     const s = crypto.randomUUID().replace(/-/g, ''), next = { ...p, passwordSalt: s, passwordHash: await hash(nextPassword, s), mustChangePassword: false, updatedAt: now() };
     await db.update('edu_participants', [{ id: p.id, record: next as unknown as Record<string, unknown> }]);
     return { token: await issue(p.id), participant: pub(next) };
 }
-export async function syncEducationIdentityByEmail(input: { email: string; employeeId?: string; companyId?: string; companyName?: string; name?: string; phone?: string; jobRole?: string }) { const em = email(input.email); if (!em) return false; const p = await find(emailTable(em)); if (!p) return false; const next = { ...p, employeeId: input.employeeId || p.employeeId, companyId: input.companyId || p.companyId, companyName: input.companyName || p.companyName, name: input.name || p.name, phone: input.phone || p.phone, jobRole: input.jobRole || p.jobRole, updatedAt: now() }; await db.update('edu_participants', [{ id: p.id, record: next as unknown as Record<string, unknown> }]); return true; }
-export async function setEducationParticipantStatusByEmail(inputEmail: string, active: boolean) { const em = email(inputEmail); if (!em) return false; const p = await find(emailTable(em)); if (!p) return false; await db.update('edu_participants', [{ id: p.id, record: { ...p, status: active ? 'active' : 'inactive', updatedAt: now() } as unknown as Record<string, unknown> }]); return true; }
+export async function syncEducationIdentityByEmail(input: { email: string; employeeId?: string; companyId?: string; companyName?: string; name?: string; phone?: string; jobRole?: string }) { const em = email(input.email); if (!em) return false; const p = await byEmail(em); if (!p) return false; const next = { ...p, employeeId: input.employeeId || p.employeeId, companyId: input.companyId || p.companyId, companyName: input.companyName || p.companyName, name: input.name || p.name, phone: input.phone || p.phone, jobRole: input.jobRole || p.jobRole, updatedAt: now() }; await db.update('edu_participants', [{ id: p.id, record: next as unknown as Record<string, unknown> }]); return true; }
+export async function setEducationParticipantStatusByEmail(inputEmail: string, active: boolean) { const em = email(inputEmail); if (!em) return false; const p = await byEmail(em); if (!p) return false; await db.update('edu_participants', [{ id: p.id, record: { ...p, status: active ? 'active' : 'inactive', updatedAt: now() } as unknown as Record<string, unknown> }]); return true; }
 export const EDUCATION_ROUTES = { 'POST /api/edu/login': [async (c) => { const b = rec(c.body), id = String(b.identifier || '').trim(), ph = phone(id), em = email(id), pass = String(b.password || ''); if ((!ph && !em) || pass.length < 6)
-            return error('E-mail/celular ou senha inválidos.', 400); const p = await find(em ? emailTable(em) : phoneTable(ph)); if (!p || p.passwordHash === GOOGLE_ONLY_PASSWORD_HASH || await hash(pass, p.passwordSalt) !== p.passwordHash)
-            return error('E-mail/celular ou senha inválidos.', 401); if(p.status!=='active')return error('Acesso bloqueado.',403); return json({ token: await issue(p.id), participant: pub(p) }); }], 'GET /api/edu/email/session': [requireAuth(), withScopes('email', 'profile'), async (c) => { const em = email(c.user!.email || ''); let p = await find(emailTable(em)); const grant = (await db.list<Record<string, unknown>>(centralGrantTable(em), { limit: 1 })).items[0], configuredSuperadmin = !!em && em === configuredSuperadminEmail(), validGrant = configuredSuperadmin || (!!grant && String(grant.email || '') === em && String(grant.expiresAt || '') > now()), grantRole = configuredSuperadmin ? 'superadmin' : (isEducationRole(String(grant?.role || '')) ? String(grant!.role) as EduRole : 'colaborador'); if (!p && !validGrant)
+            return error('E-mail/celular ou senha inválidos.', 400); const p = await (em ? byEmail(em) : byPhone(ph)); if (!p || p.passwordHash === GOOGLE_ONLY_PASSWORD_HASH || await hash(pass, p.passwordSalt) !== p.passwordHash)
+            return error('E-mail/celular ou senha inválidos.', 401); if(p.status!=='active')return error('Acesso bloqueado.',403); return json({ token: await issue(p.id), participant: pub(p) }); }], 'GET /api/edu/email/session': [requireAuth(), withScopes('email', 'profile'), async (c) => { const em = email(c.user!.email || ''); let p = await byEmail(em); const grant = (await db.list<Record<string, unknown>>(centralGrantTable(em), { limit: 1 })).items[0], configuredSuperadmin = !!em && em === configuredSuperadminEmail(), validGrant = configuredSuperadmin || (!!grant && String(grant.email || '') === em && String(grant.expiresAt || '') > now()), grantRole = configuredSuperadmin ? 'superadmin' : (isEducationRole(String(grant?.role || '')) ? String(grant!.role) as EduRole : 'colaborador'); if (!p && !validGrant)
             return error('Este e-mail não foi liberado.', 403); if (!p) {
             const stamp = now(), x: EduParticipant = { name: c.user!.name || em.split('@')[0], phone: '', email: em, jobRole: educationJobRole(grantRole), role: grantRole, status: 'active', passwordSalt: '', passwordHash: GOOGLE_ONLY_PASSWORD_HASH, mustChangePassword: false, createdAt: stamp, updatedAt: stamp }, [id] = await db.add('edu_participants', [x]);
             if (!id)

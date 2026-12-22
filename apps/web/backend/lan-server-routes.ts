@@ -4,7 +4,7 @@ import { authenticateLanServer, createDeviceEnrollment, createLanClaim, lanServe
 import { clearLanServerTopology, getCompanyStorageTopology, setCompanyStorageTopology } from './company-storage-topology';
 
 type MemberRecord={id:string;projectMemberId?:string;companyId:string;projectId:string;email:string;name?:string;role:string;modules?:string[];channels?:string[]};
-type PlatformRecord={id:string;status?:string};
+type PlatformRecord={id:string;email?:string;status?:string};
 
 const norm=(value:unknown)=>String(value||'').trim().toLowerCase();
 const safe=(value:string)=>value.replace(/[^a-zA-Z0-9_-]/g,'_');
@@ -15,10 +15,12 @@ const array=(value:unknown)=>Array.isArray(value)?value.map(String):[];
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
 
 async function platformActive(email:string){
-  const refs=(await db.list<Record<string,unknown>>(platformEmailTable(email),{limit:1})).items,ref=refs[0];
-  if(!ref)return true;
-  const [access]=await db.get<PlatformRecord>('platform_accesses',[String(ref.accessId||'')]);
-  return !access||access.status==='active';
+  const refs=(await db.list<Record<string,unknown>>(platformEmailTable(email),{limit:50})).items;
+  for(const ref of refs){
+    const [access]=await db.get<PlatformRecord>('platform_accesses',[String(ref.accessId||'')]);
+    if(access&&norm(access.email)===norm(email))return access.status==='active';
+  }
+  return true;
 }
 
 async function desktopContext(deviceToken:string){
@@ -26,7 +28,7 @@ async function desktopContext(deviceToken:string){
   if(!device||device.status!=='active'||!device.companyId||!device.projectId)return null;
   if(device.tokenExpiresAt&&device.tokenExpiresAt<new Date().toISOString())return null;
   if(!(await platformActive(device.email)))return null;
-  const members=(await db.list<MemberRecord>(memberAccessTable(device.email),{limit:20})).items;
+  const members=(await db.list<MemberRecord>(memberAccessTable(device.email),{limit:1000})).items.filter(item=>norm(item.email)===norm(device.email));
   const member=members.find(item=>item.companyId===device.companyId&&item.projectId===device.projectId);
   if(!member)return null;
   const channels=array(member.channels);

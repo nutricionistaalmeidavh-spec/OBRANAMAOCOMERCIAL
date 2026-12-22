@@ -13,6 +13,8 @@ export class LicenseConflictError extends Error{constructor(){super('Licença al
 const now=()=>new Date().toISOString(),norm=(v:string|undefined)=>String(v||'').trim().toLowerCase(),safe=(v:string)=>v.replace(/[^a-zA-Z0-9_-]/g,'_')
 function hash(v:string){let h=2166136261;for(let i=0;i<v.length;i++){h^=v.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)}
 const emailTable=(email:string)=>`license_email_${safe(norm(email).slice(0,28))}_${hash(norm(email))}`,codeTable=(code:string)=>`license_code_${safe(code.toUpperCase())}`
+/** Marcadores internos nunca ativam uma licença. */
+export const activationCode=(code:unknown)=>{const value=String(code||'').trim().toUpperCase();return value.length>0&&value!=='RESERVED'?value:''}
 export const newLicenseCode=()=>crypto.randomUUID().replace(/-/g,'').slice(0,12).toUpperCase()
 const database=(env?:LicenseEnv)=>env?.DB||runtimeEnv().DB
 const parse=(value:string)=>{try{return JSON.parse(value) as Record<string,unknown>}catch{return{}}}
@@ -31,7 +33,7 @@ export async function indexLicense(id:string,lic:License,env?:LicenseEnv){
   if(lic.email){const etable=emailTable(lic.email),refs=await kvList<Record<string,unknown>>(etable,10,env);if(!refs.some(r=>String(r.licenseId||'')===id))await kvAdd(etable,{licenseId:id},env)}
 }
 export async function licenseByEmail(email:string,env?:LicenseEnv){const normalized=norm(email),refs=await kvList<Record<string,unknown>>(emailTable(normalized),10,env);for(const ref of refs){const lic=await getLicense(String(ref.licenseId||''),env);if(lic&&norm(lic.email)===normalized&&licenseUsable(lic))return lic}return null}
-export async function licenseByCode(code:string,env?:LicenseEnv){const normalized=String(code||'').trim().toUpperCase(),refs=await kvList<Record<string,unknown>>(codeTable(normalized),5,env);for(const ref of refs){const lic=await getLicense(String(ref.licenseId||''),env);if(lic&&lic.code===normalized)return lic}return null}
+export async function licenseByCode(code:string,env?:LicenseEnv){const normalized=activationCode(code);if(!normalized)return null;const refs=await kvList<Record<string,unknown>>(codeTable(normalized),5,env);for(const ref of refs){const lic=await getLicense(String(ref.licenseId||''),env);if(lic&&lic.code===normalized)return lic}return null}
 
 export async function companyEntitlements(companyId:string){
   const company=await getCompany(companyId);if(!company)return null

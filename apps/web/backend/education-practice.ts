@@ -1,4 +1,5 @@
 import { db, error, json } from '../cloudflare/sdk';
+import { educationTokenDigest } from './education';
 import { isEducationUnitId, isPracticeSkillId } from './game-progress-model';
 import { listPracticeRuns, savePracticeRun } from './education-practice-store';
 
@@ -8,7 +9,7 @@ const ACTIVITY_ROWS = [["crossword-leitura-N1","reading.alphabet","crossword",1]
 const ACTIVITY_CONTRACT = new Map<string,{skillId:string;gameType:string;difficulty:number}>(ACTIVITY_ROWS.map(row => [row[0], {skillId:row[1],gameType:row[2],difficulty:row[3]}]));
 function normalizeDailyPracticeChallenge(input:unknown):DailyPracticeChallenge|null{if(!input||typeof input!=='object'||Array.isArray(input))return null;const value=input as Record<string,unknown>,id=String(value.id||'').trim().slice(0,180),date=String(value.date||'').trim(),createdAt=String(value.createdAt||'').trim(),frozenAt=String(value.frozenAt||createdAt).trim();if(!id||!/^(\d{4})-(\d{2})-(\d{2})$/.test(date)||!Number.isFinite(Date.parse(createdAt))||!Number.isFinite(Date.parse(frozenAt))||!Array.isArray(value.items)||value.items.length<1||value.items.length>5)return null;const items:DailyPracticeChallengeItem[]=[];for(const raw of value.items){if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;const item=raw as Record<string,unknown>,activityId=String(item.activityId||'').trim().slice(0,120),skillId=String(item.skillId||'').trim(),gameType=String(item.gameType||'').trim(),difficulty=Number(item.difficulty);if(!activityId||!isPracticeSkillId(skillId)||!Number.isInteger(difficulty)||difficulty<1||difficulty>5||!gameType)return null;items.push({activityId,skillId,gameType,difficulty,completed:!!item.completed,score:item.score==null?undefined:Math.max(0,Math.min(100,Math.round(Number(item.score))))});}const completed=items.filter(item=>item.completed).length;return{id,date,status:completed===items.length?'completed':completed?'started':'planned',items,createdAt,frozenAt};}
 
-type EduSession = { participantId: string; expiresAt: string; createdAt: string };
+type EduSession = { tokenHash?: string; participantId: string; expiresAt: string; createdAt: string };
 type Participant = { status?: string; mustChangePassword?: boolean };
 type StoredChallenge = DailyPracticeChallenge & { id?: string };
 
@@ -27,7 +28,7 @@ function challengeMatchesCatalog(challenge: DailyPracticeChallenge) {
 
 async function participant(token: string) {
   if (token.length < 40) return null;
-  const session = (await db.list<EduSession>(sessionTable(token), { limit: 1 })).items[0];
+  const tokenHash = await educationTokenDigest(token), session = (await db.list<EduSession>(sessionTable(token), { limit: 50 })).items.find(item => item.tokenHash === tokenHash);
   if (!session || session.expiresAt < now()) return null;
   const [record] = await db.get<Participant>('edu_participants', [session.participantId]);
   return record?.status === 'active' ? { ...record, id: session.participantId } : null;
