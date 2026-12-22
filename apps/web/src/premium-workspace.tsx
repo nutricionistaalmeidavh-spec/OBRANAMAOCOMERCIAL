@@ -62,11 +62,35 @@ function ImportEntry({client}:{client:PremiumContractClient}){
  const [params]=useSearchParams(),area=params.get('area')||'';
  return Object.hasOwn(AREAS,area)?<PremiumUniversalImport client={client} initialArea={area} initialCompany={params.get('empresa')||''}/>:<PremiumRegistryImport client={client}/>;
 }
+// No celular o menu fica recolhido e mostra a tela atual; no computador continua na lateral.
+function ModulesNav(){
+ const {pathname}=useLocation(),[open,setOpen]=React.useState(false),nav=React.useRef<HTMLElement>(null);
+ React.useEffect(()=>{setOpen(false);window.scrollTo?.(0,0)},[pathname]);
+ React.useEffect(()=>{if(open)nav.current?.querySelector('a.active')?.scrollIntoView?.({block:'nearest'})},[open]);
+ const current=menu.flatMap(([,paths])=>paths).find(path=>path===pathname)||'';
+ return <div className={'premium-modules'+(open?' is-open':'')} onKeyDown={event=>{if(event.key==='Escape')setOpen(false)}}>
+  <button type="button" className="premium-menu-toggle" aria-expanded={open} aria-controls="premium-modules-nav" onClick={()=>setOpen(value=>!value)}><span>Menu</span><strong>{labels[current]||'Escolher tela'}</strong><span aria-hidden="true">{open?'✕':'☰'}</span></button>
+  <nav ref={nav} id="premium-modules-nav" aria-label="Módulos Web">{menu.map(([group,paths])=><div key={group} role="group" aria-label={group}><span>{group}</span>{paths.map(path=><NavLink key={path} end to={path} onClick={()=>setOpen(false)}>{labels[path]}</NavLink>)}</div>)}</nav>
+ </div>;
+}
 // Um erro numa tela não pode impedir a abertura das outras.
 function ScreenBoundary({children}:{children:React.ReactNode}){return <ErrorBoundary key={useLocation().pathname}>{children}</ErrorBoundary>}
+/** Listas viram cartões no celular: cada célula recebe o nome da sua coluna. Planilhas e tabelas com campos ficam como estão. */
+export function labelTables(host:HTMLElement){
+ const apply=()=>{for(const table of host.querySelectorAll('table')){
+  const heads=[...table.querySelectorAll('thead tr')],names=[...(heads[0]?.children||[])].map(cell=>(cell.textContent||'').trim()),rows=[...table.querySelectorAll('tbody tr')];
+  const simple=heads.length===1&&names.length>=4&&rows.length>0&&!table.querySelector('tbody :is(input,select,textarea)')&&rows.every(row=>row.children.length===names.length);
+  if(!simple){if(table.hasAttribute('data-cards'))table.removeAttribute('data-cards');continue}
+  if(!table.hasAttribute('data-cards'))table.setAttribute('data-cards','');
+  for(const row of rows)[...row.children].forEach((cell,index)=>{if(cell.getAttribute('data-label')!==names[index])cell.setAttribute('data-label',names[index])});
+ }};
+ apply();const observer=new MutationObserver(apply);observer.observe(host,{childList:true,subtree:true,characterData:true});
+ return()=>observer.disconnect();
+}
 // O CSS do Desktop usa a classe da rota para o acabamento de cada tela.
 function ScreenFrame({children}:{children:React.ReactNode}){
- return <div className={'premium-content artisys-desktop-shell '+routeClassName(useLocation().pathname)}>{children}</div>;
+ const host=React.useRef<HTMLDivElement>(null);React.useEffect(()=>host.current?labelTables(host.current):undefined,[]);
+ return <div ref={host} className={'premium-content artisys-desktop-shell '+routeClassName(useLocation().pathname)}>{children}</div>;
 }
 function pickFile(options:{accept?:string}={}):Promise<File|null>{
  return new Promise(resolve=>{const input=document.createElement('input');input.type='file';input.style.display='none';document.body.append(input);
@@ -127,5 +151,5 @@ export function PremiumWorkspace({client,onClose,scopeKey}:{client:PremiumContra
  },[client,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status">Validando ambiente operacional…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><div className="premium-layout"><nav aria-label="Módulos Web">{menu.map(([group,paths])=><div key={group} role="group" aria-label={group}><span>{group}</span>{paths.map(path=><NavLink key={path} end to={path}>{labels[path]}</NavLink>)}</div>)}</nav><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></WorkContextProvider></MemoryRouter></div>
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><div className="premium-layout"><ModulesNav/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></WorkContextProvider></MemoryRouter></div>
 }

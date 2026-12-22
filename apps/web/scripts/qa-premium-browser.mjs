@@ -108,7 +108,20 @@ try{
  await page.getByRole('link',{name:'Configurações',exact:true}).click();await page.getByText('Administradora QA').waitFor();await page.getByRole('button',{name:'Criar cópia agora'}).click();await page.getByText('Cópia de segurança criada.').waitFor();
  await page.getByLabel('Cópia de segurança',{exact:true}).selectOption('qa-copia-1');assert.equal(await page.getByRole('button',{name:'Restaurar dados'}).isDisabled(),true);await page.getByLabel('Digite RESTAURAR para confirmar').fill('RESTAURAR');await shot('restaurar');await page.getByRole('button',{name:'Restaurar dados'}).click();await page.getByText(/Dados restaurados: 3/).waitFor();
  await page.getByRole('button',{name:'Adicionar colaborador'}).click();await page.getByRole('option',{name:'Maria Silva QA'}).waitFor({state:'attached'});await page.keyboard.press('Escape');const cancel=page.getByRole('button',{name:'Cancelar'});if(await cancel.count())await cancel.first().click();await shot('configuracoes');
- await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'Ponto',exact:true}).click();await page.getByRole('button',{name:/^Gerar de todos/}).waitFor();
+ // Celular pequeno e Chromebook com zoom: nada passa da largura e os formulários cabem na tela.
+ for(const [device,width,height] of [['celular',360,740],['chromebook',1093,500]]){
+  await page.setViewportSize({width,height});
+  for(const link of await page.locator('nav[aria-label="Módulos Web"] a').all()){
+   const toggle=page.locator('.premium-menu-toggle'),name=(await link.textContent()).trim();if(await toggle.isVisible())await toggle.click();await link.click();await page.waitForTimeout(300);
+   await page.waitForFunction(()=>!/Carregando|Calculando|Preparando|Consultando|Buscando/.test(document.querySelector('.premium-content')?.innerText||''));
+   const over=await page.evaluate(()=>{const width=document.documentElement.clientWidth,scrolls=node=>{for(let p=node.parentElement;p&&p!==document.body;p=p.parentElement)if(['auto','scroll'].includes(getComputedStyle(p).overflowX))return true;return false};
+    return [...(document.documentElement.scrollWidth>width+1?['página']:[]),...[...document.querySelectorAll('.premium-content *')].filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&(box.right>width+2||box.left<-2)&&!scrolls(node)}).slice(0,3).map(node=>node.tagName+'.'+node.className)]});
+   assert.deepEqual(over,[],device+' · '+name+': conteúdo fora da tela');
+   const add=page.locator('.premium-content button').filter({hasText:/^\s*(Nov[ao]|Adicionar|Cadastrar)/}).first();
+   if(await add.count()&&await add.isEnabled()){await add.click();await page.waitForTimeout(250);const modal=page.locator('.modal').last();if(await modal.count()){const fit=await modal.evaluate(node=>{const box=node.getBoundingClientRect();return node.scrollWidth<=node.clientWidth+1&&box.top>=0&&box.bottom<=innerHeight+1});assert.ok(fit,device+' · '+name+': formulário não cabe na tela');await modal.locator('.modal-header button').first().click()}}
+  }
+ }
+ await page.setViewportSize({width:390,height:844});await page.locator('.premium-menu-toggle').click();assert.ok(await page.getByRole('link',{name:'Painel',exact:true}).isVisible());await page.screenshot({path:'qa-artifacts/premium-browser/celular-menu.png'});await page.getByRole('link',{name:'Ponto',exact:true}).click();await page.getByRole('button',{name:/^Gerar de todos/}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=391,'a página não pode rolar para os lados no celular');await shot('celular');
  assert.deepEqual(errors,[]);
  const denied=await browser.newPage();await denied.goto(base+'/premium.html?project=nao-autorizado');await denied.getByRole('alert').waitFor();assert.equal(await denied.locator('nav[aria-label="Módulos Web"]').count(),0);
