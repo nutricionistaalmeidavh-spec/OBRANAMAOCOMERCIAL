@@ -399,8 +399,7 @@ export default function StorageServerSettings({onMessage}:Props){
   const statusTitle=form.operationalMode==='local'?'Dados neste computador':setupReady?'Servidor pronto':progress.stage==='error'?'Configuração interrompida':busy?'Configurando servidor':progress.stage==='waiting'?'Falta uma etapa':'Servidor ainda não concluído'
 
   return <>
-    <Card className="setting-card setting-card-feature storage-setup-card">
-      {serverLicense.data?.webPremium.authorized&&<div className="setting-actions"><small>Versão web liberada na sua licença. Para começar, use “Levar os dados para a web” em Configurações.</small></div>}
+    <Card className="setting-card setting-card-full storage-setup-card">
       <DocumentRecoveryNotice active={isServerMode && modules.documents?.state==='central-active'}/>
       <div className="storage-setup-head">
         <div className="storage-setup-title"><span className="storage-setup-icon"><Server size={20}/></span><div><h3>Como sua empresa usa o Obra na Mão?</h3><p>Escolha o cenário de uso. O sistema cuida da configuração e mantém as opções técnicas separadas.</p></div></div>
@@ -462,7 +461,7 @@ export default function StorageServerSettings({onMessage}:Props){
             <div className="storage-setup-steps">{SETUP_STEPS.map(step=><small key={step}>{step}</small>)}</div>
           </>}
           {progress.stage==='error'&&<div className="storage-error-summary"><strong>Ação necessária</strong><p>{progress.error}</p><Button variant="secondary" onClick={configureAndFinish} disabled={busy}>Tentar novamente</Button></div>}
-          {progress.stage==='waiting'&&!online.data?.linked&&<div className="storage-waiting-note"><strong>Conexão online necessária</strong><p>Vincule este Desktop em “Conexão Obra na Mão” e volte aqui para concluir.</p></div>}
+          {progress.stage==='waiting'&&!online.data?.linked&&<div className="storage-waiting-note"><strong>Conexão online necessária</strong><p>Vincule este computador na aba “Conta” e volte aqui para concluir.</p></div>}
           {setupReady&&<div className="storage-ready-note"><ShieldCheck size={17}/><span><strong>Computador conectado.</strong> Os computadores autorizados usam a mesma fonte operacional.</span></div>}
         </div>
       </div>

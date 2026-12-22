@@ -32,7 +32,7 @@ export default function SyncProjectsCard({ compact = false }: { compact?: boolea
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
     finally { setBusy(null) }
   }
-  return <Card style={{ marginBottom: 14 }}>
+  return <Card className={compact ? '' : 'setting-card-full'} style={compact ? { marginBottom: 14 } : undefined}>
     <div className="card-body" role="region" aria-label="Obras no celular">
       <h2 style={{ marginTop: 0 }}>Obras no celular</h2>
       <p>{unbound.length ? `${unbound.length} obra(s) deste computador ainda não aparecem no celular. Obras novas são publicadas automaticamente.` : 'Todas as obras deste computador já aparecem no celular.'}{data.limits ? ` Licença: ${data.limits.used} de ${data.limits.maxProjects} obra(s) online.` : ''}</p>

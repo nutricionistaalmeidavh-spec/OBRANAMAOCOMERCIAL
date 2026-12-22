@@ -22,7 +22,7 @@ export default function DocumentRootRecoveryNotice(){
     <p style={{margin:'6px 0',overflowWrap:'anywhere'}}><small>{central?'Servidor da empresa':'Local configurado'}: {health.data.root}</small></p>
     <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
       <button type="button" onClick={()=>void retry()} disabled={checking}>{checking?'Verificando...':central?'Verificar conexão':'Tentar reconectar pasta'}</button>
-      <Link to={ROUTES.systemSettings}>{central?'Ver configurações da conexão':'Configurar pasta em Dados e proteção'}</Link>
+      <Link to={ROUTES.systemSettings+(central?'?aba=computadores':'?aba=arquivos')}>{central?'Ver configurações da conexão':'Configurar pasta em Arquivos e backup'}</Link>
       {health.error&&<small>Não foi possível verificar novamente. Tente mais tarde.</small>}
     </div>
   </aside>

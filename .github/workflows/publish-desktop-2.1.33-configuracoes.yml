@@ -1,0 +1,144 @@
+name: Publish Obra na Mao Desktop 2.1.33 - Configuracoes em abas
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-desktop-2.1.33-configuracoes.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-desktop-2.1.33-configuracoes.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-desktop-2.1.33-configuracoes-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION: '2.1.33'
+
+jobs:
+  package:
+    # One-time opt-in: normal commits and merges must NEVER publish installers.
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[release-configuracoes-2.1.33]')
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Validate version and release freeze
+        shell: pwsh
+        run: |
+          if ((node -p "require('./apps/desktop/package.json').version") -ne "$env:VERSION") { throw 'Unexpected package version' }
+          if ((node -p "require('./apps/desktop/package-lock.json').version") -ne "$env:VERSION") { throw 'Unexpected lockfile version' }
+          if (-not (Select-String -Path '.github/workflows/commercial-desktop-ci.yml' -SimpleMatch "DESKTOP_AUTO_RELEASE_ENABLED: 'false'")) { throw 'Automatic release protection must stay disabled' }
+      - name: Install and verify Desktop
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          npm install --workspaces=false --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+          npm run lint
+          if ($LASTEXITCODE -ne 0) { throw 'lint failed' }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'test failed' }
+          npm run dist
+          if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
+      - name: Verify LAN and packaging contracts
+        shell: pwsh
+        run: |
+          npm --prefix apps/lan-server ci --workspaces=false --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'LAN dependency install failed' }
+          npm --prefix apps/lan-server test
+          if ($LASTEXITCODE -ne 0) { throw 'LAN tests failed' }
+          npm --prefix apps/lan-server run packaging:test
+          if ($LASTEXITCODE -ne 0) { throw 'LAN packaging tests failed' }
+      - name: Verify installer and updater metadata
+        shell: pwsh
+        run: |
+          $exe = "apps/desktop/release/Obra-na-Mao-Desktop-Setup-$env:VERSION.exe"
+          $blockmap = "$exe.blockmap"
+          $manifest = "apps/desktop/release/latest.yml"
+          foreach ($file in @($exe,$blockmap,$manifest)) {
+            if (-not (Test-Path $file)) { throw "Missing release asset: $file" }
+          }
+          if ((Get-Item $exe).Length -lt 100000000) { throw 'Installer size is unexpectedly small' }
+          $yaml = Get-Content $manifest -Raw
+          $sha512 = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe))))
+          if (-not $yaml.Contains("version: $env:VERSION")) { throw 'Wrong latest.yml version' }
+          if (-not $yaml.Contains($sha512)) { throw 'SHA512 mismatch' }
+          if (-not $yaml.Contains("Obra-na-Mao-Desktop-Setup-$env:VERSION.exe")) { throw 'Wrong updater filename' }
+      - name: Preserve installer as CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-2.1.33-Windows
+          path: |
+            apps/desktop/release/Obra-na-Mao-Desktop-Setup-2.1.33.exe
+            apps/desktop/release/Obra-na-Mao-Desktop-Setup-2.1.33.exe.blockmap
+            apps/desktop/release/latest.yml
+          if-no-files-found: error
+
+  upgrade:
+    # Atualiza uma instalação real pelo mesmo botão do cliente e confere banco e documentos.
+    name: Upgrade ${{ matrix.baseline }} (${{ matrix.scenario }})
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { baseline: '2.1.32', scenario: inside-canonical }
+          - { baseline: '2.1.31', scenario: external-canonical }
+          - { baseline: '2.0.0', scenario: external-canonical }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-2.1.33-Windows
+          path: ${{ runner.temp }}/obra-fixed-release
+      - name: Real in-place upgrade and data preservation
+        shell: pwsh
+        env:
+          CI_UPDATE_VERSION: '2.1.33'
+        run: ./scripts/ci/windows-install-over.ps1 -Scenario '${{ matrix.scenario }}' -Release "$env:RUNNER_TEMP/obra-fixed-release" -TargetVersion '2.1.33' -Baseline '${{ matrix.baseline }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-${{ matrix.baseline }}-${{ matrix.scenario }}
+          path: ${{ runner.temp }}/obra-install-over/evidence/
+          if-no-files-found: warn
+
+  publish:
+    needs: upgrade
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-configuracoes-2.1.33]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-2.1.33-Windows
+          path: release
+      - name: Publish the exact tested installer
+        run: |
+          set -euo pipefail
+          tag="desktop-commercial-v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release $tag already exists; refusing to replace prior files"; exit 1; fi
+          exe="release/Obra-na-Mao-Desktop-Setup-$VERSION.exe"
+          grep -F "$(openssl dgst -sha512 -binary "$exe" | base64 -w0)" release/latest.yml >/dev/null
+          gh release create "$tag" "$exe" "$exe.blockmap" release/latest.yml --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Obra na Mão Desktop Comercial v$VERSION" --notes "Configurações organizadas em seis abas: Conta, Web e celular, Computadores, Equipe, Arquivos e backup e Sistema. Conflitos e falhas de sincronização aparecem no topo em qualquer aba. O quadro da versão web ficou legível e mostra o andamento do envio."

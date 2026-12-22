@@ -6,7 +6,7 @@ import { ROUTES } from '../routes/registry'
 const cards = [
   {to:ROUTES.documents,title:'Documentos',description:'Acesse arquivos, modelos e documentos gerados pelo sistema.',icon:FileArchive},
   {to:ROUTES.import,title:'Importar planilha',description:'Importe dados financeiros, operacionais e cadastrais com os fluxos existentes.',icon:FileSpreadsheet},
-  {to:ROUTES.systemSettings,title:'Configurações do sistema',description:'Gerencie conectividade, backup, pastas, produto, layout e manutenção do aplicativo.',icon:Settings},
+  {to:ROUTES.systemSettings,title:'Configurações do sistema',description:'Conta, web e celular, computadores, equipe, backup e aparência.',icon:Settings},
 ]
 
 export default function SettingsHubPage(){

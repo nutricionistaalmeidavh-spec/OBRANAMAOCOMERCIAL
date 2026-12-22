@@ -1,3 +1,4 @@
+import { Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, Card, Confirm, Field } from './ui'
 import { useAsync } from '../hooks/useAsync'
@@ -60,27 +61,17 @@ export default function SyncSettings() {
   const lanClient = state?.source === 'lan-client'
   const remoteCoordinator = state?.source === 'remote'
   return <>
-    <Card className="setting-card setting-card-feature" id="sync-settings">
-      <h3>Sincronização da obra</h3>
-      <p>O aplicativo sincroniza automaticamente a obra identificada na conta. Se houver um conflito de identificação, os dados locais ficam preservados.</p>
-      <p><strong>Celular e Desktop trabalham sobre a mesma obra.</strong> Depois do vínculo, as alterações são conciliadas automaticamente quando houver conexão.</p>
-      <details><summary>Como funciona entre computadores</summary><p><strong>Web/PWA continua incluído.</strong> {remoteCoordinator ? "No modo servidor próprio, este Desktop autorizado precisa permanecer ligado e conectado para manter a sincronização entre o servidor central e o PWA. Enquanto estiver desligado, o PWA conserva sua operação Cloudflare/D1, mas as alterações aguardam a próxima sincronização." : "Na rede local, a sincronização central é responsabilidade do PC principal."}</p></details>
+    <Card className="setting-card setting-card-full" id="sync-settings">
+      <div className="setting-card-title"><Smartphone size={21}/><h3>Obra no celular</h3><span className={`status ${state?.configured && !state.paused ? 'status-success' : ''}`}>{state?.running ? 'Sincronizando...' : state?.paused ? (state.pauseReason || 'Pausada — confira o vínculo') : state?.configured ? 'Sincronização automática ativa' : 'Ainda não configurada'}</span></div>
+      <p>O encarregado usa o celular na obra e as alterações chegam aqui sozinhas quando há internet. Sem conexão, o trabalho deste computador fica guardado.</p>
       {remoteCoordinator && <p role="status"><strong>Coordenador do servidor próprio.</strong> Somente o Desktop autorizado para esta obra pode enviar e receber alterações do PWA. A troca do coordenador exige migração assistida.</p>}
       {lanClient && <p role="status"><strong>A sincronização central é responsabilidade do PC principal.</strong> Este computador continua usando os dados do servidor da empresa e acompanha o estado online, mas não executa push/pull central diretamente.</p>}
-      <details><summary>Diagnóstico e recuperação de vínculo</summary><div className="form-grid">
-        <Field label="Empresa local"><select value={companyId} disabled={busy || lanClient} onChange={event => { setCompanyId(event.target.value); setWorkId('') }}><option value="">Selecione...</option>{companies.data?.map(item => <option key={item.id} value={item.id}>{item.razao_social || item.nome_fantasia}</option>)}</select></Field>
-        <Field label="Obra local"><select value={workId} disabled={busy || lanClient || !companyId} onChange={event => setWorkId(event.target.value)}><option value="">Selecione...</option>{choices.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
-      </div>
-      <div className="setting-actions">
-        <Button disabled={busy || lanClient || !company || !work} onClick={prepare}>Conferir vínculo e ativar</Button>
-        <Button variant="secondary" disabled={busy || !state?.configured || state.paused || state.running} onClick={() => perform(() => window.fluxoDre.online.syncNow(), 'Tentativa concluída. Confira as pendências abaixo.')}>Sincronizar agora</Button>
-      </div>
-      </details><div role="status" aria-live="polite" style={{ marginTop: 12 }}>
-        <strong>{state?.running ? 'Sincronizando...' : state?.paused ? (state.pauseReason || 'Pausada — confira o vínculo') : state?.configured ? 'Sincronização automática ativa' : 'Ainda não configurada'}</strong>
+      <div role="status" aria-live="polite">
+        {state?.scope && <p><strong>{state.scope.companyName} / {state.scope.workName}</strong></p>}
         <p>{state?.pending ?? 0} alteração(ões) aguardando envio · {conflicts.length} conflito(s)</p>
-        <small>Última atualização: {state?.lastSyncAt ? new Date(state.lastSyncAt).toLocaleString('pt-BR') : 'nenhuma'}. Se a rede falhar, o trabalho deste computador é preservado.</small>
-        {state?.scope && <div><p><strong>{state.scope.companyName} / {state.scope.workName}</strong></p><details><summary>Detalhes técnicos</summary><small>Destino: {state.scope.baseUrl} · obra remota {state.scope.remoteProjectId}</small></details></div>}
+        <small>Última atualização: {state?.lastSyncAt ? new Date(state.lastSyncAt).toLocaleString('pt-BR') : 'nenhuma'}.</small>
       </div>
+      <div className="setting-actions"><Button variant="secondary" disabled={busy || !state?.configured || state.paused || state.running} onClick={() => perform(() => window.fluxoDre.online.syncNow(), 'Tentativa concluída. Confira as pendências abaixo.')}>Sincronizar agora</Button></div>
       {!!state?.projects?.length && <section aria-label="Outras obras sincronizadas"><h4>Outras obras no celular</h4><ul>{state.projects.map(project => <li key={project.id}><strong>{project.workName}</strong> · {project.lastError ? <span role="alert">{project.lastError}</span> : project.lastSyncAt ? 'Atualizada em ' + new Date(project.lastSyncAt).toLocaleString('pt-BR') : 'Aguardando a primeira sincronização'}{project.pending ? ` · ${project.pending} alteração(ões) aguardando envio` : ''}{project.fieldRdoIssues.map((issue, index) => <div key={index}><small>{issue.date ? new Date(issue.date + 'T12:00:00').toLocaleDateString('pt-BR') + ': ' : ''}{issue.message}</small>{issue.code === 'manual_rdo_exists' && issue.date && <Button variant="secondary" disabled={busy || state?.running} onClick={() => perform(() => window.fluxoDre.online.linkFieldRdo(issue.date as string, project.workId), 'Vínculo dos diários registrado. Acompanhe a próxima sincronização.')}>Juntar ao RDO do escritório</Button>}</div>)}</li>)}</ul></section>}
       {!!state?.projectIssues?.length && <p role="status" className="error-box">{state.projectIssues[0].message}</p>}
       {(error || state?.lastError) && <p role="alert" className="error-box">{error || state?.lastError}</p>}
@@ -97,6 +88,17 @@ export default function SyncSettings() {
           <div className="setting-actions"><Button variant="secondary" disabled={busy || state?.running} onClick={() => setResolution({ id: item.id, choice: 'keep_local' })}>Manter versão deste computador</Button><Button variant="secondary" disabled={busy || state?.running} onClick={() => setResolution({ id: item.id, choice: 'accept_remote' })}>Usar versão do Obra360</Button></div>
         </div>
       })}</section>}
+      <details open={!!state && !state.configured && !lanClient || undefined}><summary>Escolher ou corrigir a obra vinculada</summary>
+      <div className="form-grid">
+        <Field label="Empresa local"><select value={companyId} disabled={busy || lanClient} onChange={event => { setCompanyId(event.target.value); setWorkId('') }}><option value="">Selecione...</option>{companies.data?.map(item => <option key={item.id} value={item.id}>{item.razao_social || item.nome_fantasia}</option>)}</select></Field>
+        <Field label="Obra local"><select value={workId} disabled={busy || lanClient || !companyId} onChange={event => setWorkId(event.target.value)}><option value="">Selecione...</option>{choices.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
+      </div>
+      <div className="setting-actions">
+        <Button disabled={busy || lanClient || !company || !work} onClick={prepare}>Conferir vínculo e ativar</Button>
+      </div>
+      {state?.scope && <small>Destino: {state.scope.baseUrl} · obra remota {state.scope.remoteProjectId}</small>}
+      </details>
+      <details><summary>Como funciona com vários computadores</summary><p><strong>Web/PWA continua incluído.</strong> {remoteCoordinator ? "No modo servidor próprio, este Desktop autorizado precisa permanecer ligado e conectado para manter a sincronização entre o servidor central e o PWA. Enquanto estiver desligado, o PWA conserva sua operação Cloudflare/D1, mas as alterações aguardam a próxima sincronização." : "Na rede local, a sincronização central é responsabilidade do PC principal."}</p></details>
       <Confirm open={confirmation} title="Confirmar publicação desta obra" description={`${company?.razao_social || ''} / ${work?.nome || ''} → ${remote?.company || ''} / ${remote?.project || ''}. A sincronização enviará dados operacionais e indicadores dos módulos autorizados, além de obrigações financeiras quando houver permissão. Não vincule obras diferentes.`} onCancel={() => setConfirmation(false)} onConfirm={() => { setConfirmation(false); void perform(() => window.fluxoDre.online.configureSync({ companyId: Number(companyId), workId: Number(workId) }), 'Vínculo de sincronização configurado.') }}/>
       <Confirm open={!!resolution} title="Resolver divergência" description={resolution?.choice === 'accept_remote' ? 'A versão do Obra360 substituirá os campos divergentes deste computador. Esta decisão será registrada.' : 'A versão deste computador será mantida e enviada ao Obra360 na próxima sincronização. Esta decisão será registrada.'} onCancel={() => setResolution(null)} onConfirm={() => { const selected = resolution!; setResolution(null); void perform(() => window.fluxoDre.online.resolveLocalConflict(selected.id, selected.choice), 'Conflito revisado. Acompanhe a próxima sincronização.') }}/>
     </Card>

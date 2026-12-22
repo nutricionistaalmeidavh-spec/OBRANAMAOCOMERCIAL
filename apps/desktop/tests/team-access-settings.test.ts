@@ -10,7 +10,7 @@ const online=fs.readFileSync(path.resolve(process.cwd(),'electron/services/onlin
 describe('Equipe e acessos canônica no Desktop',()=>{
   it('apresenta a gestão de colaboradores nas Configurações do Desktop',()=>{
     expect(settings).toContain('TeamAccessSettings')
-    expect(settings).toContain('Equipe e acessos')
+    expect(settings).toContain('<Panel id="equipe"')
     expect(team).toContain('Adicionar colaborador')
     expect(team).toContain('Aguardando primeiro acesso')
     expect(team).toContain('Código de convite')

@@ -81,25 +81,30 @@ try{
   const legacyBrand=page.getByText('Fluxo DRE',{exact:true});if(await legacyBrand.count()&&await legacyBrand.first().isVisible())throw new Error('QA renderer must use the command-center shell');
   await page.screenshot({path:path.join(outDir,'00-electron-settings-hub-command-center.png'),fullPage:true});
   await page.getByRole('link',{name:'Configurações do sistema'}).click();await page.getByRole('heading',{name:'Configurações',exact:true}).waitFor({state:'visible'});
+  const tab=async name=>{await page.getByRole('tab',{name,exact:true}).click();const visible=await page.locator('[role=tabpanel]:visible').count();if(visible!==1)throw new Error('Settings must show one tab at a time: '+visible)};
+  await page.getByRole('heading',{name:'Este computador na conta da empresa'}).waitFor({state:'visible'});await page.getByText('Vinculado',{exact:true}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'Testar conexão'}).click();await page.getByText('Conexão online ativa — Empresa QA.').waitFor({state:'visible'});
+  // Conflito aparece em qualquer aba e leva para onde se resolve.
+  await page.getByRole('alert').filter({hasText:'alterado em dois lugares'}).getByRole('button',{name:'Resolver'}).click();await page.locator('#sync-settings').waitFor({state:'visible'});
+  await tab('Computadores');
   await page.getByRole('heading',{name:'Como sua empresa usa o Obra na Mão?'}).waitFor({state:'visible'});
   const storageMode=page.getByLabel('Cenário de uso');await storageMode.waitFor({state:'visible'});
   await page.getByRole('button',{name:'Salvar configuração'}).waitFor({state:'visible'});
   await storageMode.selectOption('lan-host');
   await page.getByRole('button',{name:'Configurar uso compartilhado'}).waitFor({state:'visible'});
   await page.getByText('Avançado e diagnóstico').waitFor({state:'visible'});
-  await page.getByRole('heading',{name:'Conexão Obra na Mão'}).waitFor({state:'visible'});await page.getByText('Online vinculado').waitFor({state:'visible'});
-  await page.getByRole('heading',{name:'Equipe e acessos',level:2,exact:true}).waitFor({state:'visible'});await page.getByRole('button',{name:'Adicionar colaborador'}).waitFor({state:'visible'});await page.getByText('JOINQA01').waitFor({state:'visible'});
+  await tab('Equipe');
+  await page.getByRole('heading',{name:'Equipe e acessos',exact:true}).waitFor({state:'visible'});await page.getByRole('button',{name:'Adicionar colaborador'}).waitFor({state:'visible'});await page.getByText('JOINQA01').waitFor({state:'visible'});
   await page.getByRole('button',{name:'Adicionar colaborador'}).click();
   const teamDialog=page.getByRole('dialog',{name:'Adicionar colaborador'});await teamDialog.waitFor({state:'visible'});
   await teamDialog.getByLabel('E-mail').fill('novo.qa@example.test');await teamDialog.getByLabel('Perfil').selectOption('foreman');
   const desktopAccess=teamDialog.locator('[data-team-channel="desktop"]');if(!await desktopAccess.isChecked())await desktopAccess.check();
   await teamDialog.getByRole('button',{name:'Salvar e gerar convite'}).click();
   await page.getByText(/Código de convite: NEWQA001/).waitFor({state:'visible'});
-  const syncCard=page.locator('#sync-settings');await syncCard.waitFor({state:'visible'});await syncCard.getByText('Sincronização da obra').waitFor({state:'visible'});await syncCard.getByText('2 alteração(ões) aguardando envio · 1 conflito(s)').waitFor({state:'visible'});
+  await tab('Web e celular');const syncCard=page.locator('#sync-settings');await syncCard.waitFor({state:'visible'});await syncCard.getByText('Obra no celular',{exact:true}).waitFor({state:'visible'});await syncCard.getByText('2 alteração(ões) aguardando envio · 1 conflito(s)').waitFor({state:'visible'});
   await page.screenshot({path:path.join(outDir,'01-electron-settings-sync.png'),fullPage:true});
 
-  await page.getByRole('button',{name:'Testar conexão'}).click();await page.getByText('Conexão online ativa — Empresa QA.').waitFor({state:'visible'});
-  await syncCard.getByText('Diagnóstico e recuperação de vínculo').click();
+  await syncCard.getByText('Escolher ou corrigir a obra vinculada').click();
   await syncCard.getByLabel('Empresa local').selectOption('1');await syncCard.getByLabel('Obra local').selectOption('10');await syncCard.getByRole('button',{name:'Conferir vínculo e ativar'}).click();
   const publishDialog=page.getByRole('dialog',{name:'Confirmar publicação desta obra'});await publishDialog.waitFor({state:'visible'});await publishDialog.getByRole('button',{name:'Confirmar'}).click();await syncCard.getByText('Vínculo de sincronização configurado.').waitFor({state:'visible'});
 

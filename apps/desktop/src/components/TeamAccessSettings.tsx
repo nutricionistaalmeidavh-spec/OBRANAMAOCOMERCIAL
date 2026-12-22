@@ -182,22 +182,22 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     finally{setBusy(false)}
   }
 
-  if(loading)return <Card className="setting-card setting-card-wide"><Loading label="Carregando equipe e acessos..."/></Card>
-  if(error)return <Card className="setting-card setting-card-wide"><ErrorState error={error} retry={()=>void load()}/></Card>
-  if(sessionRole!=='admin')return <Card className="setting-card setting-card-wide"><ShieldCheck size={21}/><div className="setting-card-copy"><h3>Equipe e acessos</h3><p>Somente administradores podem criar colaboradores e alterar permissões.</p></div></Card>
+  if(loading)return <Card className="setting-card setting-card-full"><Loading label="Carregando equipe e acessos..."/></Card>
+  if(error)return <Card className="setting-card setting-card-full"><ErrorState error={error} retry={()=>void load()}/></Card>
+  if(sessionRole!=='admin')return <Card className="setting-card setting-card-full"><ShieldCheck size={21}/><div className="setting-card-copy"><h3>Equipe e acessos</h3><p>Somente administradores podem criar colaboradores e alterar permissões.</p></div></Card>
   if(!team)return null
 
   return <>
-    <Card className="setting-card setting-card-wide">
+    <Card className="setting-card setting-card-full">
       <Users size={21}/>
       <div className="setting-card-copy">
         <h3>Equipe e acessos</h3>
-        <p>Este é o mesmo cadastro de usuários usado pelo Web/PWA. Funções, módulos, canais e convites não são duplicados no Desktop.</p>
+        <p>A mesma equipe vale para este computador, a web e o celular.</p>
       </div>
       {!!projects.length&&<Field label="Obra"><select value={projectId} disabled={busy} onChange={event=>{const selected=event.target.value;closeEditor();setProjectId(selected);void load(selected)}}><option value="">Obra principal</option>{projects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select></Field>}
       <div className="setting-actions"><Button icon={<Plus size={15}/>} onClick={()=>openEditor()}>Adicionar colaborador</Button><Button variant="secondary" icon={<RefreshCw size={15}/>} onClick={()=>void load()}>Atualizar</Button></div>
       {team.storageTopology.mode==='local-single'
-        ?<div className="success-box"><strong>Desktop adicional indisponível.</strong> Esta empresa usa somente este computador. Para liberar Desktop a colaboradores, altere para “Vários computadores” na configuração de dados. O acesso Web / celular continua disponível.</div>
+        ?<div className="success-box"><strong>Desktop adicional indisponível.</strong> Esta empresa usa somente este computador. Para liberar Desktop a colaboradores, altere para “Vários computadores” na aba Computadores. O acesso Web / celular continua disponível.</div>
         :team.storageTopology.serverId
           ?<div className="success-box"><strong>Desktop vinculado ao servidor da empresa.</strong> Novos acessos Desktop herdam automaticamente o servidor <code>{team.storageTopology.serverId}</code>.</div>
           :null}
