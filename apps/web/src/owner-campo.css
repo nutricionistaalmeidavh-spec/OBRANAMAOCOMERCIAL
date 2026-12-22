@@ -1,0 +1,20 @@
+.owner-campo{min-width:0}
+.owner-campo-new{border:1px solid #dbe3ef;border-radius:15px;background:#f8faff;padding:16px;margin:0 0 14px}
+.owner-campo summary{cursor:pointer;font-weight:700;color:#33486b}
+.owner-campo form{display:grid;gap:12px;margin-top:14px}
+.owner-campo form label{display:grid;gap:6px;font-weight:650;font-size:.84rem;color:#354058;min-width:0}
+.owner-campo :is(input,select){min-height:44px;width:100%;box-sizing:border-box;padding:10px;border:1px solid #c7cede;border-radius:10px;background:#fff;color:#19243a;font:inherit}
+.owner-campo-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:16px}
+.owner-campo-metrics>div{border:1px solid #e7ebf2;border-radius:15px;padding:12px;background:#f8faff}
+.owner-campo-metrics small{display:block;color:#5b6a81}.owner-campo-metrics strong{display:block;margin-top:5px;font-size:1.55rem}
+.owner-campo-list{display:grid;gap:12px}
+.owner-campo-card{border:1px solid #e0e7f0;border-radius:16px;background:#fff;padding:16px;min-width:0;display:grid;gap:14px}
+.owner-campo-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:9px}.owner-campo-head h3{margin:0 0 4px;font-size:1.06rem}.owner-campo-head small{color:#5b6a81}
+.owner-campo-state{border-radius:999px;font-weight:750;font-size:.78rem;padding:6px 10px;background:#e9edf3;color:#3d4a5f}
+.owner-campo-state.is-no_ar{background:#def4e4;color:#17603a}.owner-campo-state.is-sem_sinal{background:#fde3e0;color:#8c1c13}
+.owner-campo-alerts{margin:0;padding:12px 12px 12px 30px;border-radius:12px;background:#fff6df;color:#6b4100;font-size:.88rem}
+.owner-campo-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}.owner-campo-card dt{font-size:.77rem;color:#5b6a81}.owner-campo-card dd{margin:2px 0 0;font-weight:650;font-variant-numeric:tabular-nums}
+.owner-campo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.owner-campo-actions a{box-sizing:border-box;display:inline-flex;align-items:center;min-height:44px;padding-block:0;text-decoration:none}
+.owner-campo-key{display:grid;gap:10px;justify-items:start;border:1px solid #b9e3c6;background:#f0faf3;border-radius:15px;padding:16px;margin-bottom:14px}.owner-campo-key p{margin:0}.owner-campo-key code{overflow-wrap:anywhere;background:#fff;border-radius:9px;padding:10px;width:100%;box-sizing:border-box}
+@media(min-width:680px){.owner-campo-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.owner-campo-card dl{grid-template-columns:repeat(5,minmax(0,1fr))}.owner-campo form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}.owner-campo form button{justify-self:start}}
+@media(min-width:1000px){.owner-product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
