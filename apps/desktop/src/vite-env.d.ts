@@ -12,7 +12,7 @@ type OperationalStorageMode = 'local'|'lan-host'|'lan-client'|'remote'
 type CompanyStorageRequirement = { mode:'lan-server'|'remote'; serverId:string; autoEnroll?:boolean }
 type ModuleStorageKey = 'core'|'operation'|'planning'|'finance'|'rh'|'documents'
 type ModuleStorageStateName = 'local'|'central-ready'|'central-active'|'migration-required'
-type ModuleStorageState = { module:ModuleStorageKey; state:ModuleStorageStateName; localRecords:number; capabilityAvailable?:boolean; dependencyBlockedBy?:ModuleStorageKey; coreDependencyBlocked?:boolean }
+type ModuleStorageState = { module:ModuleStorageKey; state:ModuleStorageStateName; batchEditing?:boolean; localRecords:number; capabilityAvailable?:boolean; dependencyBlockedBy?:ModuleStorageKey; coreDependencyBlocked?:boolean }
 type ModuleStorageStates = Record<ModuleStorageKey,ModuleStorageState>
 type ModuleMigrationAttempt = { migrationId:string; module:ModuleStorageKey; sourceFingerprint:string; expectedCounts:Record<string,number>; status:string; lastError?:string|null; createdAt?:string; updatedAt?:string }
 type ModuleMigrationStatus = { module:ModuleStorageKey; attempt:ModuleMigrationAttempt|null; storage:ModuleStorageState }
@@ -131,7 +131,7 @@ interface Window { fluxoDre: {
     memberStatus(memberId:string,status:'active'|'revoked',projectId?:string):Promise<{member:{id:string;email:string;role:string;status:'active'|'revoked'}}>;
     companyDevices():Promise<{devices:Array<{id:string;name:string;platform?:string;email?:string;status:'active'|'revoked';lastSeenAt?:string;installationId?:string}>}>;
     revokeCompanyDevice(deviceId:string):Promise<{ok:boolean}>;
-    session():Promise<any>;disconnect():Promise<any>;syncPull(sinceRevision?:number):Promise<any>;syncPush(changes:any[]):Promise<any>;
+    session():Promise<any>;premiumRead(input:{method:'GET';path:string;query?:Record<string,string|number>}):Promise<unknown>;premiumOperation(input:{method:'GET'|'POST'|'PUT'|'PATCH'|'DELETE';path:string;query?:Record<string,unknown>;body?:unknown;requestId?:string}):Promise<unknown>;disconnect():Promise<any>;syncPull(sinceRevision?:number):Promise<any>;syncPush(changes:any[]):Promise<any>;
     publishMobileSummary(summary:any):Promise<any>;financeRead(view:string):Promise<any>;financeWrite(action:string,input:any):Promise<any>;
     publishFinanceReference(obligations:any[]):Promise<any>;aiAnalyze(input:any):Promise<any>;conflicts():Promise<any>;resolveConflict(conflictId:string,resolution:'accept_desktop'|'keep_mobile'):Promise<any>
   };

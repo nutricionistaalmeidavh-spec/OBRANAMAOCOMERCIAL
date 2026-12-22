@@ -1,4 +1,4 @@
-const { paymentStatus } = require('./domain-core.cjs')
+const { paymentStatus, syncLinkedReceivable } = require('./domain-core.cjs')
 const { validateLocationWrite } = require('./location-integrity.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -266,9 +266,13 @@ class DatabaseService {
     return this.db.transaction(() => {
       const items = payload.itens || []
       for (const item of items) {
-        const budget = this.get('itens_orcamentarios', item.item_orcamentario_id)
-        const previous = this.db.prepare(`SELECT COALESCE(SUM(mi.quantidade_periodo),0) total FROM medicao_itens mi JOIN medicoes m ON m.id=mi.medicao_id WHERE mi.item_orcamentario_id=? AND m.deleted_at IS NULL AND m.status!='cancelada'`).get(item.item_orcamentario_id).total
-        if (previous + Number(item.quantidade_periodo) > budget.quantidade && !item.justificativa_excesso) throw new Error(`Medição excede o orçamento do item ${budget.descricao}. Orçado: ${budget.quantidade} ${budget.unidade||''} · já medido: ${previous} · restante: ${Math.max(Number(budget.quantidade)-Number(previous),0)} · nesta medição: ${Number(item.quantidade_periodo)}. Informe uma justificativa.`)
+        const budget = item.item_orcamentario_id ? this.get('itens_orcamentarios', item.item_orcamentario_id) : null
+        if (!budget || budget.deleted_at) throw new Error('Item orçamentário da medição não encontrado.')
+        if (Number(budget.obra_id) !== Number(payload.obra_id)) throw new Error('Item orçamentário deve pertencer à mesma obra da medição.')
+        if (!Number.isFinite(Number(item.quantidade_periodo || 0)) || Number(item.quantidade_periodo || 0) < 0) throw new Error('Quantidade medida inválida.')
+        // A própria medição em edição não conta como quantidade já medida.
+        const previous = this.db.prepare(`SELECT COALESCE(SUM(mi.quantidade_periodo),0) total FROM medicao_itens mi JOIN medicoes m ON m.id=mi.medicao_id WHERE mi.item_orcamentario_id=? AND mi.medicao_id!=? AND m.deleted_at IS NULL AND m.status!='cancelada'`).get(item.item_orcamentario_id, Number(payload.id || 0)).total
+        if (previous + Number(item.quantidade_periodo) > budget.quantidade && !String(item.justificativa_excesso || '').trim()) throw new Error(`Medição excede o orçamento do item ${budget.descricao}. Orçado: ${budget.quantidade} ${budget.unidade||''} · já medido: ${previous} · restante: ${Math.max(Number(budget.quantidade)-Number(previous),0)} · nesta medição: ${Number(item.quantidade_periodo)}. Informe uma justificativa.`)
       }
       const medicao = this.save('medicoes', payload)
       if (payload.id) this.db.prepare('DELETE FROM medicao_itens WHERE medicao_id=?').run(medicao.id)
@@ -278,17 +282,19 @@ class DatabaseService {
         const previous = item.item_orcamentario_id ? this.db.prepare(`SELECT COALESCE(SUM(mi.quantidade_periodo),0) total FROM medicao_itens mi JOIN medicoes m ON m.id=mi.medicao_id WHERE mi.item_orcamentario_id=? AND mi.medicao_id!=? AND m.deleted_at IS NULL AND m.status!='cancelada'`).get(item.item_orcamentario_id, medicao.id).total : 0
         insert.run(medicao.id, item.item_orcamentario_id || null, item.etapa_id || budget?.etapa_id || null, item.descricao || budget?.descricao || 'Item medido', item.unidade || budget?.unidade || 'un', Number(item.quantidade_total || budget?.quantidade || 0), Number(item.quantidade_periodo || 0), Number(previous) + Number(item.quantidade_periodo || 0), Number(item.valor_periodo_centavos || 0), item.justificativa_excesso || null)
       }
-      if (payload.conta?.empresa_id && Number(payload.valor_liquido_centavos) > 0 && ['faturada','recebida'].includes(payload.status)) {
-        const existing = this.db.prepare("SELECT id FROM contas WHERE origem_tipo='medicao' AND origem_id=? AND deleted_at IS NULL").get(medicao.id)
-        const account = {
-          ...payload.conta, tipo: 'receber', obra_id: medicao.obra_id, frente_id: medicao.frente_id || null, medicao_id: medicao.id,
-          descricao: payload.conta.descricao || `Medicao ${medicao.numero}`, valor_bruto_centavos: Number(payload.valor_bruto_centavos || payload.valor_liquido_centavos),
-          retencoes_centavos: Number(payload.retencoes_centavos || 0), descontos_centavos: Number(payload.descontos_centavos || 0),
-          valor_centavos: Number(payload.valor_liquido_centavos), origem_tipo: 'medicao', origem_id: medicao.id,
-          status: payload.status === 'recebida' ? 'recebido' : 'pendente'
-        }
-        this.save('contas', existing ? { ...account, id: existing.id } : account)
-      }
+      const existing = this.db.prepare("SELECT * FROM contas WHERE origem_tipo='medicao' AND origem_id=? AND deleted_at IS NULL").get(medicao.id) || null
+      syncLinkedReceivable({
+        existing, conta: payload.conta, settled: medicao.status === 'recebida',
+        billable: ['faturada','recebida'].includes(medicao.status) && Number(medicao.valor_liquido_centavos || 0) > 0,
+        paid: existing ? Number(this.db.prepare('SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos_conta WHERE conta_id=?').get(existing.id).total) : 0,
+        values: {
+          obra_id: medicao.obra_id, frente_id: medicao.frente_id || null, medicao_id: medicao.id, descricao: `Medicao ${medicao.numero}`,
+          valor_bruto_centavos: Number(medicao.valor_bruto_centavos || medicao.valor_liquido_centavos || 0),
+          retencoes_centavos: Number(medicao.retencoes_centavos || 0), descontos_centavos: Number(medicao.descontos_centavos || 0),
+          valor_centavos: Number(medicao.valor_liquido_centavos || 0), origem_tipo: 'medicao', origem_id: medicao.id
+        },
+        save: account => this.save('contas', account)
+      })
       this.audit('medicoes', medicao.id, 'salvar_medicao_com_itens', { obra_id: medicao.obra_id, frente_id: medicao.frente_id || null, itens: items.length, status: medicao.status })
       return medicao
     })()

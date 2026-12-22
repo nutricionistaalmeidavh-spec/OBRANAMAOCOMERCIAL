@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useAsync } from '../hooks/useAsync'
 import SyncSettings from '../components/SyncSettings'
+import WebDataSettings from '../components/WebDataSettings'
 import AccountSwitcher from '../components/AccountSwitcher'
 import StorageServerSettings from '../components/StorageServerSettings'
 import TeamAccessSettings from '../components/TeamAccessSettings'
@@ -38,6 +39,7 @@ export default function SettingsPage(){
     <AccountSwitcher/>
     <SettingsGroup title="Dados e conectividade" description="Defina onde os dados operacionais vivem e como este Desktop se conecta aos demais canais.">
       <SyncSettings/>
+      <WebDataSettings/>
       <Card className="setting-card setting-card-wide">
         <Cloud size={21}/>
         <div className="setting-card-copy">

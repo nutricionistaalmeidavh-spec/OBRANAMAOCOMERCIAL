@@ -102,6 +102,19 @@ contextBridge.exposeInMainWorld('fluxoDre', {
     index: (rootId) => call('explorer:index', { rootId }),
     moveToSigned: (rootId, relativePath) => call('explorer:move-to-signed', { rootId, relativePath })
   },
+  webData: {
+    state: () => call('web-data:state'),
+    start: () => call('web-data:start'),
+    run: () => call('web-data:run'),
+    verify: () => call('web-data:verify'),
+    setMode: (mode) => call('web-data:mode', { mode }),
+    resolve: (id, choice) => call('web-data:resolve', { id, choice }),
+    onStateChanged: (listener) => {
+      const handler = (_event, state) => listener(state)
+      ipcRenderer.on('web-data:state-changed', handler)
+      return () => ipcRenderer.removeListener('web-data:state-changed', handler)
+    }
+  },
   scanner: {
     capabilities: () => call('scanner:capabilities'),
     start: (data) => call('scanner:start', data),
@@ -168,6 +181,8 @@ contextBridge.exposeInMainWorld('fluxoDre', {
     localTransferPreview: () => call('online:local-transfer-preview'),
     transferToLocal: (input) => call('online:local-transfer', input),
     session: () => call('online:session'),
+    premiumRead: input => call('online:premium-read', input),
+    premiumOperation: input => call('online:premium-operation', input),
     setStorageTopology: (input) => call('online:set-storage-topology', input),
     membersList: (projectId) => call('online:members-list', { projectId }),
     memberSave: (input) => call('online:member-save', input),

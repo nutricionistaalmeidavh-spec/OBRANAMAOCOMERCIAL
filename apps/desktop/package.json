@@ -44,6 +44,9 @@
         "filter": [
           "index.cjs",
           "received-notes.cjs",
+          "tenant-sync.cjs",
+          "tenant-sync-server.cjs",
+          "tenant-sync-client.cjs",
           "package.json",
           "nfe-xml.mjs"
         ]

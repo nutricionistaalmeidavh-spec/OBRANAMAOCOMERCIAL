@@ -1,4 +1,4 @@
-import { ManagedAdminError, createManagedCompany, managedCompanyInventory, setManagedDeviceStatus, updateManagedCompany } from './owner-company-service';
+import { ManagedAdminError, createManagedCompany, managedCompanyInventory, setManagedDeviceStatus, updateManagedCompany, updateManagedWebAccess } from './owner-company-service';
 import { getManualDeboraLicense, grantManualDeboraLicense, resolveProductAccess, revokeManualDeboraLicense } from './product-license-service';
 import { classifyLegacyManualSale, grantManualDeboraLicenseWithSale } from './manual-license-sales';
 import { deboraPartnerAdminRequest } from './debora-partner-admin';
@@ -18,6 +18,7 @@ type AdminDependencies={
   managedCompanyInventory:typeof managedCompanyInventory;
   createManagedCompany:typeof createManagedCompany;
   updateManagedCompany:typeof updateManagedCompany;
+  updateManagedWebAccess:typeof updateManagedWebAccess;
   setManagedDeviceStatus:typeof setManagedDeviceStatus;
   getManualDeboraLicense:typeof getManualDeboraLicense;
   grantManualDeboraLicense:typeof grantManualDeboraLicense;
@@ -27,7 +28,7 @@ type AdminDependencies={
   classifyLegacyManualSale:typeof classifyLegacyManualSale;
   deboraPartnerAdminRequest:typeof deboraPartnerAdminRequest;
 };
-const defaultDependencies:AdminDependencies={managedCompanyInventory,createManagedCompany,updateManagedCompany,setManagedDeviceStatus,getManualDeboraLicense,grantManualDeboraLicense,grantManualDeboraLicenseWithSale,resolveProductAccess,revokeManualDeboraLicense,classifyLegacyManualSale,deboraPartnerAdminRequest};
+const defaultDependencies:AdminDependencies={managedCompanyInventory,createManagedCompany,updateManagedCompany,updateManagedWebAccess,setManagedDeviceStatus,getManualDeboraLicense,grantManualDeboraLicense,grantManualDeboraLicenseWithSale,resolveProductAccess,revokeManualDeboraLicense,classifyLegacyManualSale,deboraPartnerAdminRequest};
 
 const json=(status:number,body:unknown)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store'}});
 const qaHeader='x-artisys-qa-run';
@@ -123,6 +124,10 @@ export async function handleLicenseCenterAdminInternal(request:Request,env:Env,d
     if(match){
       if(request.method!=='PUT')return json(405,{error:'method_not_allowed'});
       const id=decodeURIComponent(match[1]);if(!await requireObraQaTarget(run,id,deps))return json(403,{error:'qa_scope_violation'});
+      if(Object.prototype.hasOwnProperty.call(input,'webAccess')){
+        if(Object.keys(input).length!==1)return json(400,{error:'web_access_must_be_separate'});
+        return json(200,await deps.updateManagedWebAccess(id,input.webAccess,actor));
+      }
       return json(200,await deps.updateManagedCompany(id,input,actor));
     }
     match=path.match(/^\/api\/internal\/license-center\/obra\/devices\/([^/]+)$/);

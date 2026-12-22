@@ -151,3 +151,17 @@ body:has([data-owner-shell]) #content{width:100%;max-width:100%;min-width:0;padd
 /* License delivery action stays usable on 320px phones without horizontal overflow. */
 #licenseDeliveryResend{display:flex;box-sizing:border-box;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:center;line-height:1.4}
 #licenseDeliveryStatus{overflow-wrap:anywhere}
+
+.owner-form-card label.check{display:flex;align-items:center;gap:10px}
+.owner-form-card label.check input{flex:none;width:20px;margin:0}
+
+.owner-tabs{display:flex;gap:4px;margin:2px 0 10px;border-bottom:1px solid #dbe2ee;overflow-x:auto;scrollbar-width:none}
+.owner-tabs::-webkit-scrollbar{display:none}
+.owner-tab{appearance:none;flex:none;border:0;border-bottom:3px solid transparent;background:none;color:#56637a;min-height:44px;padding:8px 12px;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer}
+.owner-tab.is-active{border-bottom-color:#2549d8;color:#182033;font-weight:700}
+.owner-tab:focus-visible{outline:3px solid #365bd7;outline-offset:-3px;border-radius:6px}
+[data-owner-shell] .owner-view>.owner-back-link{display:block;width:auto;margin:4px 0 12px;padding:8px 0;border:0;background:none;color:#2549d8;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+/* O reset global zerava o peso dos títulos do painel. */
+[data-owner-shell] .owner-hero h1{font-size:1.75rem;font-weight:800;line-height:1.2;margin:2px 0}
+[data-owner-shell] .owner-section h2{font-size:1.25rem;font-weight:750;line-height:1.3;margin:2px 0}
+[data-owner-shell] :is(.owner-client-card,.owner-product-card) h3{font-size:1.05rem;font-weight:700;margin:2px 0}

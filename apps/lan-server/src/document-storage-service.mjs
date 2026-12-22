@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
+import {assertDocumentWork,saveDocumentWithLinks} from './document-metadata-core.mjs'
 
 const SERVER_URI=/^server:\/\/file\/([a-zA-Z0-9._-]+)$/
 const safeName=value=>String(value||'arquivo').replace(/[<>:"/\\|?*\x00-\x1F]/g,'-').replace(/[. ]+$/g,'').slice(0,120)||'arquivo'
@@ -21,26 +22,7 @@ export class DocumentStorageService {
     if(value.length>this.maxBytes)throw new Error('Arquivo excede o limite de 25 MB do servidor local.')
     return value
   }
-  assertWork(document){
-    const companyId=Number(document?.empresa_id),workId=Number(document?.obra_id)
-    if(!Number.isSafeInteger(companyId)||companyId<=0)throw new Error('Empresa do documento não informada.')
-    if(workId){
-      const work=this.repository.get('obras',workId)
-      if(!work||work.deleted_at||Number(work.empresa_id)!==companyId)throw new Error('Obra do documento deve pertencer à mesma empresa.')
-    }
-    const check=(table,id,label,workField='obra_id')=>{
-      if(id===null||id===undefined||id==='')return
-      const row=this.repository.get(table,Number(id))
-      if(!row||row.deleted_at)throw new Error(`${label} do documento não encontrado.`)
-      if(workId&&row[workField]!==undefined&&Number(row[workField])!==workId)throw new Error(`${label} deve pertencer à mesma obra.`)
-    }
-    check('frentes_obra',document.frente_id,'Frente')
-    check('rdos',document.rdo_id,'RDO')
-    check('medicoes',document.medicao_id,'Medição')
-    check('contratos_obra',document.contrato_id,'Contrato')
-    check('pedidos_compra',document.pedido_compra_id,'Pedido de compra')
-    return true
-  }
+  assertWork(document){return assertDocumentWork(this.repository,document)}
   storeFileRecord(data,contentBase64){
     const bytes=this.bytes(contentBase64)
     const extension=String(data?.extensao||path.extname(String(data?.nome_original||''))||'').toLowerCase().slice(0,20)
@@ -104,11 +86,7 @@ export class DocumentStorageService {
         tamanho:bytes.length,extensao:extension||null,mime_type:file?.mimeType||null,hash:sha256(bytes),origem:file?.origin||'importado'
       })
       savedFile=this.repository.save('arquivos',{...savedFile,id:savedFile.id,caminho:`server://file/${savedFile.id}`})
-      const savedDocument=this.repository.save('documentos',{...(document||{}),arquivo_id:savedFile.id})
-      if(document?.rdo_id)this.repository.save('rdo_anexos',{rdo_id:Number(document.rdo_id),frente_id:document.frente_id||null,documento_id:savedDocument.id,legenda:document.titulo||null})
-      if(document?.medicao_id)this.repository.save('medicao_anexos',{medicao_id:Number(document.medicao_id),documento_id:savedDocument.id,tipo:document.tipo||'comprovante'})
-      if(document?.contrato_id)this.repository.save('contrato_anexos',{contrato_id:Number(document.contrato_id),documento_id:savedDocument.id,tipo:document.tipo||'contrato'})
-      if(document?.pedido_compra_id)this.repository.save('pedido_compra_anexos',{pedido_compra_id:Number(document.pedido_compra_id),documento_id:savedDocument.id,tipo:document.tipo||'nota'})
+      const savedDocument=saveDocumentWithLinks(this.repository,savedFile,document)
       this.db.exec('COMMIT')
       return{file:savedFile,document:savedDocument}
     }catch(error){try{this.db.exec('ROLLBACK')}catch{};try{fs.unlinkSync(destination)}catch{};throw error}

@@ -1,0 +1,45 @@
+{
+  "name": "obra-premium-local-qa",
+  "main": "qa/premium-runtime-worker.ts",
+  "compatibility_date": "2026-09-02",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PREMIUM_TENANTS",
+        "class_name": "PremiumTenant"
+      },
+      {
+        "name": "QA_TENANTS",
+        "class_name": "QaTenant"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "qa-v1",
+      "new_sqlite_classes": [
+        "PremiumTenant",
+        "QaTenant"
+      ]
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "premium-qa-local"
+    }
+  ],
+  "vars": {
+    "WEB_PREMIUM_PILOT_ENABLED": "true"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "premium-qa-local",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

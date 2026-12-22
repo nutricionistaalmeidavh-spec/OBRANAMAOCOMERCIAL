@@ -80,7 +80,8 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
       if(session?.role!=='admin'){setTeam(null);setDevices([]);return}
       const [teamData,localEmployees,deviceData,projectData]=await Promise.all([
         window.fluxoDre.online.membersList(selectedProject||undefined),
-        window.fluxoDre.funcionarios.list(),
+        // Na web, o vínculo usa os funcionários da obra no portal.
+        (window.fluxoDre.online as any).memberEmployees?.() ?? window.fluxoDre.funcionarios.list(),
         window.fluxoDre.online.companyDevices(), window.fluxoDre.online.syncProjects?.().catch(()=>null)
       ])
       setTeam({
@@ -222,7 +223,7 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
           <div className="form-grid">
             <Field label="E-mail" required><input type="email" value={email} onChange={event=>setEmail(event.target.value)} readOnly={!!editing} placeholder="nome@empresa.com"/></Field>
             <Field label="Perfil" required><select value={role} onChange={event=>changeRole(event.target.value as Role)}><option value="employee">Funcionário</option><option value="foreman">Encarregado</option><option value="admin">Admin</option></select></Field>
-            {role==='employee'&&<Field label="Vincular ao funcionário" required><select value={employeeId} onChange={event=>setEmployeeId(event.target.value)}><option value="">Selecione</option>{employees.map(employee=><option key={String(employee.id)} value={String(employee.id)}>{employeeLabel(employee)}</option>)}</select></Field>}
+            {role==='employee'&&<Field label="Vincular ao funcionário" required><select value={employeeId} onChange={event=>setEmployeeId(event.target.value)}><option value="">Selecione</option>{employeeId&&!employees.some(item=>String(item.id)===employeeId)&&<option value={employeeId}>Vínculo atual</option>}{employees.map(employee=><option key={String(employee.id)} value={String(employee.id)}>{employeeLabel(employee)}</option>)}</select></Field>}
           </div>
 
           <div><strong>Módulos permitidos</strong><div className="checkbox-grid" style={{marginTop:8}}>{team.companyAccess.modules.filter(m=>m!=='universidade').map(module=><label key={module}><input type="checkbox" checked={modules.includes(module)} onChange={()=>toggle(module,modules,setModules)}/> {MODULE_LABELS[module]||module}</label>)}</div></div>

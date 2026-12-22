@@ -14,6 +14,9 @@ function loadService(fileName: string, exportName: string, db?: any) {
   const source = readFileSync(resolve(here, '../electron/services/', fileName), 'utf8')
   const mod = { exports: {} as any }
   const fakeRequire = (id: string): any => {
+    if (id === './payroll-import-file-core.mjs') return localRequire(resolve(here,'../electron/services/payroll-import-file-core.mjs'))
+    if (id === './universal-import-core.mjs') return localRequire(resolve(here,'../electron/services/universal-import-core.mjs'))
+    if (id === './universal-import-areas.mjs') return localRequire(resolve(here,'../electron/services/universal-import-areas.mjs'))
     if (id === 'electron') return { dialog: { showOpenDialog: vi.fn() } }
     if (id === './spreadsheet-reader.cjs' || id === './spreadsheet-guard.cjs' || id === './domain-core.cjs') {
       return localRequire(resolve(here, '../electron/services/', id))

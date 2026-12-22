@@ -34,7 +34,8 @@
     {
       "id": "obra.company.update-license",
       "authorityRoutes": [
-        "PUT /api/owner/companies/:id"
+        "PUT /api/owner/companies/:id",
+        "PUT /api/owner/companies/:id/web-access"
       ],
       "legacySurface": "Central Artisys / Cliente / Licença",
       "generalPanelRequired": true,

@@ -62,7 +62,10 @@ async function mount(){
 }
 
 function clickView(view:string){
-  (document.querySelector(`[data-owner-view="${view}"]`) as HTMLButtonElement).click();
+  // Telas do mesmo assunto ficam em abas dentro do item do menu.
+  const parent={obra:'clients',licenses:'clients',links:'marketing',leads:'marketing'}[view];
+  if(parent)(document.querySelector(`[data-owner-view="${parent}"]`) as HTMLButtonElement).click();
+  (document.querySelector(parent?`[data-owner-tab="${view}"]`:`[data-owner-view="${view}"]`) as HTMLButtonElement).click();
 }
 
 describe('Central Artisys owner navigation',()=>{
@@ -84,8 +87,8 @@ describe('Central Artisys owner navigation',()=>{
   it('opens on a compact overview with product cards and operational metrics',async()=>{
     await mount();
     expect(document.querySelector('[data-owner-shell]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(8);
-    expect(document.body.textContent).toContain('Visão geral');
+    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
+    expect(document.body.textContent).toContain('Início');
     expect(document.body.textContent).toContain('Obra na Mão');
     expect(document.body.textContent).toContain('Débora Lactação');
     expect(document.querySelector('[data-metric="companies"]')?.textContent).toContain('2');
@@ -102,7 +105,7 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.querySelector('[data-owner-leads-panel]')).not.toBeNull();
     await vi.waitFor(()=>expect(client.get).toHaveBeenCalledWith('/api/owner/leads'));
     expect(document.querySelector('[data-owner-view="debora"]')).not.toBeNull();
-    expect(document.querySelector('[data-owner-view="obra"]')).not.toBeNull();
+    expect(document.querySelector('[data-owner-view="clients"]')).not.toBeNull();
   });
 
   it('opens visits and clicks in the existing owner panel without a separate admin',async()=>{
@@ -318,7 +321,7 @@ describe('Central Artisys owner navigation',()=>{
 
     document.querySelector<HTMLButtonElement>('[data-owner-back]')!.click();
     expect(document.querySelector('[data-owner-current="overview"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(8);
+    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
     expect(document.querySelectorAll('[data-owner-jump]')).toHaveLength(0);
     expect(document.querySelector('[data-owner-back]')).toBeNull();
     expect(document.getElementById('deboraLicenseForm')).toBeNull();
@@ -412,6 +415,22 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.getElementById('licenseResult')?.textContent).toContain('Licença atualizada')
   })
 
+  it('libera e desliga a versão web sem tocar na licença do Desktop',async()=>{
+    await mount();clickView('clients');
+    (document.querySelector('[data-company="c1"]') as HTMLButtonElement).click();
+    await vi.waitFor(()=>expect(document.getElementById('webAccessForm')).not.toBeNull());
+    const form=document.getElementById('webAccessForm') as HTMLFormElement,send=()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    expect(document.getElementById('webAccessState')?.textContent).toBe('Web não liberada');
+    const web=(enabled:boolean)=>({data:{company:{...companies[0],license:{...companies[0].license,webAccess:{enabled,expiresAt:null},webAccessEffective:enabled}}}});
+    client.put.mockResolvedValue(web(true));(form.elements.namedItem('webEnabled') as HTMLInputElement).checked=true;send();
+    await vi.waitFor(()=>expect(document.getElementById('webAccessState')?.textContent).toBe('Web liberada até o fim da licença'));
+    expect(client.put).toHaveBeenCalledWith('/api/owner/companies/c1/web-access',{enabled:true,expiresAt:null});
+    vi.spyOn(window,'confirm').mockReturnValue(true);client.put.mockResolvedValue(web(false));
+    (form.elements.namedItem('webEnabled') as HTMLInputElement).checked=false;send();
+    await vi.waitFor(()=>expect(client.put).toHaveBeenCalledWith('/api/owner/companies/c1/web-access',{enabled:false}));
+    expect(client.put).not.toHaveBeenCalledWith('/api/owner/companies/c1',expect.anything());
+  });
+
   it('manages a device independently without changing the company license',async()=>{
     await mount();
     clickView('clients');
@@ -461,15 +480,26 @@ describe('Central Artisys owner navigation',()=>{
     expect(Array.from(document.querySelectorAll<HTMLElement>('[data-owner-client]')).filter(node=>!node.hidden)).toHaveLength(1);
   });
 
-  it('renders unified license status, expiring licenses and combined history',async()=>{
+  it('reúne clientes e licenças em uma lista e deixa o histórico em aba própria',async()=>{
     await mount();
-    clickView('licenses');
-    expect(document.body.textContent).toContain('Todas as licenças');
+    clickView('clients');
+    expect([...document.querySelectorAll('[data-owner-tab]')].map(node=>node.textContent)).toEqual(['Lista','Nova empresa','Histórico']);
+    expect(document.querySelector('[data-metric="license-attention"]')?.textContent).toContain('2');
     expect(document.body.textContent).toContain('Expira em breve');
+    expect(document.querySelector('[data-company="c1"]')?.closest('article')?.textContent).toContain('Validade 30/09/2027');
+    clickView('licenses');
     expect(document.body.textContent).toContain('Histórico de alterações');
     expect(document.body.textContent).toContain('pro@debora.test');
-    expect(document.body.textContent).toContain('ativo@example.test');
-    expect(document.getElementById('ownerLicenseStatus')).not.toBeNull();
+    expect(document.querySelector('[data-owner-view="clients"]')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('volta para a lista ao tocar em Clientes com um cliente aberto',async()=>{
+    await mount();clickView('clients');
+    (document.querySelector('[data-company="c1"]') as HTMLButtonElement).click();
+    await vi.waitFor(()=>expect(document.getElementById('licenseForm')).not.toBeNull());
+    expect(document.querySelectorAll('[data-owner-tab]')).toHaveLength(0);
+    clickView('clients');
+    expect(document.getElementById('ownerClientSearch')).not.toBeNull();
   });
 
   it('requires confirmation before revoking a Debora license',async()=>{

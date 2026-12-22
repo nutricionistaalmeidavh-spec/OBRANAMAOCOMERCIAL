@@ -81,7 +81,7 @@ try{
       if(state.width>state.viewport+2)throw new Error(`${viewport.name} ${label}: horizontal document overflow (${state.width}px > ${state.viewport}px); ${state.offenders.join(', ')}`);
     };
     const shot=async name=>{await assertViewport(name);const filename=`${viewport.name}-${name}.png`;screenshots.push(filename);await page.screenshot({path:path.join(outDir,filename),fullPage:true})};
-    const openOwnerView=async view=>{const toggle=page.locator('[data-owner-nav-toggle]');if(await toggle.isVisible())await toggle.click();await page.locator(`[data-owner-view="${view}"]`).click()};
+    const openOwnerView=async view=>{const toggle=page.locator('[data-owner-nav-toggle]');if(await toggle.isVisible())await toggle.click();const parent={obra:'clients',licenses:'clients',links:'marketing',leads:'marketing'}[view];await page.locator(`[data-owner-view="${parent||view}"]`).click();if(parent)await page.locator(`[data-owner-tab="${view}"]`).click()};
     await page.goto(`${base}/sistema.html#owner`,{waitUntil:'domcontentloaded'});
     await page.locator('[data-owner-shell]').waitFor({state:'visible'});await shot('01-owner-overview');
     await openOwnerView('obra');const form=page.locator('#companyForm');await form.waitFor({state:'visible'});
@@ -112,7 +112,7 @@ try{
       await page.locator('[data-owner-jump="debora-users"]').click();
       await page.locator('[data-owner-back]').click();
       await page.locator('[data-owner-current="overview"]').waitFor({state:'visible'});
-      if(await page.locator('[data-owner-view]').count()!==8)throw new Error(`${viewport.name}: global navigation not restored with Marketing e SEO after return`);
+      if(await page.locator('[data-owner-view]').count()!==4)throw new Error(`${viewport.name}: global navigation not restored with Marketing e SEO after return`);
       await shot('11-superadmin-return-to-central');
       activeRole='debora';
       const beforeDebora=requests.length;

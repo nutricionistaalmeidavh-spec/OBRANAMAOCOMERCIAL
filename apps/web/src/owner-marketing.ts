@@ -161,7 +161,7 @@ function linksView(data:LinksReport) {
       <div class="owner-marketing-tablewrap"><table><thead><tr><th>Destino</th><th>Cliques</th><th>Participação</th></tr></thead>
         <tbody>${top.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${fmt(x.clicks)}</td><td>${data.clicks?fmt(Math.round(x.clicks/data.clicks*1000)/10)+'%':'—'}</td></tr>`).join('')}</tbody>
       </table></div></div>
-    <p class="owner-marketing-note">Os dados de /links vêm da mesma tabela e API do painel “Visitas e cliques”. Não há duplicação de contadores.</p>`;
+    <p class="owner-marketing-note">Os dados de /links vêm da mesma tabela e API do painel “Página de links”. Não há duplicação de contadores.</p>`;
 }
 
 
@@ -242,7 +242,7 @@ function diagnosticFunnelView(data:Report) {
     <table><thead><tr><th>Etapa</th><th>Eventos</th></tr></thead>
     <tbody>${selected.map(x=>`<tr><th scope="row">${esc(labels[x.step]||x.step)}</th><td>${fmt(x.count)}</td></tr>`).join('')}</tbody>
     </table></div></div>
-    <p class="owner-marketing-note">As etapas são contadas no navegador; um envio só é contabilizado após confirmação do servidor. Registro definitivo de lead: Central ArtiSys → Leads ArtiSys.</p>`;
+    <p class="owner-marketing-note">As etapas são contadas no navegador; um envio só é contabilizado após confirmação do servidor. Registro definitivo de lead: Marketing e SEO → Leads.</p>`;
 }
 function editorView(page:Page) {
   const data=page.effective||{title:'',description:'',ogTitle:'',ogDescription:'',image:''};

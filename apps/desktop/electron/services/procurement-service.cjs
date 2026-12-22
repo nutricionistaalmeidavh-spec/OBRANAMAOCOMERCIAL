@@ -37,6 +37,7 @@ class ProcurementService {
     const { conta = null, itens = [], ...data } = payload
     return this.db.db.transaction(() => {
       const order = this.db.save('pedidos_compra', data)
+      if (itens.some(item => !(Number(item.quantidade_pedida) > 0) || !Number.isFinite(Number(item.quantidade_pedida)))) throw new Error('Quantidade pedida inválida.')
       for (const item of itens) this.db.save('pedido_compra_itens', { ...item, pedido_compra_id: order.id, quantidade_pedida: Number(item.quantidade_pedida || 0), quantidade_recebida: Number(item.quantidade_recebida || 0), valor_centavos: Number(item.valor_centavos || 0) })
       if (data.solicitacao_id) {
         this.db.save('solicitacoes_compra', { id: data.solicitacao_id, status: 'convertida_pedido', cotacao_escolhida_id: data.cotacao_id || null })
@@ -56,6 +57,7 @@ class ProcurementService {
     const item = this.db.get('pedido_compra_itens', payload.pedido_item_id)
     if (!item) throw new Error('Item do pedido não encontrado.')
     const order = this.db.get('pedidos_compra', item.pedido_compra_id)
+    if (!order || order.deleted_at) throw new Error('Pedido não encontrado.')
     const quantity = Number(payload.quantidade_recebida)
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Informe uma quantidade recebida válida.')
     if (Number(item.quantidade_recebida) + quantity > Number(item.quantidade_pedida)) throw new Error('O recebimento excede a quantidade pedida.')

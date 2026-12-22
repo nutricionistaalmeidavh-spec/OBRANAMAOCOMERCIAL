@@ -12,6 +12,8 @@ function serviceModule(): any {
   const source = readFileSync(resolve(here, '../electron/services/universal-import-service.cjs'), 'utf8')
   const mod = { exports: {} as any }
   const fakeRequire = (id: string): any => {
+    if (id === './universal-import-core.mjs') return originalRequire(resolve(here,'../electron/services/universal-import-core.mjs'))
+    if (id === './universal-import-areas.mjs') return originalRequire('../electron/services/universal-import-areas.mjs')
     if (id === './domain-core.cjs') return originalRequire('../electron/services/domain-core.cjs')
     if (id === 'electron') return { dialog: {} }
     if (id === './spreadsheet-guard.cjs') return { assertSpreadsheetInput: () => {} }

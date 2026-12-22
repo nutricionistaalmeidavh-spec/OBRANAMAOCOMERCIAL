@@ -1,3 +1,4 @@
+import { batchEditing } from '../utils/batch-editing'
 import { ROUTES } from '../routes/registry'
 import { Link } from 'react-router-dom'
 import { Edit3, Plus, Trash2, FileSpreadsheet } from 'lucide-react'
@@ -72,7 +73,7 @@ export default function SchedulePage() {
     await window.fluxoDre.operationalSheet.p1Commit({area:'cronograma',obraId:Number(work),rows:batch})
     await items.reload();overview.reload();setSheetError('')
   }
-  const sheetDisabled=storagePlanning.data&&!['local','migration-required'].includes(storagePlanning.data.state)
+  const sheetDisabled=storagePlanning.data&&!batchEditing(storagePlanning.data)
     ?'Edição coletiva disponível no Desktop local; no servidor utilize a edição individual até homologar a paridade.':undefined
   const isLate = (item:any) => !!item.previsto_fim && item.previsto_fim < today() && Number(item.percentual_realizado || 0) < 100 && item.status !== 'concluida'
   const curveMax = Math.max(1, ...(overview.data?.curve || []).map((item: any) => Math.max(item.previsto_centavos, item.realizado_centavos)))
