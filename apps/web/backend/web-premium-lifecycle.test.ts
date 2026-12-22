@@ -68,6 +68,21 @@ describe('web liberada pelo painel de licenças',()=>{
     expect((await call('POST /api/v1/web-premium/transport',user,{},'p-old')).status).toBe(403);
     expect(h.state.sql.prepare("SELECT COUNT(*) n FROM license_audit WHERE action='web_access_updated'").get().n).toBe(2);
   });
+  it('empresa do próprio dono: aparece à parte e a web liga e desliga sem licença',async()=>{
+    h.put('companies','c-own',{name:'MH',licenseId:'owner',principalEmail:owner.email,createdBy:'dono'});h.put('companies','c-op',{name:'Obra na Mão',createdBy:'dono'});
+    h.put('platform_access_email_'+hashKey(owner.email),'ref',{accessId:'pa'});
+    h.put('projects','p-own',{companyId:'c-own',name:'Obra'});h.put('platform_accesses','pa',{email:owner.email,platformRole:'superadmin',status:'active',companyIds:['c-own','c-op'],projectIds:['p-own'],systems:{}});
+    h.put(accessTable(owner.email),'m',{companyId:'c-own',projectId:'p-own',email:owner.email,role:'admin',userId:'dono',modules:['finance'],channels:['desktop','mobile']});
+    const list=await call('GET /api/owner/companies',owner);
+    expect(list.data.ownCompanies.map((item:any)=>[item.name,item.webAccessEffective])).toEqual([['MH',false],['Obra na Mão',false]]);
+    expect(list.data.companies).toEqual([]);
+    expect((await status(owner,'p-own')).data).toMatchObject({authorized:false});
+    const on=await grant('c-own',{enabled:true,expiresAt:null});expect(on.status,JSON.stringify(on.data)).toBe(200);expect(on.data.company.webAccessEffective).toBe(true);
+    expect((await call('GET /api/owner/companies/:id',owner,{},'',{id:'c-op'})).data.company.webAccessEffective).toBe(false);
+    expect((await status(owner,'p-own')).data).toMatchObject({authorized:true,pilotReadAllowed:true});
+    await grant('c-own',{enabled:false});expect((await status(owner,'p-own')).data.authorized).toBe(false);
+    expect(h.state.sql.prepare("SELECT COUNT(*) n FROM license_audit WHERE license_id='owner'").get().n).toBe(2);
+  });
   it('sem liberar, a empresa nova fica sem web; outra pessoa não consegue liberar',async()=>{
     const made=await call('POST /api/owner/companies',owner,{...company,name:'B',adminEmail:'b@c.test',channels:['desktop','mobile']});
     expect(made.data.company.license.webAccessEffective).toBe(false);

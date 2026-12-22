@@ -54,6 +54,20 @@ export async function mutateLicense(id:string,mutator:(current:License)=>License
   if(Number(result.meta?.changes||0)!==1)throw new LicenseConflictError();await indexLicense(id,next,env);await audit(id,action,actor,previousVersion,nextVersion,{status:next.status,plan:next.plan,companyId:next.companyId,expiresAt:next.expiresAt,...(action==='web_access_updated'?{previousWebAccess:current.webAccess||null,webAccess:next.webAccess||null}:{})},env);return next
 }
 
+/** Empresas do próprio dono: mesma trava de versão e mesma auditoria, gravando na empresa. */
+export async function mutateOwnCompanyWebAccess(companyId:string,webAccess:WebAccess,actor:LicenseMutationActor){
+  const ownerEmail=norm(String((runtimeEnv() as any).OWNER_EMAIL||''))
+  if(!ownerEmail||norm(actor.email||'')!==ownerEmail)throw new Error('Autorização Web exclusiva da Central.')
+  const db=database(),row=await db.prepare("SELECT record_json FROM kv_records WHERE collection='companies' AND id=?").bind(companyId).first<{record_json:string}>()
+  if(!row)throw new Error('Empresa não encontrada.')
+  const current=parse(row.record_json) as Record<string,unknown>,stamp=now(),guard="collection='companies' AND id=? AND record_json=?"
+  const results=await db.batch([
+    db.prepare("INSERT INTO license_audit(id,license_id,action,source,actor_user_id,actor_email,order_id,previous_version,next_version,details_json,created_at) SELECT ?,'owner','web_access_updated','manual',?,?,NULL,NULL,NULL,?,? WHERE EXISTS (SELECT 1 FROM kv_records WHERE "+guard+")").bind(crypto.randomUUID().replace(/-/g,''),actor.userId,actor.email||null,JSON.stringify({companyId,companyName:current.name||null,previousWebAccess:current.webAccess||null,webAccess}),stamp,companyId,row.record_json),
+    db.prepare("UPDATE kv_records SET record_json=?,updated_at=? WHERE "+guard).bind(JSON.stringify({...current,webAccess}),stamp,companyId,row.record_json)
+  ])
+  if(results.some(result=>Number(result.meta?.changes||0)!==1))throw new LicenseConflictError()
+}
+
 /** Premium is a separate commercial mutation. Audit and compare-and-swap share one D1 transaction. */
 export async function mutateWebAccess(id:string,companyId:string,webAccess:WebAccess,actor:LicenseMutationActor,env?:LicenseEnv){
   const ownerEmail=norm(String((env||runtimeEnv() as any).OWNER_EMAIL||''))
