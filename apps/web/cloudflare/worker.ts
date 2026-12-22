@@ -12,6 +12,7 @@ import { handleLicenseCenterAdminInternal } from '../backend/license-center-admi
 import { handleAdminGovernanceRequest } from '../backend/admin-governance-http';
 import { handlePublicDownload } from './public-downloads';
 import { handlePublicDiagnostic, reconcilePendingDiagnosticLeads } from './public-diagnostic';
+import { handleCampoSinal, handleOwnerCampo } from './campo-instalacoes';
 import { handleOwnerLeadsRequest } from './owner-leads';
 import { handlePublicLinksEvent, handleOwnerLinksAnalytics } from './links-analytics';
 import { handlePublicMarketingEvent, handleOwnerMarketingAnalytics } from './marketing-analytics';
@@ -98,6 +99,13 @@ export default {
       return handler.fetch(new Request(check.toString(),{method:'GET',headers:request.headers}),env);
     });
     if(ownerLeads)return ownerLeads;
+    const campoSinal=await handleCampoSinal(request,env);
+    if(campoSinal)return campoSinal;
+    const ownerCampo=await handleOwnerCampo(request,env,()=>{
+      const check=new URL('/api/central/access',request.url);
+      return handler.fetch(new Request(check.toString(),{method:'GET',headers:request.headers}),env);
+    });
+    if(ownerCampo)return ownerCampo;
     const linkEvent=await handlePublicLinksEvent(request,env);
     if(linkEvent)return linkEvent;
     const linksAnalytics=await handleOwnerLinksAnalytics(request,env,()=>{

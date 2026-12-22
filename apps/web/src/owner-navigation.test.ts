@@ -87,7 +87,7 @@ describe('Central Artisys owner navigation',()=>{
   it('opens on a compact overview with product cards and operational metrics',async()=>{
     await mount();
     expect(document.querySelector('[data-owner-shell]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(5);
     expect(document.body.textContent).toContain('Resumo');
     expect(document.body.textContent).toContain('Obra na Mão');
     expect(document.body.textContent).toContain('Débora Lactação');
@@ -106,6 +106,14 @@ describe('Central Artisys owner navigation',()=>{
     await vi.waitFor(()=>expect(client.get).toHaveBeenCalledWith('/api/owner/leads'));
     expect(document.querySelector('[data-owner-view="debora"]')).not.toBeNull();
     expect(document.querySelector('[data-owner-view="clients"]')).not.toBeNull();
+  });
+
+  it('abre Campo e Rastreio pelo card do Início',async()=>{
+    await mount();
+    document.querySelector<HTMLButtonElement>('[data-owner-open="campo"]')!.click();
+    expect(document.querySelector('[data-owner-campo]')).not.toBeNull();
+    await vi.waitFor(()=>expect(client.get).toHaveBeenCalledWith('/api/owner/campo'));
+    expect(document.querySelector('[data-owner-view="campo"]')?.getAttribute('aria-current')).toBe('page');
   });
 
   it('opens visits and clicks in the existing owner panel without a separate admin',async()=>{
@@ -321,7 +329,7 @@ describe('Central Artisys owner navigation',()=>{
 
     document.querySelector<HTMLButtonElement>('[data-owner-back]')!.click();
     expect(document.querySelector('[data-owner-current="overview"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(5);
     expect(document.querySelectorAll('[data-owner-jump]')).toHaveLength(0);
     expect(document.querySelector('[data-owner-back]')).toBeNull();
     expect(document.getElementById('deboraLicenseForm')).toBeNull();
@@ -461,7 +469,7 @@ describe('Central Artisys owner navigation',()=>{
 
   it('separa por produto: Obra na Mão só mostra clientes do Obra na Mão',async()=>{
     await mount();
-    expect([...document.querySelectorAll('[data-owner-view]')].map(node=>node.textContent)).toEqual(['Início','Obra na Mão','Débora Lactação','Marketing e SEO']);
+    expect([...document.querySelectorAll('[data-owner-view]')].map(node=>node.textContent)).toEqual(['Início','Obra na Mão','Débora Lactação','Campo e Rastreio','Marketing e SEO']);
     clickView('clients');
     expect([...document.querySelectorAll('[data-owner-tab]')].map(node=>node.textContent)).toEqual(['Clientes','Nova empresa']);
     expect(document.body.textContent).toContain('Cliente Ativo');
