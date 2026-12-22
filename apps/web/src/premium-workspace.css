@@ -104,6 +104,12 @@ body.premium-renderer-body{min-width:0;min-height:100vh;margin:0;padding:0}
  .premium-renderer-body .field>span:first-child{font-size:11px}
  .premium-content .setting-card p{font-size:13px}
  .premium-content .setting-card{min-width:0}
+ /* Cada celular tem sua fonte: textos longos quebram em vez de empurrar a caixa. */
+ .premium-content :is(.work-metrics,.work-metrics>*,.card){min-width:0}
+ .premium-content .work-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr))}
+ .premium-content .work-metrics strong{overflow-wrap:anywhere;white-space:normal}
+ .premium-renderer-body .modal :is(label,span,strong,p,h2,h3,h4){overflow-wrap:anywhere}
+ .premium-renderer-body .modal :is(.section-header,.section-title,.row-actions,.card-header,.form-section-header){flex-wrap:wrap}
  .premium-renderer-body .modal .field>:is(div,span):has(>.button){flex-wrap:wrap}
  .premium-content table[data-cards]{display:block;min-width:0!important;width:100%}
  .premium-content table[data-cards] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

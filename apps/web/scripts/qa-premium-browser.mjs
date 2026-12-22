@@ -111,6 +111,8 @@ try{
  // Celular pequeno e Chromebook com zoom: nada passa da largura e os formulários cabem na tela.
  for(const [device,width,height] of [['celular',360,740],['chromebook',1093,500]]){
   await page.setViewportSize({width,height});
+  // Cada aparelho tem sua fonte: confere com letras bem mais largas que as nossas.
+  const wide=await page.addStyleTag({content:'*{letter-spacing:1.3px!important}'});
   for(const link of await page.locator('nav[aria-label="Módulos Web"] a').all()){
    const toggle=page.locator('.premium-menu-toggle'),name=(await link.textContent()).trim();if(await toggle.isVisible())await toggle.click();await link.click();await page.waitForTimeout(300);
    await page.waitForFunction(()=>!/Carregando|Calculando|Preparando|Consultando|Buscando/.test(document.querySelector('.premium-content')?.innerText||''));
@@ -120,6 +122,7 @@ try{
    const add=page.locator('.premium-content button').filter({hasText:/^\s*(Nov[ao]|Adicionar|Cadastrar)/}).first();
    if(await add.count()&&await add.isEnabled()){await add.click();await page.waitForTimeout(250);const modal=page.locator('.modal').last();if(await modal.count()){const fit=await modal.evaluate(node=>{const box=node.getBoundingClientRect();return node.scrollWidth<=node.clientWidth+1&&box.top>=0&&box.bottom<=innerHeight+1});assert.ok(fit,device+' · '+name+': formulário não cabe na tela');await modal.locator('.modal-header button').first().click()}}
   }
+  await wide.evaluate(node=>node.remove());
  }
  await page.setViewportSize({width:390,height:844});await page.locator('.premium-menu-toggle').click();assert.ok(await page.getByRole('link',{name:'Painel',exact:true}).isVisible());await page.screenshot({path:'qa-artifacts/premium-browser/celular-menu.png'});await page.getByRole('link',{name:'Ponto',exact:true}).click();await page.getByRole('button',{name:/^Gerar de todos/}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=391,'a página não pode rolar para os lados no celular');await shot('celular');
