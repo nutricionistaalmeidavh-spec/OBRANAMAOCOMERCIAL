@@ -1,0 +1,48 @@
+name: Liberacao
+
+# Verificacao unica exigida pela main. Os outros testes rodam conforme os arquivos alterados; exigir cada um
+# deixaria parado o PR que nao os dispara. Esta espera todos os que comecaram e so passa se nenhum falhar.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+
+concurrency:
+  group: liberacao-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  liberacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Esperar todos os testes deste commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          OWN: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          sleep 45
+          quiet=0
+          while true; do
+            # Ultima execucao de cada fluxo e verificacoes de fora do GitHub (publicacao da Cloudflare).
+            if runs=$(gh api --paginate "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" --jq '.workflow_runs[]|{id,w:.workflow_id,n:.run_number,name,status,conclusion}' | jq -s --argjson own "$OWN" '[.[]|select(.id!=$own)]|group_by(.w)|map(max_by(.n))') \
+              && outside=$(gh api --paginate "repos/$REPO/commits/$SHA/check-runs?per_page=100" --jq '.check_runs[]|select(.app.slug!="github-actions")|{name,status,conclusion}' | jq -s '.'); then
+              all=$(jq -n --argjson a "$runs" --argjson b "$outside" '$a+$b')
+              bad=$(jq -r '.[]|select(.status=="completed" and ((.conclusion//"")|IN("success","skipped","neutral")|not))|"\(.name): \(.conclusion)"' <<<"$all")
+              if [ -n "$bad" ]; then echo "::error::Teste sem sucesso: $bad"; exit 1; fi
+              open=$(jq '[.[]|select(.status!="completed")]|length' <<<"$all")
+              if [ "$open" = 0 ]; then quiet=$((quiet+1)); else quiet=0; fi
+              if [ "$quiet" -ge 3 ]; then jq -r '.[]|"ok  \(.name)"' <<<"$all"; exit 0; fi
+              echo "aguardando $open"
+            else
+              echo "consulta falhou; tentando de novo"; quiet=0
+            fi
+            sleep 25
+          done

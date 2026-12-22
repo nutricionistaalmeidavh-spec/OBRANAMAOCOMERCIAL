@@ -5,7 +5,7 @@ import { Button, Card, Empty, Field, Loading, PageHeader, Segmented } from '../c
 import { brl, competenceLabel } from '../utils/format'
 import { useAsync } from '../hooks/useAsync'
 
-const labels:any={financeiro:'Financeiro',obras:'Obras',orcamento:'Orcamento',funcionarios:'Funcionarios',compras:'Compras',contratos:'Contratos',aditivos:'Aditivos',medicoes:'Medicoes',ponto:'Ponto',documentos:'Documentos',estoque:'Estoque'}
+const labels:any={financeiro:'Financeiro',obras:'Obras',orcamento:'Orçamento',funcionarios:'Funcionários',compras:'Compras',contratos:'Contratos',aditivos:'Aditivos',medicoes:'Medições',ponto:'Ponto',documentos:'Documentos',estoque:'Estoque'}
 export default function ImportPage() {
   const routeLocation=useLocation()
   const [mode, setMode] = useState('universal')
