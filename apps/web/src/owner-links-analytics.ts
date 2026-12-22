@@ -19,7 +19,7 @@ export function ownerLinksAnalyticsSection() {
   return `<section class="owner-section owner-links-panel" data-owner-links-panel>
     <div class="owner-section-head"><div>
       <span class="owner-eyebrow">CENTRAL ARTISYS · AUDIÊNCIA</span>
-      <h2>Visitas e cliques</h2>
+      <h2>Página de links: visitas e cliques</h2>
       <p>Aberturas da página /links e cliques nos destinos. Nenhum visitante é identificado.</p>
     </div><a class="owner-secondary" href="/links/" target="_blank" rel="noopener noreferrer">Abrir página</a></div>
     <div class="owner-links-tools"><label for="owner-links-period">Período
