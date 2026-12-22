@@ -39,7 +39,7 @@ describe('ArtiSys desktop final visual pass',()=>{
   it('keeps system settings grouped by system intent and moves RH ownership out',()=>{
     const settings=read('../src/pages/SettingsPage.tsx')
     const compensation=read('../src/pages/CompensationPage.tsx')
-    for(const contract of ['Dados e conectividade','Arquivos e proteção','Preferências','Aplicativo','Ferramentas de suporte','backup.create','backup.restore','online.setBaseUrl','online.start','online.status','online.session','online.disconnect',"changeLayout('command-center')","changeLayout('classic')"])expect(settings).toContain(contract)
+    for(const contract of ['Conta','Web e celular','Computadores','Equipe','Arquivos e backup','Sistema','Suporte','backup.create','backup.restore','online.setBaseUrl','online.start','online.status','online.session','online.disconnect',"changeLayout('command-center')","changeLayout('classic')"])expect(settings).toContain(contract)
     expect(settings).not.toContain('<Card className="setting-card"><ListTree')
     expect(settings).not.toContain('catalogo.saveCargo')
     expect(settings).not.toContain('catalogo.saveBenefit')

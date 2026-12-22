@@ -366,18 +366,23 @@ it('isolates a failing additional work from the primary one', async () => {
   expect(state.lastError).toBeNull()
   expect(state.projects[0].lastError).toMatch(/Vínculo online mudou/)
 })
-it('publishes works created after the update automatically and never the existing ones silently', async () => {
+it('leva todas as obras para o celular sozinhas, sem escolher nem vincular', async () => {
   const f = fixture()
   await f.sync.configure({ companyId: f.company.id, workId: f.work.id })
   const { second } = multiobra(f)
+  // Mesmo nome online, único dos dois lados e administrado por esta conta: usa a que já existe.
+  f.online.listAuthorizedProjects.mockResolvedValue({ projects: [{ id: 'project-a', name: 'Obra A', primary: true, role: 'admin', modules: ['obra360'] }, { id: 'project-b', name: '  OBRA b ', role: 'admin', modules: ['obra360'] }], limits: null })
+  const closed = f.database.save('obras', { empresa_id: f.company.id, nome: 'Obra antiga', status: 'concluida' })
+  const imported = f.database.save('obras', { empresa_id: f.company.id, nome: 'Obra da planilha' })
+  f.database.db.prepare('INSERT INTO desktop_sync_skip_auto(work_id) VALUES(?)').run(imported.id)
   await f.sync.run()
-  expect(f.online.createProject).not.toHaveBeenCalled()
+  expect(f.online.createProject.mock.calls.map((call: any[]) => call[0].localWorkId)).toEqual([imported.id, closed.id])
+  expect(f.sync.extraRows().find((row: any) => row.work_id === second.id).remote_project_id).toBe('project-b')
+  expect((await f.sync.listProjects()).localWorks.every((work: any) => work.bound)).toBe(true)
   const third = f.database.save('obras', { empresa_id: f.company.id, nome: 'Obra C nova' })
   await f.sync.run()
-  expect(f.online.createProject).toHaveBeenCalledTimes(1)
-  expect(f.online.createProject).toHaveBeenCalledWith({ name: 'Obra C nova', localWorkId: third.id })
-  expect(f.sync.state().projects.map((p: any) => p.workId)).toEqual([third.id])
-  expect((await f.sync.listProjects()).localWorks.find((w: any) => w.id === second.id).bound).toBe(false)
+  expect(f.online.createProject).toHaveBeenLastCalledWith({ name: 'Obra C nova', localWorkId: third.id })
+  expect(f.sync.state().projectIssues || []).toEqual([])
 })
 it('stops automatic publication at the license limit and tells the office', async () => {
   const f = fixture()
@@ -404,18 +409,6 @@ it('sends projectId on every Desktop call of an additional work through the real
   expect(bodies.map(b => [b.route, b.body.projectId])).toEqual([['/api/desktop/field/rdo/pending', 'project-b'], ['/api/desktop/sync/push', 'project-b'], ['/api/desktop/field/rdo/pending', undefined]])
   fs.rmSync(dir, { recursive: true, force: true })
 })
-it('never publishes automatically a work created by spreadsheet import', async () => {
-  const f = fixture()
-  await f.sync.configure({ companyId: f.company.id, workId: f.work.id })
-  multiobra(f)
-  await f.sync.run()
-  const imported = f.database.save('obras', { empresa_id: f.company.id, nome: 'Obra da planilha' })
-  f.database.db.prepare('INSERT INTO desktop_sync_skip_auto(work_id) VALUES(?)').run(imported.id)
-  await f.sync.run()
-  expect(f.online.createProject).not.toHaveBeenCalled()
-  expect((await f.sync.listProjects()).localWorks.find((w: any) => w.id === imported.id).bound).toBe(false)
-})
-
 it('does not offer or publish a local work from another company', async () => {
   const f = fixture()
   await f.sync.configure({ companyId: f.company.id, workId: f.work.id })

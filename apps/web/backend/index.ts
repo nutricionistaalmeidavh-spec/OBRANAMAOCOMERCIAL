@@ -14,7 +14,7 @@ import { BRIDGE_ENTITIES, applyDesktopBridgeChange, updateMobileBridge, listConf
 import { EDUCATION_DRAFT_ROUTES, EDUCATION_PHONE_ACCESS_ROUTES, EDUCATION_ROUTES, createCentralEducationSession, syncEducationIdentityByEmail, educationParticipantBySession } from './education';
 import { getPhoneAccess } from './phone-access';
 import { EDUCATION_PRACTICE_ROUTES } from './education-practice';
-import { PLATFORM_ACCESS_ROUTES, configurePlatformEntitlementResolver, ensurePlatformAccessForMember, getPlatformAccess, getPlatformAccessById, platformAccessView, platformSystemRole } from './platform-access';
+import { PLATFORM_ACCESS_ROUTES, configurePlatformEntitlementResolver, ensurePlatformAccessForMember, refreshPlatformGrants, getPlatformAccess, getPlatformAccessById, platformAccessView, platformSystemRole } from './platform-access';
 import { canUseFinanceAi } from './authorization-policy';
 import { effectivePermissions, normalizePermissions, permissionsRevision, roleTemplate, type PermissionMatrix } from './member-permissions';
 import { assertAdministrativeTransition, permissionChangeSummary, validatePermissionAdministration } from './member-permission-admin';
@@ -101,6 +101,36 @@ async function projectScoped(session:DeviceSession|null,requested:unknown):Promi
 async function companyProjectCount(companyId:string){
   const row=await runtimeEnv().DB.prepare("SELECT COUNT(*) AS n FROM kv_records WHERE collection='projects' AND json_extract(record_json,'$.companyId')=?").bind(companyId).first<{n:number}>();
   return Number(row?.n||0);
+}
+class ProjectLimitError extends Error{}
+const sameWorkName=(value:unknown)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+/** Cria a obra online uma única vez por computador e obra local, já visível para todos os administradores. */
+async function createDesktopProject(session:DeviceSession,name:string,localWorkId:number){
+  const companyId=String(session.device.companyId),grants=await deviceProjectGrants(session);
+  const existing=grants.find(item=>{const source=asRecord((item.project as Record<string,unknown>).workSource);return String(source.sourceDeviceId||'')===session.device.id&&Number(source.localWorkId)===localWorkId});
+  if(existing)return{project:{id:existing.project.id,name:existing.project.name,localWorkId},created:false};
+  const limits=await limitsForCompany(companyId),used=await companyProjectCount(companyId);
+  if(used>=limits.maxProjects)throw new ProjectLimitError(`Limite de ${limits.maxProjects} obra(s) da licença atingido. Fale com o suporte para ampliar.`);
+  const record={companyId,name,createdAt:now(),createdBy:session.device.userId,workSource:{sourceDeviceId:session.device.id,localWorkId}};
+  const [projectId]=await db.add('projects',[record as unknown as Record<string,unknown>]);
+  if(!projectId)throw new Error('Não foi possível criar a obra online.');
+  const {items:team}=session.device.projectId?await db.list<Member>(membersTable(session.device.projectId),{limit:100}):{items:[] as Array<Member&{id:string}>};
+  const own=team.find(m=>norm(m.email)===norm(session.device.email));
+  const admins=[{email:session.device.email,modules:own?.modules,channels:own?.channels,permissions:own?.permissions,desktopStorage:own?.desktopStorage},...team.filter(m=>m.role==='admin'&&m.status!=='revoked'&&norm(m.email)!==norm(session.device.email))];
+  for(const admin of admins){
+    await upsertMember(projectId,companyId,{email:admin.email,role:'admin',modules:admin.modules,channels:admin.channels,permissions:admin.permissions,desktopStorage:admin.desktopStorage??null});
+    await refreshPlatformGrants(admin.email);
+  }
+  await audit({...(session.member as Member),projectId},{userId:session.device.userId,email:session.device.email},'project_created_from_desktop',{name,localWorkId,deviceId:session.device.id});
+  return{project:{id:projectId,name,localWorkId},created:true};
+}
+async function administeredWorks(session:DeviceSession){
+  return (await deviceProjectGrants(session)).filter(({member})=>member.role==='admin').map(({project})=>({id:project.id,name:project.name,primary:project.id===session.device.projectId})).sort((a,b)=>Number(b.primary)-Number(a.primary)||a.name.localeCompare(b.name,'pt-BR'));
+}
+function memberView(m:Member&{id?:string},session:DeviceSession){
+  const modules=m.modules||defaultModules(m.role),channels=m.channels||defaultChannels(m.role);
+  const effective=effectivePermissions({role:m.role,customPermissions:m.permissions,modules,channels,companyModules:session.access.modules,companyChannels:session.access.channels});
+  return{id:m.id,email:m.email,name:m.name,role:m.role,employeeId:m.employeeId,userId:m.userId,joinCode:m.joinCode,status:m.status||'active',modules,channels,desktopStorage:m.desktopStorage??null,permissions:m.permissions??null,effectivePermissions:effective,permissionsRevision:permissionsRevision(effective)};
 }
 const SYNC_ENTITIES=['frentes_obra','tarefas_obra','rdos','rdo_equipe','rdo_equipamentos','rdo_ocorrencias','rdo_anexos','cronograma_etapas'];
 async function resolveMembership(user:{userId:string;email?:string;name?:string}){
@@ -489,17 +519,82 @@ export const handler=router({
     if(!session.access.modules.includes('obra360')&&!session.access.modules.includes('rdo'))return error('Obra360 não está liberado para esta licença.',403);
     const name=String(body.name||'').replace(/\s+/g,' ').trim().slice(0,160),localWorkId=Number(body.localWorkId);
     if(!name||!Number.isSafeInteger(localWorkId)||localWorkId<1)return error('Informe a obra local a publicar.',400);
-    // Idempotent per device and local work: a retry returns the project already created.
-    const existing=(await deviceProjectGrants(session)).find(item=>{const source=asRecord((item.project as Record<string,unknown>).workSource);return String(source.sourceDeviceId||'')===session.device.id&&Number(source.localWorkId)===localWorkId});
-    if(existing)return json({project:{id:existing.project.id,name:existing.project.name,localWorkId},created:false});
-    const limits=await limitsForCompany(session.device.companyId),used=await companyProjectCount(session.device.companyId);
-    if(used>=limits.maxProjects)return error(`Limite de ${limits.maxProjects} obra(s) da licença atingido. Fale com o suporte para ampliar.`,409);
-    const record={companyId:session.device.companyId,name,createdAt:now(),createdBy:session.device.userId,workSource:{sourceDeviceId:session.device.id,localWorkId}};
-    const [projectId]=await db.add('projects',[record as unknown as Record<string,unknown>]);
-    if(!projectId)return error('Não foi possível criar a obra online.',500);
-    await upsertMember(projectId,session.device.companyId,{email:session.device.email,role:'admin'});
-    await audit({...(session.member as Member),projectId},{userId:session.device.userId,email:session.device.email},'project_created_from_desktop',{name,localWorkId,deviceId:session.device.id});
-    return json({project:{id:projectId,name,localWorkId},created:true},201);
+    try{const {project,created}=await createDesktopProject(session,name,localWorkId);return json({project,created},created?201:200)}
+    catch(e){if(e instanceof ProjectLimitError)return error(e.message,409);throw e}
+  }],
+  // Obra online da conta que ainda não corresponde a uma obra do computador.
+  'POST /api/desktop/projects/identify':[async(ctx)=>{
+    const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
+    if(!session?.device.companyId||!session.device.projectId)return error('Desktop sem empresa autorizada.',403);
+    if(session.member?.role!=='admin')return error('Apenas o administrador identifica obras online.',403);
+    const name=String(body.name||'').replace(/\s+/g,' ').trim().slice(0,160),localWorkId=Number(body.localWorkId);
+    if(!name||!Number.isSafeInteger(localWorkId)||localWorkId<1)return error('Informe a obra deste computador.',400);
+    if(body.separate===true){
+      // A obra online não existe no computador: ela continua no celular e a conta passa a partir de uma obra daqui.
+      if(!session.access.modules.includes('obra360')&&!session.access.modules.includes('rdo'))return error('Obra360 não está liberado para esta licença.',403);
+      try{
+        const {project}=await createDesktopProject(session,name,localWorkId);
+        const [device]=await db.get<Device>('devices',[String(session.device.id)]);
+        await db.update('devices',[{id:String(session.device.id),record:{...device,projectId:project.id,updatedAt:now()} as unknown as Record<string,unknown>}]);
+        return json({project,separated:true});
+      }catch(e){if(e instanceof ProjectLimitError)return error(e.message,409);throw e}
+    }
+    const project=await getProject(session.device.projectId) as (Project&Record<string,unknown>)|null;
+    if(!project||project.companyId!==session.device.companyId)return error('Obra online não encontrada.',404);
+    const source=asRecord(project.workSource),workSource={sourceDeviceId:session.device.id,localWorkId};
+    if(source.localWorkId!==undefined&&(source.sourceDeviceId!==session.device.id||Number(source.localWorkId)!==localWorkId))return json({identified:false});
+    // Nunca adivinha: só aceita o mesmo nome ou uma obra online que ninguém usou ainda.
+    const empty=!await getMeta(session.device.projectId);
+    if(!empty&&sameWorkName(project.name)!==sameWorkName(name))return json({identified:false});
+    const {id:_id,...record}=project as Record<string,unknown>;
+    await db.update('projects',[{id:session.device.projectId,record:{...record,name:empty?name:project.name,workSource}}]);
+    await audit({...(session.member as Member)},{userId:session.device.userId,email:session.device.email},'project_identified_from_desktop',{name,localWorkId,deviceId:session.device.id});
+    return json({identified:true,project:{id:session.device.projectId,name:empty?name:project.name,localWorkId}});
+  }],
+  // Equipe da empresa inteira: uma linha por pessoa, com as obras que ela pode ver.
+  'POST /api/desktop/members/company':[async(ctx)=>{
+    const session=await deviceContext(String(asRecord(ctx.body).deviceToken||''));
+    if(!session||session.member?.role!=='admin'||!session.device.projectId||!session.device.companyId)return error('Apenas Admin pode gerenciar usuários.',403);
+    const works=await administeredWorks(session),people=new Map<string,Record<string,unknown>&{projects:string[];links:Array<{projectId:string;id:string}>}>();
+    for(const work of works){
+      const {items}=await db.list<Member>(membersTable(work.id),{limit:100});
+      for(const m of items){
+        const key=norm(m.email),active=m.status!=='revoked',known=people.get(key);
+        const links=[...(known?.links||[]),...(active?[{projectId:work.id,id:String(m.id)}]:[])],projects=links.map(link=>link.projectId);
+        people.set(key,!known||(active&&!known.projects.length)?{...memberView(m,session),projectId:work.id,projects,links}:{...known,projects,links});
+      }
+    }
+    return json({members:[...people.values()],projects:works,companyAccess:session.access,storageTopology:await getCompanyStorageTopology(session.device.companyId)});
+  }],
+  'POST /api/desktop/members/works':[async(ctx)=>{
+    const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
+    if(!session||session.member?.role!=='admin'||!session.device.projectId||!session.device.companyId)return error('Apenas Admin pode gerenciar usuários.',403);
+    const email=norm(String(body.email||'')),works=await administeredWorks(session),wanted=new Set(asArray(body.projectIds).map(String));
+    if([...wanted].some(id=>!works.some(work=>work.id===id)))return error('Obra não encontrada nesta empresa.',404);
+    if(!wanted.size)return error('Marque ao menos uma obra. Para tirar todo o acesso, use Revogar acesso.',400);
+    const current=new Map<string,Member>();
+    for(const work of works){const found=(await db.list<Member>(membersTable(work.id),{limit:100})).items.find(m=>norm(m.email)===email);if(found)current.set(work.id,found)}
+    const base=current.get(String(body.fromProjectId||''))||[...current.values()].find(m=>m.status!=='revoked')||[...current.values()][0];
+    if(!base)return error('Colaborador não encontrado nesta empresa.',404);
+    const actor={userId:session.device.userId,email:session.device.email},companyId=session.device.companyId;
+    try{
+      for(const work of works.filter(item=>wanted.has(item.id))){
+        const existing=current.get(work.id);
+        if(existing?.status==='revoked')await setCanonicalMemberStatus(work.id,companyId,String(existing.id),'active');
+        await upsertMember(work.id,companyId,{email,role:base.role,employeeId:base.employeeId,modules:base.modules,channels:base.channels,permissions:base.permissions,desktopStorage:base.desktopStorage??null});
+      }
+      const removed=works.filter(work=>!wanted.has(work.id)&&current.has(work.id)&&current.get(work.id)!.status!=='revoked');
+      if(removed.length){
+        // Perder uma obra não bloqueia o computador da pessoa: ele passa a abrir em outra obra liberada.
+        const target=[...wanted][0],{items}=await db.list<Device>('devices',{limit:100}),stamp=now();
+        const move=items.filter(d=>d.companyId===companyId&&norm(d.email)===email&&d.status==='active'&&removed.some(work=>work.id===d.projectId));
+        if(move.length)await db.update('devices',move.map(d=>({id:String(d.id),record:{...d,projectId:target,updatedAt:stamp} as unknown as Record<string,unknown>})));
+        for(const work of removed)await setCanonicalMemberStatus(work.id,companyId,String(current.get(work.id)!.id),'revoked');
+      }
+      await refreshPlatformGrants(email);
+      await audit(session.member,actor,'desktop_member_works_updated',{targetEmail:email,projectIds:[...wanted]});
+      return json({ok:true,projectIds:[...wanted]});
+    }catch(e){return error((e as Error).message,409)}
   }],
   'POST /api/desktop/session':[async(ctx)=>{const token=String(asRecord(ctx.body).deviceToken||''),session=await deviceContext(token);if(!session)return error('Dispositivo não autorizado, revogado ou sem licença Desktop.',403);const project=session.device.projectId?await getProject(session.device.projectId):null,company=session.device.companyId?await getCompany(session.device.companyId):null,storageTopology=session.device.companyId?await getCompanyStorageTopology(session.device.companyId):null,desktopStorage=session.member?.desktopStorage??(storageTopology&&storageTopology.mode!=='local-single'?desktopBindingForMember(storageTopology,session.access.channels):null);return json({authorized:true,needsClaim:!session.device.companyId,device:{id:session.device.id,name:session.device.name,status:session.device.status,lastSeenAt:session.device.lastSeenAt},user:{userId:session.device.userId,email:session.device.email},role:session.member?.role||'admin',company,project,access:session.access,webPremium:await desktopPremiumStatus(session),storageTopology,desktopStorage})}],
   'POST /api/desktop/bootstrap/claim':[async(ctx)=>{const body=asRecord(ctx.body),token=String(body.deviceToken||''),session=await deviceContext(token);if(!session)return error('Dispositivo não autorizado.',403);if(session.device.companyId)return error('Este Desktop já está vinculado a uma operação.',409);const companyName=String(body.companyName||'').trim(),projectName=String(body.projectName||'').trim(),customer=String(body.customer||'').trim();if(!companyName||!projectName)return error('Informe empresa e obra.',400);if(norm(session.device.email)!==ownerEmail()&&norm(companyName)===norm(ownerCompany()))return error('Nome reservado à operação Artisys.',409);const licenseId=String(session.access.licenseId||'');const lic=licenseId&&licenseId!=='owner'?await getLicense(licenseId):null;let companyId=lic?.companyId;if(companyId){const linked=await getCompany(companyId);if(!linked||!(String(linked.createdBy||'')===session.device.userId||(norm(String(linked.principalEmail||''))===norm(session.device.email)&&String(linked.licenseId||'')===lic?.id)))return error('Esta licença pertence a outra operação.',409)}else{const [created]=await db.add('companies',[{name:companyName,createdAt:now(),createdBy:session.device.userId,tenantVersion:1,financeWebAddon:false,attendanceTimesheetMode:'disabled',licenseId:licenseId||'owner',licensedModules:session.access.modules,licensedChannels:session.access.channels}]);companyId=created||undefined}if(!companyId)return error('Não foi possível criar a empresa.',500);const projectRecord:Project={companyId,name:projectName,customer:customer||undefined,createdAt:now(),createdBy:session.device.userId},[projectId]=await db.add('projects',[projectRecord as unknown as Record<string,unknown>]);if(!projectId)return error('Não foi possível criar a obra.',500);await upsertMember(projectId,companyId,{email:session.device.email,role:'admin',modules:session.access.modules,channels:session.access.channels});if(lic?.id)await db.update('licenses',[{id:lic.id,record:{...lic,companyId,claimedBy:session.device.userId,updatedAt:now()} as unknown as Record<string,unknown>}]);await db.update('devices',[{id:session.device.id,record:{...session.device,companyId,projectId,updatedAt:now()} as unknown as Record<string,unknown>}]);return json({ok:true,company:{id:companyId,name:companyName},project:{id:projectId,...projectRecord}} ,201)}],
@@ -507,11 +602,7 @@ export const handler=router({
     const body=asRecord(ctx.body),session=await projectScoped(await deviceContext(String(body.deviceToken||'')),body.projectId);
     if(!session||session.member?.role!=='admin'||!session.device.projectId||!session.device.companyId)return error('Apenas Admin pode gerenciar usuários.',403);
     const topology=await getCompanyStorageTopology(session.device.companyId),{items}=await db.list<Member>(membersTable(session.device.projectId),{limit:100});
-    const members=items.map(m=>{
-      const modules=m.modules||defaultModules(m.role),channels=m.channels||defaultChannels(m.role);
-      const effective=effectivePermissions({role:m.role,customPermissions:m.permissions,modules,channels,companyModules:session.access.modules,companyChannels:session.access.channels});
-      return{id:m.id,email:m.email,name:m.name,role:m.role,employeeId:m.employeeId,userId:m.userId,joinCode:m.joinCode,status:m.status||'active',modules,channels,desktopStorage:m.desktopStorage??null,permissions:m.permissions??null,effectivePermissions:effective,permissionsRevision:permissionsRevision(effective)};
-    });
+    const members=items.map(m=>memberView(m,session));
     return json({members,companyAccess:session.access,storageTopology:topology});
   }],
   'POST /api/desktop/members/save':[async(ctx)=>{

@@ -41,8 +41,8 @@ export default function UpdaterSettingsCard() {
     : state?.status === 'unsupported' ? 'A atualização automática é ativada no aplicativo Windows instalado.'
     : 'O aplicativo verifica novas versões automaticamente ao iniciar.'
 
-  return <Card className="setting-card setting-card-feature" id="desktop-updater-settings">
-    <RefreshCw size={21}/><h3>Atualizações do aplicativo</h3>
+  return <Card className="setting-card setting-card-full" id="desktop-updater-settings">
+    <div className="setting-card-title"><RefreshCw size={21}/><h3>Atualizações do aplicativo</h3></div>
     <p>{text}</p>
     <small>Versão instalada: {state?.currentVersion || 'carregando...'}</small>
     {state?.status === 'downloading' && <progress max={100} value={state.progress || 0} style={{ width:'100%', marginTop:10 }}/>} 

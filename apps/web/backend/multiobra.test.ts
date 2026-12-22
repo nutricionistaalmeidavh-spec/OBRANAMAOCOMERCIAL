@@ -87,6 +87,38 @@ describe('Multiobra: um Desktop, várias obras da mesma empresa',()=>{
     expect(listed.projects.find((p:any)=>p.id===project.id)).toMatchObject({localWorkId:7});
   });
 
+  it('identifica sozinho a obra online vazia ou de mesmo nome e nunca adivinha o resto',async()=>{
+    const token=await seedDesktop('admin'),identify=async(payload:any)=>body(await call('POST /api/desktop/projects/identify',{deviceToken:token,...payload}));
+    expect(await identify({name:'Residencial Sul',localWorkId:7})).toMatchObject({identified:true,project:{name:'Residencial Sul'}});
+    expect(state.bucket('projects').get('project-a')).toMatchObject({workSource:{sourceDeviceId:'device-a',localWorkId:7}});
+    expect(await identify({name:'Outra',localWorkId:8})).toEqual({identified:false});
+    state.bucket('projects').set('project-a',{companyId:'company-a',name:'Edifício São João'});
+    state.bucket('project_meta_project-a').set('meta',{state:{},dayKeys:['2026-12-01'],revision:3});
+    expect(await identify({name:'Residencial Sul',localWorkId:7})).toEqual({identified:false});
+    expect(await identify({name:'edificio  sao joao',localWorkId:9})).toMatchObject({identified:true,project:{name:'Edifício São João'}});
+  });
+
+  it('obra que só existe no celular fica lá e a conta passa a partir de uma obra do computador',async()=>{
+    const token=await seedDesktop('admin');
+    const {project}=await body(await call('POST /api/desktop/projects/identify',{deviceToken:token,name:'Residencial Sul',localWorkId:7,separate:true}));
+    expect(state.bucket('devices').get('device-a').projectId).toBe(project.id);
+    expect(state.bucket('projects').get('project-a')).toMatchObject({name:'Obra A'});
+  });
+
+  it('obra nova chega a todos os administradores e o encarregado vê só as marcadas',async()=>{
+    const token=await seedDesktop('admin'),save=(name:string,payload:any)=>call(name,{deviceToken:token,...payload});
+    for(const [email,role] of [['socio@example.com','admin'],['encarregado@example.com','foreman']])expect((await save('POST /api/desktop/members/save',{email,role})).status).toBe(200);
+    const {project}=await body(await save('POST /api/desktop/projects/create',{name:'Residencial Sul',localWorkId:7}));
+    const team=async()=>Object.fromEntries((await body(await save('POST /api/desktop/members/company',{}))).members.map((m:any)=>[m.email,[...m.projects].sort()]));
+    expect(await team()).toMatchObject({'socio@example.com':['project-a',project.id].sort(),'encarregado@example.com':['project-a']});
+    state.bucket('devices').set('device-f',{companyId:'company-a',projectId:'project-a',email:'encarregado@example.com',status:'active'});
+    expect((await save('POST /api/desktop/members/works',{email:'encarregado@example.com',projectIds:[project.id]})).status).toBe(200);
+    expect((await team())['encarregado@example.com']).toEqual([project.id]);
+    expect(state.bucket('devices').get('device-f')).toMatchObject({status:'active',projectId:project.id});
+    expect((await save('POST /api/desktop/members/works',{email:'encarregado@example.com',projectIds:[]})).status).toBe(400);
+    expect((await save('POST /api/desktop/members/works',{email:'encarregado@example.com',projectIds:['project-de-outra-empresa']})).status).toBe(404);
+  });
+
   it('refuses project creation by a non-admin Desktop',async()=>{
     const token=await seedDesktop('foreman');
     expect((await call('POST /api/desktop/projects/create',{deviceToken:token,name:'X',localWorkId:3})).status).toBe(403);

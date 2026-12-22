@@ -1,5 +1,5 @@
 // Only use identities from the authorized session, local import ledger or a fresh claim.
-function localRdoBinding(db, session, config, baseUrl) {
+function localRdoBinding(db, session, config, baseUrl, { peek = false } = {}) {
   const { company, project, device } = session
   if (!session.authorized || !company?.id || !project?.id || !device?.id ||
       String(project.companyId) !== String(company.id) || config.tenant?.baseUrl !== baseUrl ||
@@ -23,6 +23,7 @@ function localRdoBinding(db, session, config, baseUrl) {
       fresh.projectId!==String(project.id) || fresh.deviceId!==String(device.id) || !company.name || !project.name) return null
   // No matching by names: a restored / demo / previously used database must not be published.
   if (db.prepare('SELECT 1 FROM empresas LIMIT 1').get() || db.prepare('SELECT 1 FROM obras LIMIT 1').get()) return null
+  if (peek) return { fresh: true }
   const companyId=Number(db.prepare('INSERT INTO empresas(razao_social) VALUES (?)').run(company.name).lastInsertRowid)
   const workId=Number(db.prepare('INSERT INTO obras(empresa_id,nome) VALUES (?,?)').run(companyId,project.name).lastInsertRowid)
   return {companyId,workId}

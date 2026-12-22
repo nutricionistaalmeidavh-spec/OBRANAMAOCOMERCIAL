@@ -35,11 +35,12 @@ describe('Estoque: descoberta e saldos canônicos',()=>{
   })
 })
 describe('Vínculo do celular visível no Painel',()=>{
-  it('pede uma confirmação única sem adivinhar por nome',()=>{
+  it('pergunta uma única vez, só quando há risco de misturar obras',()=>{
     const banner=readFileSync(new URL('../src/components/SyncBindingBanner.tsx',import.meta.url),'utf8')
     expect(readFileSync(new URL('../src/pages/DashboardPage.tsx',import.meta.url),'utf8')).toContain('<SyncBindingBanner/>')
     expect(banner).toContain('configureSync')
-    expect(banner).toContain("liveCompanies.length === 1 && candidates.length === 1")
+    expect(banner).toContain("startsWith('Falta dizer')")
+    expect(banner).toContain('separateSync')
     expect(banner).not.toMatch(/\.nome\s*===|toLowerCase\(\)\s*===/)
   })
 })

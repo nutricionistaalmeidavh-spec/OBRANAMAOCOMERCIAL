@@ -10,7 +10,7 @@ const online=fs.readFileSync(path.resolve(process.cwd(),'electron/services/onlin
 describe('Equipe e acessos canônica no Desktop',()=>{
   it('apresenta a gestão de colaboradores nas Configurações do Desktop',()=>{
     expect(settings).toContain('TeamAccessSettings')
-    expect(settings).toContain('Equipe e acessos')
+    expect(settings).toContain('<Panel id="equipe"')
     expect(team).toContain('Adicionar colaborador')
     expect(team).toContain('Aguardando primeiro acesso')
     expect(team).toContain('Código de convite')
@@ -26,8 +26,8 @@ describe('Equipe e acessos canônica no Desktop',()=>{
     expect(preload).toContain('membersList')
     expect(preload).toContain('memberSave')
     expect(preload).toContain('memberStatus')
-    expect(team).toContain('window.fluxoDre.online.membersList(selectedProject||undefined)')
-    expect(team).toContain('window.fluxoDre.online.memberStatus(member.id,next,projectId||undefined)')
+    expect(team).toContain('online.membersCompany?online.membersCompany():online.membersList()')
+    expect(team).toContain('window.fluxoDre.online.memberStatus(target.id,next,target.projectId)')
     expect(team).toContain('window.fluxoDre.online.memberSave')
     expect(team).not.toContain('localStorage')
   })

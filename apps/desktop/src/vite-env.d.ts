@@ -116,6 +116,9 @@ interface Window { fluxoDre: {
     obra360History(input:{workId:number;nivel?:number;date?:string;limit?:number}):Promise<Obra360HistoryEntry[]>;
     applyFieldInbox(id:number,funcionarioId?:number,overwrite?:boolean):Promise<{ok:boolean;taskId?:number}>;
     dismissFieldInbox(id:number):Promise<{ok:boolean}>;
+    separateSync():Promise<unknown>;
+    membersCompany?():Promise<any>;
+    memberWorks?(input:{email:string;projectIds:string[];fromProjectId?:string}):Promise<{ok:boolean;projectIds:string[]}>;
     addSyncProject(workId:number,remoteProjectId?:string):Promise<{workId:number;remoteProjectId:string;name:string}>;
     resolveLocalConflict(id:number,resolution:import('../../../packages/contracts/src/desktop-sync').LocalConflictResolution):Promise<import('../../../packages/contracts/src/desktop-sync').DesktopSyncState>;
     state():Promise<{baseUrl:string;installationId:string;linked:boolean;linkedAt:string|null;pending:{expiresAt:string|null}|null;storageRequired:CompanyStorageRequirement|null}>;

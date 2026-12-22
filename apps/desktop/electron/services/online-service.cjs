@@ -406,6 +406,19 @@ class OnlineService {
     return this.request('/api/desktop/projects/create', { deviceToken: this.requireToken(), name: String(name || '').slice(0, 160), localWorkId: Number(localWorkId) })
   }
 
+  /** Liga a obra online da conta a uma obra daqui. O servidor recusa se não houver certeza. */
+  async identifyProject({ name, localWorkId, separate = false }) {
+    return this.request('/api/desktop/projects/identify', { deviceToken: this.requireToken(), name: String(name || '').slice(0, 160), localWorkId: Number(localWorkId), separate: separate === true })
+  }
+
+  async membersCompany() {
+    return this.request('/api/desktop/members/company', { deviceToken: this.requireToken() })
+  }
+
+  async memberWorks({ email, projectIds, fromProjectId } = {}) {
+    return this.request('/api/desktop/members/works', { deviceToken: this.requireToken(), email: String(email || ''), projectIds: (projectIds || []).map(String), fromProjectId })
+  }
+
   async fieldRdoCatalogOrigin() {
     return this.request('/api/desktop/field/rdo/catalog/origin', {deviceToken:this.requireToken()})
   }
