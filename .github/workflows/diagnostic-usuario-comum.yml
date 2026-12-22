@@ -1,0 +1,35 @@
+name: Diagnostic usuario comum
+on:
+  push:
+    branches: ['diagnostic/usuario-comum-2.1.32']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  open:
+    name: abre ${{ matrix.version }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['2.1.11', '2.1.31', '2.1.32']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - if: matrix.version == '2.1.32'
+        uses: actions/download-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-2.1.32-Windows
+          path: ${{ runner.temp }}/cand
+          run-id: 51101755467
+          github-token: ${{ github.token }}
+      - shell: pwsh
+        run: ./scripts/ci/diag.ps1 -Version '${{ matrix.version }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diag-${{ matrix.version }}
+          path: ${{ runner.temp }}/diag/out/
