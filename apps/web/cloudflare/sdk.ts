@@ -220,7 +220,9 @@ async function enforceRateLimit(request:Request,env:RuntimeEnv){
   response.headers.set('x-ratelimit-remaining',String(remaining));
   return response;
 }
-function secureResponse(response:Response){
+// Resposta vinda de outro serviço (Durable Object, fetch) chega com cabeçalhos bloqueados: copia antes de alterar.
+export function secureResponse(original:Response){
+  const response=new Response(original.body,original);
   response.headers.set('x-content-type-options','nosniff');
   response.headers.set('x-frame-options','DENY');
   response.headers.set('referrer-policy','same-origin');
