@@ -105,6 +105,11 @@
 .is-web-home>#portalProjectSwitch,.is-web-home>.cp-welcome{order:1}
 .is-web-home>#portalPremiumPilot{order:2}
 .is-web-home>.cp-welcome{padding:18px 0 0}
+.is-web-home.has-company-switch>.cp-context{display:none}
+/* O menu principal é uma faixa que vai de borda a borda da tela, não uma caixa solta no meio. */
+.is-web-home .premium-pilot{position:relative;isolation:isolate;margin:20px 0 24px;padding:20px 0;border:0;border-radius:0;background:none}
+.is-web-home .premium-pilot::before{content:"";position:absolute;z-index:-1;inset:0 calc(50% - 50vw);background:#fff;border-block:1px solid #dfe6f0}
+.mh-portal-body:has(.is-web-home){overflow-x:clip}
 .is-web-home #portalOverview,.is-web-home .cp-module[data-resource="gestao"]{display:none}
 .is-web-home .cp-dashboard-grid{grid-template-columns:1fr}
 .is-web-home .cp-module{grid-column:1/-1;min-height:58px}

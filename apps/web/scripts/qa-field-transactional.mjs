@@ -43,9 +43,10 @@ try{
     await page.context().addCookies([{name:'obn_auth',value:'1',domain:'127.0.0.1',path:'/'}]);
     await page.route('**/api/**',async route=>{
       const request=route.request(),url=new URL(request.url()),pathname=url.pathname;let body={};try{body=request.postDataJSON()||{}}catch{}
-      const record={viewport:viewport.name,method:request.method(),pathname,body};requests.push(record);allRequests.push(record);const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
+      const record={viewport:viewport.name,method:request.method(),pathname,body,project:request.headers()['x-obn-project']||''};requests.push(record);allRequests.push(record);const json=(value,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(value)});
       if(pathname==='/api/auth/me')return json({user:{userId:'qa-owner',email:'qa.owner@example.test',name:'QA Owner'}});
-      if(pathname==='/api/bootstrap')return json({needsClaim:false,isOwner:true,role:'admin',platformRole:'superadmin',projectInitialized:true,user:{userId:'qa-owner',email:'qa.owner@example.test',name:'QA Owner'},company:{id:'company-qa',name:'Empresa QA'},project:{id:'project-qa',name:'Obra QA Integrada',customer:'Cliente QA'},membership:{companyId:'company-qa',projectId:'project-qa',email:'qa.owner@example.test',role:'admin'},access:{licenseId:'owner',modules:['finance','rh','contracts','rdo','obra360','dre','procurement','measurements','documents','universidade','ai'],channels:['desktop','mobile'],status:'active'}});
+      if(pathname==='/api/projects/mine'){const chosen=request.headers()['x-obn-project']==='project-b'?'project-b':'project-qa';return json({projects:[{id:'project-qa',name:'Obra QA Integrada',company:'Empresa QA',role:'admin',current:chosen==='project-qa'},{id:'project-b',name:'Obra QA Dois',company:'Empresa QA',role:'admin',current:chosen==='project-b'}]})}
+      if(pathname==='/api/bootstrap')return json({needsClaim:false,projectCount:2,isOwner:true,role:'admin',platformRole:'superadmin',projectInitialized:true,user:{userId:'qa-owner',email:'qa.owner@example.test',name:'QA Owner'},company:{id:'company-qa',name:'Empresa QA'},project:{id:'project-qa',name:'Obra QA Integrada',customer:'Cliente QA'},membership:{companyId:'company-qa',projectId:'project-qa',email:'qa.owner@example.test',role:'admin'},access:{licenseId:'owner',modules:['finance','rh','contracts','rdo','obra360','dre','procurement','measurements','documents','universidade','ai'],channels:['desktop','mobile'],status:'active'}});
       if(pathname==='/api/project'&&request.method()==='GET')return json({state});
       if(pathname==='/api/project/state'&&request.method()==='PUT'){state=body.partial?applyPartial(state,body.state):structuredClone(body.state);return json({ok:true,state});}
       if(pathname==='/api/field/rdo/catalog')return json({catalog:{
@@ -160,6 +161,15 @@ try{
     await page.locator('[data-screen="obra360"]').first().click();await page.locator('[data-screen="more"]').first().click();await page.locator('[data-screen="settings"]').first().click();await page.locator('#defaultStart').fill('08:00');const settingsSync=nextSnapshotSync();await page.locator('#saveDefaultStart').click();await waitForSnapshotSync('settings update',settingsSync);await page.locator('#governancePermissionsBtn').waitFor({state:'visible'});await page.locator('#governancePermissionsBtn').click();await page.locator('#addGovMember').click();await page.locator('#govMemberEmail').fill('encarregado.qa@example.test');await page.locator('#govMemberRole').selectOption('foreman');await page.locator('#saveGovMemberBtn').click();await page.getByText('encarregado.qa@example.test').waitFor({state:'visible'});await shot('08-user-created');await page.locator('#sheet .close').click();
 
     await page.locator('[data-screen="obra360"]').first().click();await page.getByText('Instalar prumada QA').waitFor({state:'visible'});await page.locator('.bridge-action').click();await page.getByText('concluida').waitFor({state:'visible'});await shot('09-desktop-bridge-updated');
+
+    // Trocar de obra dentro do Obra360: a alteração ainda não enviada vai para a obra de origem, nunca para a nova.
+    await page.locator('[data-screen="today"]').first().click();await page.locator('#dayNote').fill('Nota antes de trocar de obra');await page.locator('#saveDayNote').click();
+    const beforeSwitch=requests.length;await page.locator('#fieldProjectSwitch select').selectOption('project-b');
+    await page.waitForFunction(()=>document.querySelector('#fieldProjectSwitch select')?.value==='project-b'&&!document.querySelector('#fieldProjectSwitch select').disabled&&document.querySelector('#newPlan'));
+    const afterSwitch=requests.slice(beforeSwitch),switchWrites=afterSwitch.filter(item=>item.method==='PUT');
+    if(!switchWrites.length||switchWrites.some(item=>item.project==='project-b')||state.days[today].note!=='Nota antes de trocar de obra')throw new Error(`${viewport.name}: pending change was not delivered to its own obra before switching`);
+    if(!afterSwitch.some(item=>item.pathname==='/api/project'&&item.project==='project-b'))throw new Error(`${viewport.name}: Obra360 did not open the chosen obra`);
+    await shot('10-project-switched');
 
     await page.goto(`${base}/gestao.html#gestao/dre`,{waitUntil:'domcontentloaded'});await page.locator('#management-dre').waitFor({state:'visible'});await page.getByText('Despesas · Competência',{exact:true}).waitFor({state:'visible'});await page.getByText('Despesas · Caixa realizado',{exact:true}).waitFor({state:'visible'});await shot('10-management-dre-basis');
 
