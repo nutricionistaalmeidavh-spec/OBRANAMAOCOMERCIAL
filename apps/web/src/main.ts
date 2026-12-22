@@ -281,7 +281,7 @@ async function loadSharedApp(b:Bootstrap){
   activateRoleUI(role,b.membership?.permissions);
   // Voz no campo: só para quem pode editar o dia (admin ou encarregado com edição).
   initFieldVoice({transcribe:async body=>(phoneMode()?await api.post('/api/phone/field/voice/transcribe',{token:phoneToken(),...body}):await api.post('/api/field/voice/transcribe',body)).data,notify:showStandalone},fieldAccess(role as FieldRole,b.membership?.permissions).canEdit);
-  const fieldModule='/field.js?v=20261213-envio-parcial-1';
+  const fieldModule='/field.js?v=20261222-nomes-1';
   await import(/* @vite-ignore */ fieldModule);
 
   // Refresh only the active screen after each independent request completes.

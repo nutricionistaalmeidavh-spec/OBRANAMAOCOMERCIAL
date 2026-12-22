@@ -5,7 +5,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {createServer} from 'node:net';
 import {pbkdf2Sync,randomBytes} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,mkdir,writeFile,copyFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -21,7 +21,7 @@ const tokenOf=key=>('qa-'+key+'-').padEnd(64,'x');
 const accessTable=email=>`access_${safe(email).slice(0,28)}_${hashKey(email)}`;
 const server=createServer();await new Promise(done=>server.listen(0,'127.0.0.1',done));const port=server.address().port;await new Promise(done=>server.close(done));
 const folder=await mkdtemp(join(tmpdir(),'obra-worker-')),state=join(folder,'state'),OWNER='dono@qa.test',CLIENT='cliente@qa.test';
-await mkdir(join(folder,'assets'));await writeFile(join(folder,'assets','index.html'),'qa');
+await mkdir(join(folder,'assets'));await writeFile(join(folder,'assets','index.html'),'qa');await copyFile('public/_headers',join(folder,'assets','_headers'));
 const wrangler=['node_modules/wrangler/bin/wrangler.js'],config=['--config','wrangler.ci.jsonc'],env={...process.env,CI:'1',WRANGLER_SEND_METRICS:'false'};
 const run=args=>{const out=spawnSync(process.execPath,[...wrangler,...args],{env,encoding:'utf8'});assert.equal(out.status,0,(out.stdout+out.stderr).slice(-3000))};
 const put=[],qaSalt=randomBytes(16);
@@ -116,8 +116,8 @@ async function exerciseWorks(){
 /** Cada pessoa só abre as empresas em que o acesso é dela, por Google, senha de convite ou código de licença. */
 async function exerciseIdentity(){
   let visitor=0;
-  const call=async(path,session,body,{project,method}={})=>{
-    const res=await fetch(base+path,{method:method||(body?'POST':'GET'),headers:{origin:base,'content-type':'application/json','cf-connecting-ip':'10.1.0.'+(++visitor),...(session?{cookie:'obn_session='+session}:{}),...(project?{'x-obn-project':project}:{})},body:body&&JSON.stringify(body)});
+  const call=async(path,session,body,{project,method,address}={})=>{
+    const res=await fetch(base+path,{method:method||(body?'POST':'GET'),headers:{origin:base,'content-type':'application/json','cf-connecting-ip':address||'10.1.0.'+(++visitor),...(session?{cookie:'obn_session='+session}:{}),...(project?{'x-obn-project':project}:{})},body:body&&JSON.stringify(body)});
     return{status:res.status,session:/obn_session=([^;]+)/.exec(res.headers.get('set-cookie')||'')?.[1],body:await res.json().catch(()=>({}))};
   };
   const companies=async session=>((await call('/api/projects/mine',session)).body.projects||[]).map(p=>p.company).sort();
@@ -151,6 +151,21 @@ async function exerciseIdentity(){
   assert.equal((await first('equipe@qa.test',south.joinCode,'senha-equipe-1')).status,200);
   team=await enter('equipe@qa.test','senha-equipe-1');assert.deepEqual(await companies(team),['Empresa norte','Empresa sul']);
 
+  // Dez erros travam a conta mesmo trocando de endereço, sem afetar outras contas nem o aparelho de onde a pessoa já entrou.
+  const from=(address,password,email='equipe@qa.test')=>call('/api/auth/password/login',null,{email,password},{address});
+  assert.ok((await from('10.9.0.1','senha-equipe-1')).session);
+  for(let i=0;i<10;i++)assert.equal((await from('10.8.0.'+(i+1),'errada-'+i)).status,401);
+  const locked=await from('10.8.1.1','senha-equipe-1');assert.equal(locked.status,429);assert.match(locked.body.error,/15 minutos/);
+  assert.equal((await from('10.8.1.2','senha-errada','ninguem@qa.test')).body.error,'E-mail ou senha inválidos.');
+  const known=await from('10.9.0.1','senha-equipe-1');assert.equal(known.status,200);
+
+  // Trocar a senha desconecta os outros aparelhos; perder a última obra desconecta a pessoa.
+  assert.equal((await call('/api/auth/password/change',known.session,{currentPassword:'senha-equipe-1',newPassword:'senha-equipe-2'},{address:'10.9.0.1'})).status,200);
+  assert.equal((await call('/api/auth/me',known.session)).status,200);assert.equal((await call('/api/auth/me',team)).status,401);
+  const leave=(key,id)=>call('/api/members/'+id+'/status','session-'+key,{status:'revoked'},{project:'p-'+key,method:'PUT'});
+  assert.equal((await leave('norte',north.id)).status,200);assert.equal((await call('/api/auth/me',known.session)).status,200);assert.deepEqual(await companies(known.session),['Empresa sul']);
+  assert.equal((await leave('sul',south.id)).status,200);assert.equal((await call('/api/auth/me',known.session)).status,401);
+
   // Quem recebe o código da licença no próprio e-mail assume a conta, mesmo que um convite tenha chegado antes.
   const early=await invite('norte','novo@qa.test'),old=await first('novo@qa.test',early.joinCode,'senha-antiga-1');assert.equal(old.status,200);
   const owner=await first('novo@qa.test','CODENOVO1234','senha-dona-1');assert.equal(owner.status,200);
@@ -160,6 +175,8 @@ async function exerciseIdentity(){
   // Marcador interno não ativa licença; contas da Central não usam senha de convite.
   assert.equal((await first('fixa@qa.test','RESERVED','senha-qualquer-1')).status,401);
   const central=await invite('norte',OWNER);assert.equal((await first(OWNER,central.joinCode,'senha-qualquer-1')).status,403);
+  const page=await fetch(base+'/index.html',{redirect:'manual'}).then(res=>res.status===307?fetch(base+'/'):res);
+  assert.match(page.headers.get('content-security-policy')||'',/frame-ancestors 'self'/);assert.equal(page.headers.get('x-frame-options'),'SAMEORIGIN');
   console.log('PASS identidade: cada acesso abre só as próprias empresas');
 }
 try{

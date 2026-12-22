@@ -62,6 +62,8 @@ const memory = vi.hoisted(() => {
   };
 });
 
+// O limite por conta é verificado no servidor completo (scripts/qa-premium-worker.mjs).
+vi.mock('./login-guard', () => ({ ACCOUNT_LOCKED: '', accountGuard: async () => ({ allowed: async () => true, succeeded: async () => undefined }) }));
 vi.mock('../cloudflare/sdk', () => ({
   db: memory.db,
   json: (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } }),
@@ -70,6 +72,7 @@ vi.mock('../cloudflare/sdk', () => ({
   withScopes: () => async () => undefined,
   requireAdminEmailAllowlist: () => async () => undefined,
   runtimeEnv: () => memory.env,
+  runtimeRequest: () => null,
   recentErrorDiagnostics: vi.fn(async () => []),
   router: (routes: Record<string, unknown>) => ({ routes, fetch: vi.fn() }),
   storage: { write: vi.fn() },
