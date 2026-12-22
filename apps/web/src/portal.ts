@@ -187,6 +187,17 @@ async function showFirstAccess(){
     })
   }catch(err){toast(apiErr(err))}
 }
+// Com o sistema completo na web, o início é um menu só: saem o resumo publicado pelo Desktop e a Gestão, que repetem o que ele já tem.
+const WEB_HOME='obn_web_home';
+const webHomeHint=()=>{try{return localStorage.getItem(WEB_HOME)||''}catch{return ''}};
+export function unifyPortalHome(projectId:string,ready:boolean){
+  const main=document.querySelector<HTMLElement>('.cp-dashboard');if(!main)return;
+  main.classList.toggle('is-web-home',ready);
+  // Lembra por aparelho para a tela já abrir no formato certo, sem piscar.
+  try{if(ready)localStorage.setItem(WEB_HOME,projectId);else if(webHomeHint()===projectId)localStorage.removeItem(WEB_HOME)}catch{}
+  const title=document.querySelector('.cp-welcome h1'),modules=document.querySelector('#portalModules h2');
+  if(title)title.textContent=ready?'Início':'Visão geral';if(modules)modules.textContent=ready?'Outros acessos':'Seus módulos';
+}
 function portalShell(name:string,meta:string,cards:string,context?:Bootstrap,passkeyScope?:PasskeyScope){
   const hasObra=cards.includes('data-resource="obra"');
   const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
@@ -242,7 +253,7 @@ async function renderCorporatePortal(verifiedUser?:Awaited<ReturnType<typeof aut
     if(b.role==='admin'||b.platformRole==='superadmin'||b.isOwner)cards+=card('cobranca','Plano e cobrança','Consulte sua assinatura, pagamentos ou conheça outros planos.','./sistema.html#plano-cobranca','▤');
     if(!cards)cards='<article class="mh-empty"><h3>Nenhum sistema liberado</h3><p>Seu login está válido, mas ainda não há módulos liberados para este perfil.</p></article>';
     portalShell(user.name||user.email||'Usuário',`${b.platformRole==='superadmin'?'Superadmin · ':''}${b.company?.name||'Empresa'}`,cards,b,'corporate');if(Number(b.projectCount||0)>1)void hydrateProjectSwitch();
-    if(b.role==='admin'&&b.project?.id){const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected){module.mountPremiumPilot(host,projectId);disposePremiumPilot=module.unmountPremiumPilot}}).catch(()=>{})}
+    if(b.role==='admin'&&b.project?.id){if(webHomeHint()===b.project.id)unifyPortalHome(b.project.id,true);const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected){module.mountPremiumPilot(host,projectId,ready=>unifyPortalHome(projectId,ready));disposePremiumPilot=module.unmountPremiumPilot}}).catch(()=>{})}
   }catch(e){publicHome();toast(apiErr(e))}
 }
 async function openPortal(){

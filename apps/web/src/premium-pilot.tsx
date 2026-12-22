@@ -5,18 +5,20 @@ import {premiumPortal} from './premium-portal';
 import './premium-pilot.css';
 const shortcuts=[['/','Painel'],['/obras','Obras'],['/medicoes','Medições'],['/estoque','Estoque'],['/compras','Compras'],['/financeiro','Contas'],['/dre','DRE'],['/rh/funcionarios','Funcionários'],['/rh/ponto','Ponto'],['/rh/folha','Folha']] as const;
 const defaultFactory=(id:string)=>new PremiumContractClient(id);
-export function PremiumPilot({projectId,clientFactory=defaultFactory}:{projectId:string;clientFactory?:(id:string)=>PremiumContractClient}){
+export function PremiumPilot({projectId,clientFactory=defaultFactory,onReady}:{projectId:string;onReady?:(ready:boolean)=>void;clientFactory?:(id:string)=>PremiumContractClient}){
   const [ready,setReady]=React.useState(false),[startFrom,setStartFrom]=React.useState<''|'desktop'|'web'>(''),[edition,setEdition]=React.useState(''),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
   const transport=React.useMemo(()=>clientFactory(projectId),[projectId,clientFactory]);
   React.useEffect(()=>{
     const controller=new AbortController();
     setReady(false);setStartFrom('');
     transport.status(controller.signal).then(status=>{
-      if(controller.signal.aborted||status.authorized!==true||status.pilotEnabled!==true||status.pilotReadAllowed!==true)return;
+      if(controller.signal.aborted)return;
+      onReady?.(status.authorized===true&&status.pilotEnabled===true&&status.pilotReadAllowed===true&&status.operationalReady===true);
+      if(status.authorized!==true||status.pilotEnabled!==true||status.pilotReadAllowed!==true)return;
       if(status.operationalReady===true)setReady(true);else setStartFrom(status.startFrom==='web'?'web':'desktop');
     }).catch(()=>{});
     return()=>controller.abort();
-  },[transport]);
+  },[transport,onReady]);
   const link=(path?:string)=>'./premium.html?project='+encodeURIComponent(projectId)+(path?'&tela='+encodeURIComponent(path):'');
   async function start(event:React.FormEvent){
     event.preventDefault();if(busy)return;setBusy(true);setError('');
@@ -31,16 +33,15 @@ export function PremiumPilot({projectId,clientFactory=defaultFactory}:{projectId
       <button type="submit" disabled={busy||!edition}>{busy?'Preparando…':'Começar pela web'}</button></form>}
     {error&&<p role="alert">{error}</p>}</section>;
   if(!ready)return null;
-  return <section className="premium-pilot" aria-label="Web premium">
-    <h2>Obra na Mão Web</h2><p>O sistema completo, com os mesmos dados do computador.</p>
+  return <section className="premium-pilot" aria-label="Sistema">
     <a className="premium-pilot-open" href={link()}>Abrir o sistema</a>
     <nav className="premium-pilot-shortcuts" aria-label="Ir direto para">{shortcuts.map(([path,label])=><a key={path} href={link(path)}>{label}</a>)}</nav>
   </section>;
 }
 let root:ReturnType<typeof createRoot>|undefined,host:HTMLElement|undefined;
 export function unmountPremiumPilot(){root?.unmount();root=undefined;host=undefined}
-export function mountPremiumPilot(target:HTMLElement,projectId:string){
+export function mountPremiumPilot(target:HTMLElement,projectId:string,onReady?:(ready:boolean)=>void){
   if(!target.isConnected)return;
   if(host!==target){unmountPremiumPilot();host=target;root=createRoot(target)}
-  root?.render(<PremiumPilot key={projectId} projectId={projectId}/>);
+  root?.render(<PremiumPilot key={projectId} projectId={projectId} onReady={onReady}/>);
 }
