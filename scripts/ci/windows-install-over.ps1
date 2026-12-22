@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Scenario,[Parameter(Mandatory=$true)][string]$Release,[string]$TargetVersion='2.1.3')
+param([Parameter(Mandatory=$true)][string]$Scenario,[Parameter(Mandatory=$true)][string]$Release,[string]$TargetVersion='2.1.3',[string]$Baseline='2.0.0')
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:RUNNER_TEMP 'obra-install-over'
 $out=Join-Path $base 'evidence'
@@ -24,11 +24,15 @@ function Stop-FixtureApp {
   Get-CimInstance Win32_Process | Where-Object {$_.Name -like 'Obra*Desktop.exe' -and ($_.ExecutablePath -like "$install\*" -or $_.ExecutablePath -like "$legacy\*")} | ForEach-Object {Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue}
 }
 function Start-StandardApp([string]$label) {
+  # Start-Process -Credential herda as pastas do administrador; um usuário real usa as próprias.
   $command=@"
 @echo off
 chcp 65001 >nul
 set ELECTRON_RUN_AS_NODE=
 set OBRA_NA_MAO_DATA_DIR=$data
+set USERPROFILE=$env:SystemDrive\Users\$stdName
+set APPDATA=$env:SystemDrive\Users\$stdName\AppData\Roaming
+set LOCALAPPDATA=$env:SystemDrive\Users\$stdName\AppData\Local
 set NODE_ENV=test
 set ARTISYS_QA=1
 "$exe" --remote-debugging-port=9224 --inspect=9232 --user-data-dir="$base/browser-$label"
@@ -58,7 +62,7 @@ set ELECTRON_RUN_AS_NODE=1
 
 try {
   if($Scenario -eq 'inside-stale') {Install-Official '1.0.18';Copy-Item -LiteralPath $install -Destination $legacy -Recurse}
-  Install-Official '2.0.0'
+  Install-Official $Baseline
   $exe=(Get-ChildItem $install -Filter 'Obra*Desktop.exe' -File | Select-Object -First 1).FullName
   $shareRoot=if($Scenario -eq 'external-canonical'){Join-Path $base 'outside-program'}else{$install}
   if($Scenario -in @('inside-nested','broken-share')){$shareRoot=Join-Path $install 'shared-data'}
@@ -73,13 +77,14 @@ try {
   New-SmbShare -Name 'obra-na-mao-desktop-commercial' -Path $shareRoot -FullAccess @([Security.Principal.WindowsIdentity]::GetCurrent().Name,$stdIdentity) | Out-Null
   $unc="\\$env:COMPUTERNAME\obra-na-mao-desktop-commercial\DOCUMENTOS"
   $env:FIXTURE_DATA=$data
+  $env:FIXTURE_TAG="desktop-commercial-v$Baseline"
   $env:FIXTURE_ROOT=$unc
   $env:FIXTURE_HASH=$beforeHash.ToLower()
   $env:FIXTURE_SIZE=(Get-Item $sentinel).Length
   @'
 import sqlite3,subprocess,pathlib,os,ntpath
 db=sqlite3.connect(pathlib.Path(os.environ['FIXTURE_DATA'])/'fluxo-dre.sqlite')
-tag='desktop-commercial-v2.0.0'
+tag=os.environ['FIXTURE_TAG']
 files=subprocess.check_output(['git','ls-tree','-r','--name-only',tag,'apps/desktop/database/migrations'],text=True).splitlines()
 for file in sorted(files):
     if not file.endswith('.sql'):continue
