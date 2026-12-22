@@ -6,12 +6,14 @@
 const COLLECTION='artisys_campo_instalacoes_v1';
 const SIGNAL_PATH='/api/public/campo/sinal';
 const OWNER_PATH='/api/owner/campo';
+/** Telas e dados do montador vêm do Worker interno artisys-campo-central (repo Rastreio-Frota), sem endereço público. */
+const MONTADOR_PATH=`${OWNER_PATH}/montador`;
 const KEY=/^campo_([0-9a-f]{32})_([0-9a-f]{48})$/;
 const ID=/^[0-9a-f]{32}$/;
 export const PLANOS=['Essencial','Profissional','Empresarial','Demonstração'] as const;
 const ONLINE_MS=3*3600e3;
 
-type Env={DB:D1Database};
+type Env={DB:D1Database;CAMPO_CENTRAL?:Fetcher};
 type Access=()=>Promise<Response>;
 type Sinal={versao:string;nicho:string;url:string;em:string;usuarios:number;aparelhos:number;posicoes24h:number;ordens30d:number;bancoBytes:number;arquivosBytes:number;backupEm:string|null;recebidoEm:string};
 type Registro={nome:string;plano:string;contato:string;chaveHash:string;status:'active'|'revoked';ultimo?:Sinal};
@@ -82,11 +84,19 @@ function dadosCadastro(raw:Record<string,unknown>){
 export async function handleOwnerCampo(request:Request,env:Env,authorize:Access):Promise<Response|null>{
   const url=new URL(request.url);
   if(url.pathname!==OWNER_PATH&&!url.pathname.startsWith(`${OWNER_PATH}/`))return null;
-  const denied=()=>json({error:'Acesso restrito ao proprietário da Central ArtiSys.'},403);
+  const montador=url.pathname===MONTADOR_PATH||url.pathname.startsWith(`${MONTADOR_PATH}/`);
+  // Quem abre a página do montador sem sessão volta para a entrada da Central, em vez de ver um erro cru.
+  const denied=()=>montador&&request.method==='GET'&&(request.headers.get('accept')||'').includes('text/html')?new Response(null,{status:302,headers:{location:'/#owner','cache-control':'no-store'}}):json({error:'Acesso restrito ao proprietário da Central ArtiSys.'},403);
   try{const access=await authorize();if(!access.ok||(await access.json() as {role?:string}).role!=='owner')return denied()}catch{return denied()}
   if(request.method!=='GET'){
     const origin=request.headers.get('origin');
     if((origin&&origin!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site')return json({error:'Origem não autorizada.'},403);
+  }
+  if(montador){
+    if(!env.CAMPO_CENTRAL)return json({error:'O montador ainda não está ligado a este ambiente.'},503);
+    // A sessão da Central não sai daqui: segue só o pedido, já autorizado.
+    const type=request.headers.get('content-type'),hasBody=!['GET','HEAD'].includes(request.method);
+    return env.CAMPO_CENTRAL.fetch(new Request(request.url,{method:request.method,headers:type?{'content-type':type}:{},body:hasBody?await request.arrayBuffer():undefined,redirect:'manual'}));
   }
   if(url.pathname===OWNER_PATH&&request.method==='GET'){
     const result=await env.DB.prepare('SELECT id,record_json,created_at FROM kv_records WHERE collection=? ORDER BY created_at DESC LIMIT 1000').bind(COLLECTION).all<{id:string;record_json:string;created_at:string}>();

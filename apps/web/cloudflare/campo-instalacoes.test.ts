@@ -51,4 +51,16 @@ describe('Campo e Rastreio na Central ArtiSys',()=>{
     expect(avaliarInstalacao(r({versao:'0.10.0'}),'0.10.0',now).alertas).toEqual([]);
     expect(avaliarInstalacao(r({recebidoEm:velho}),'0.5.0',now).situacao).toBe('sem_sinal');
   });
+  it('montador: só o proprietário chega ao serviço interno, e a sessão não vai junto',async()=>{
+    const recebidos:Request[]=[],central={fetch:async(r:Request)=>{recebidos.push(r);return new Response('ok')}},caminho=`${base}/api/owner/campo/montador`;
+    const abrir=(url:string,init:RequestInit={},role='owner',ligado=true)=>handleOwnerCampo(new Request(url,{...init,headers:{cookie:'obn_session=segredo',authorization:'Bearer x',...init.headers}}),{...env,...(ligado?{CAMPO_CENTRAL:central}:{})} as never,as(role));
+    expect((await abrir(`${caminho}/dados/clientes`,{},'debora'))!.status).toBe(403);
+    const pagina=(await abrir(caminho,{headers:{accept:'text/html'}},'debora'))!;expect([pagina.status,pagina.headers.get('location')]).toEqual([302,'/#owner']);
+    expect((await abrir(`${caminho}/dados/clientes`,{method:'POST',headers:{origin:'https://mal.example'},body:'{}'}))!.status).toBe(403);
+    expect((await abrir(caminho,{},'owner',false))!.status).toBe(503);expect(recebidos).toHaveLength(0);
+    expect((await abrir(`${caminho}/dados/clientes`,{method:'POST',headers:{origin:base,'content-type':'application/json'},body:'{"nome":"A"}'}))!.status).toBe(200);
+    expect(recebidos[0].url).toBe(`${caminho}/dados/clientes`);expect(await recebidos[0].json()).toEqual({nome:'A'});
+    expect(recebidos[0].headers.get('cookie')).toBeNull();expect(recebidos[0].headers.get('authorization')).toBeNull();
+    expect(await handleOwnerCampo(new Request(`${base}/api/owner/campos/montador`),env as never,as('owner'))).toBeNull();
+  });
 });

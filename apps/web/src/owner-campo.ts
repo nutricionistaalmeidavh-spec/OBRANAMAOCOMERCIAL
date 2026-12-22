@@ -13,7 +13,8 @@ const fields=(item?:Instalacao)=>`<label>Empresa<input name="nome" required minl
 
 export function ownerCampoSection(){return `<section class="owner-section owner-campo" data-owner-campo>
   <div class="owner-section-head"><div><span class="owner-eyebrow">CENTRAL ARTISYS · CAMPO</span><h2>Campo e Rastreio</h2><p>Saúde de cada instalação. Só números técnicos chegam aqui: ordens, clientes, fotos e posições ficam no sistema de cada empresa.</p></div></div>
-  <details class="owner-campo-new"><summary>Cadastrar instalação</summary><form data-campo-form>${fields()}<button type="submit" class="owner-primary">Cadastrar e gerar chave</button></form></details>
+  <div class="owner-campo-montador"><div><strong>Montar e publicar clientes</strong><p>Logo, cor, serviços, campos e o que mais foi combinado. O sistema já chega pronto na conta do cliente.</p></div><a class="owner-primary" href="/api/owner/campo/montador">Abrir montador</a></div>
+  <details class="owner-campo-new"><summary>Cadastrar instalação feita por fora</summary><form data-campo-form>${fields()}<button type="submit" class="owner-primary">Cadastrar e gerar chave</button></form></details>
   <div data-campo-key hidden></div><p role="status" aria-live="polite" data-campo-message></p>
   <div data-campo-content><p role="status">Carregando instalações…</p></div>
 </section>`}
