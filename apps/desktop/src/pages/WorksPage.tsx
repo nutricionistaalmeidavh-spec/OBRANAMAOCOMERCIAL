@@ -107,7 +107,7 @@ export default function WorksPage() {
     try {
       const result = await window.fluxoDre.obras.importSpreadsheets()
       if (!result?.canceled) {
-        setNotice('Importado: ' + (result.obra?.nome || 'obra') + ' com ' + (result.orcamento?.created || 0) + ' itens de orcamento e ' + (result.medicoes?.reduce((sum: number, item: any) => sum + (item.linhas || 0), 0) || 0) + ' linhas de medicao.')
+        setNotice('Importado: ' + (result.obra?.nome || 'obra') + ' com ' + (result.orcamento?.created || 0) + ' itens de orçamento e ' + (result.medicoes?.reduce((sum: number, item: any) => sum + (item.linhas || 0), 0) || 0) + ' linhas de medição.')
         if (result.obra?.id) setSelectedId(String(result.obra.id))
         works.reload()
       }

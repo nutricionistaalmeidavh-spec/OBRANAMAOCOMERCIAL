@@ -39,7 +39,7 @@ try{
  await page.goto(base+'/premium.html?project=qa-project');
  await page.getByRole('button',{name:/Menu\s*Painel/}).or(page.locator('nav[aria-label="Módulos Web"] a.active',{hasText:'Painel'})).first().waitFor();
  await page.goto(base+'/premium.html?project=qa-project&tela=/tarefas');
- await page.getByRole('heading',{name:'Tarefas e pendencias'}).waitFor();
+ await page.getByRole('heading',{name:'Tarefas e pendências'}).waitFor();
  await page.getByLabel('Obra',{exact:true}).selectOption({label:'Residencial Primavera QA'});
  await page.getByText('Conferir tubulação QA',{exact:true}).waitFor();
  await page.screenshot({path:'qa-artifacts/premium-browser/tarefas.png',fullPage:true});

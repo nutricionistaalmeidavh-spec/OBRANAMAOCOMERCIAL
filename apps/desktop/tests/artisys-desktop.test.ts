@@ -31,7 +31,7 @@ describe('ArtiSys commercial desktop redesign contract',()=>{
     expect(shell).toContain('artisysIcon')
     expect(shell).toContain('COMMAND_NAVIGATION_GROUPS')
     for(const route of ['/', '/assistente-ia', '/dre', '/financeiro', '/orcamento', '/medicoes', '/compras-contratos', '/obras', '/frentes', '/planejamento', '/rdo', '/tarefas', '/rh', '/rh/folha', '/configuracoes'])expect(registry).toContain(route)
-    for(const group of ['Financeiro','Obras','Pessoas & RH','Configuracoes'])expect(registry).toContain(group)
+    for(const group of ['Financeiro','Obras','Pessoas & RH','Configurações'])expect(registry).toContain(group)
   })
 
   it('gives RH a dedicated visual layer without changing its direct routes',()=>{

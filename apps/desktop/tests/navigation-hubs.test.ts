@@ -10,7 +10,7 @@ describe('desktop navigation hubs',()=>{
   it('centralizes navigation, breadcrumbs and aliases in the route registry',()=>{
     const registry=read('../src/routes/registry.ts')
     const shell=read('../src/modules/command-center/CommandCenterShell.tsx')
-    for(const label of ['Financeiro','Obras','Pessoas & RH','Configuracoes'])expect(registry).toContain(label)
+    for(const label of ['Financeiro','Obras','Pessoas & RH','Configurações'])expect(registry).toContain(label)
     for(const route of ['/dre','/financeiro','/orcamento','/medicoes','/compras-contratos','/obras','/frentes','/planejamento','/rdo','/tarefas','/rh','/rh/folha','/configuracoes'])expect(registry).toContain(route)
     expect(shell).toContain('COMMAND_NAVIGATION_GROUPS')
     expect(shell).toContain('routeMeta(location.pathname)')

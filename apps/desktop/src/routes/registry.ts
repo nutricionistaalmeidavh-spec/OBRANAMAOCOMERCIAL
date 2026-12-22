@@ -49,7 +49,7 @@ export type NavigationItem={to:string;label:string;icon:LucideIcon}
 export type NavigationGroup={label:string;items:NavigationItem[]}
 
 export const COMMAND_NAVIGATION_GROUPS:NavigationGroup[]=[
-  {label:'Visao geral',items:[
+  {label:'Visão geral',items:[
     {to:ROUTES.dashboard,label:'Painel',icon:LayoutDashboard},
   ]},
   {label:'Financeiro',items:[
@@ -57,8 +57,8 @@ export const COMMAND_NAVIGATION_GROUPS:NavigationGroup[]=[
     {to:ROUTES.finance,label:'Contas',icon:WalletCards},
     {to:ROUTES.bankAccounts,label:'Contas bancárias',icon:Landmark},
     {to:ROUTES.cashFlow,label:'Fluxo de caixa',icon:BarChart3},
-    {to:ROUTES.budget,label:'Orcamento',icon:FileSpreadsheet},
-    {to:ROUTES.measurements,label:'Medicoes',icon:ClipboardCheck},
+    {to:ROUTES.budget,label:'Orçamento',icon:FileSpreadsheet},
+    {to:ROUTES.measurements,label:'Medições',icon:ClipboardCheck},
   ]},
   {label:'Suprimentos',items:[
     {to:ROUTES.stock,label:'Estoque',icon:PackageSearch},
@@ -69,24 +69,24 @@ export const COMMAND_NAVIGATION_GROUPS:NavigationGroup[]=[
     {to:ROUTES.registries,label:'Clientes e empresas',icon:Building2},
     {to:ROUTES.fronts,label:'Etapas e subetapas',icon:ClipboardCheck},
     {to:ROUTES.planning,label:'Planejamento',icon:CalendarClock},
-    {to:ROUTES.dailyReport,label:'Diario de obra',icon:ClipboardList},
+    {to:ROUTES.dailyReport,label:'Diário de obra',icon:ClipboardList},
     {to:ROUTES.tasks,label:'Tarefas',icon:ClipboardList},
   ]},
   {label:'Pessoas & RH',items:[
     {to:ROUTES.rh,label:'RH',icon:UsersRound},
     {to:ROUTES.rhPayroll,label:'Folha e pagamentos',icon:ReceiptText},
   ]},
-  {label:'Configuracoes',items:[
-    {to:ROUTES.settings,label:'Configuracoes',icon:Settings},
+  {label:'Configurações',items:[
+    {to:ROUTES.settings,label:'Configurações',icon:Settings},
   ]},
 ]
 
 export const CLASSIC_NAVIGATION_GROUPS:NavigationGroup[]=[
-  {label:'Visao geral',items:[
+  {label:'Visão geral',items:[
     {to:ROUTES.dashboard,label:'Painel',icon:LayoutDashboard},
     {to:ROUTES.dre,label:'DRE',icon:BarChart3},
   ]},
-  {label:'Inteligencia',items:[
+  {label:'Inteligência',items:[
     {to:ROUTES.ai,label:'Assistente IA',icon:Sparkles},
   ]},
   {label:'Financeiro',items:[
@@ -94,10 +94,10 @@ export const CLASSIC_NAVIGATION_GROUPS:NavigationGroup[]=[
     {to:ROUTES.bankAccounts,label:'Contas bancárias',icon:Landmark},
     {to:ROUTES.cashFlow,label:'Fluxo de caixa',icon:BarChart3},
   ]},
-  {label:'Operacao',items:[
+  {label:'Operação',items:[
     {to:ROUTES.works,label:'Obras',icon:HardHat},
-    {to:ROUTES.budget,label:'Orcamento',icon:FileSpreadsheet},
-    {to:ROUTES.measurements,label:'Medicoes',icon:ClipboardList},
+    {to:ROUTES.budget,label:'Orçamento',icon:FileSpreadsheet},
+    {to:ROUTES.measurements,label:'Medições',icon:ClipboardList},
   ]},
   {label:'Suprimentos',items:[
     {to:ROUTES.stock,label:'Estoque',icon:PackageSearch},
@@ -105,9 +105,9 @@ export const CLASSIC_NAVIGATION_GROUPS:NavigationGroup[]=[
     {to:ROUTES.contracts,label:'Contratos e aditivos',icon:FileArchive},
   ]},
   {label:'RH',items:[
-    {to:ROUTES.rhEmployees,label:'Funcionarios',icon:UsersRound},
-    {to:ROUTES.rhAdmissions,label:'Registro funcionario',icon:BriefcaseBusiness},
-    {to:ROUTES.rhCompensation,label:'Cargos e remuneracao',icon:ReceiptText},
+    {to:ROUTES.rhEmployees,label:'Funcionários',icon:UsersRound},
+    {to:ROUTES.rhAdmissions,label:'Registro funcionário',icon:BriefcaseBusiness},
+    {to:ROUTES.rhCompensation,label:'Cargos e remuneração',icon:ReceiptText},
     {to:ROUTES.rhPayroll,label:'Folha e pagamentos',icon:ReceiptText},
     {to:ROUTES.rhTime,label:'Folhas de ponto',icon:CalendarClock},
     {to:ROUTES.rhTemplates,label:'Modelos de documentos',icon:FileArchive},
@@ -118,19 +118,19 @@ export const CLASSIC_NAVIGATION_GROUPS:NavigationGroup[]=[
   ]},
   {label:'Sistema',items:[
     {to:ROUTES.import,label:'Importar planilha',icon:Landmark},
-    {to:ROUTES.settings,label:'Configuracoes',icon:Settings},
+    {to:ROUTES.settings,label:'Configurações',icon:Settings},
   ]},
 ]
 
 const ROUTE_META:Record<string,{section:string;label:string}>={
-  [ROUTES.dashboard]:{section:'Visao geral',label:'Painel'},
-  [ROUTES.ai]:{section:'Inteligencia',label:'Assistente IA'},
+  [ROUTES.dashboard]:{section:'Visão geral',label:'Painel'},
+  [ROUTES.ai]:{section:'Inteligência',label:'Assistente IA'},
   [ROUTES.dre]:{section:'Financeiro',label:'DRE'},
   [ROUTES.finance]:{section:'Financeiro',label:'Contas'},
   [ROUTES.bankAccounts]:{section:'Financeiro',label:'Contas bancárias'},
   [ROUTES.cashFlow]:{section:'Financeiro',label:'Fluxo de caixa'},
-  [ROUTES.budget]:{section:'Financeiro',label:'Orcamento'},
-  [ROUTES.measurements]:{section:'Financeiro',label:'Medicoes'},
+  [ROUTES.budget]:{section:'Financeiro',label:'Orçamento'},
+  [ROUTES.measurements]:{section:'Financeiro',label:'Medições'},
   [ROUTES.procurementContracts]:{section:'Suprimentos',label:'Compras e Contratos'},
   [ROUTES.procurement]:{section:'Suprimentos',label:'Compras e materiais'},
   [ROUTES.stock]:{section:'Suprimentos',label:'Estoque'},
@@ -139,19 +139,19 @@ const ROUTE_META:Record<string,{section:string;label:string}>={
   [ROUTES.works]:{section:'Obras',label:'Obras'},
   [ROUTES.fronts]:{section:'Obras',label:'Etapas e subetapas'},
   [ROUTES.planning]:{section:'Obras',label:'Planejamento'},
-  [ROUTES.dailyReport]:{section:'Obras',label:'Diario de obra'},
+  [ROUTES.dailyReport]:{section:'Obras',label:'Diário de obra'},
   [ROUTES.tasks]:{section:'Obras',label:'Tarefas'},
   [ROUTES.rh]:{section:'Pessoas & RH',label:'RH'},
-  [ROUTES.rhEmployees]:{section:'Pessoas & RH',label:'Funcionarios'},
-  [ROUTES.rhAdmissions]:{section:'Pessoas & RH',label:'Registro funcionario'},
-  [ROUTES.rhCompensation]:{section:'Pessoas & RH',label:'Cargos e remuneracao'},
+  [ROUTES.rhEmployees]:{section:'Pessoas & RH',label:'Funcionários'},
+  [ROUTES.rhAdmissions]:{section:'Pessoas & RH',label:'Registro funcionário'},
+  [ROUTES.rhCompensation]:{section:'Pessoas & RH',label:'Cargos e remuneração'},
   [ROUTES.rhPayroll]:{section:'Pessoas & RH',label:'Folha e pagamentos'},
   [ROUTES.rhTime]:{section:'Pessoas & RH',label:'Folhas de ponto'},
   [ROUTES.rhTemplates]:{section:'Pessoas & RH',label:'Modelos de documentos'},
-  [ROUTES.settings]:{section:'Configuracoes',label:'Central'},
-  [ROUTES.systemSettings]:{section:'Configuracoes',label:'Configuracoes do sistema'},
-  [ROUTES.documents]:{section:'Configuracoes',label:'Documentos'},
-  [ROUTES.import]:{section:'Configuracoes',label:'Importar planilha'},
+  [ROUTES.settings]:{section:'Configurações',label:'Central'},
+  [ROUTES.systemSettings]:{section:'Configurações',label:'Configurações do sistema'},
+  [ROUTES.documents]:{section:'Configurações',label:'Documentos'},
+  [ROUTES.import]:{section:'Configurações',label:'Importar planilha'},
 }
 
 const ALIAS_TO_CANONICAL=new Map<string,string>(LEGACY_ROUTE_ALIASES.map(item=>[item.from,item.to]))

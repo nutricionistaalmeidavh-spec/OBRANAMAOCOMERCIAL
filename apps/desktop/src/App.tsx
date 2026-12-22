@@ -65,7 +65,7 @@ export default function App() {
 
   useEffect(() => window.fluxoDre.conflicts.onRevisionConflict(setRevisionConflict), [])
 
-  if (layoutPreference.error) return <div className="app-loading">Nao foi possivel carregar a preferencia de layout.</div>
+  if (layoutPreference.error) return <div className="app-loading">Não foi possível carregar a preferência de layout.</div>
   if (layoutPreference.loading || !layoutPreference.data || !commandCenterStylesReady) return <div className="app-loading">Carregando interface...</div>
 
   if (connection.loading) return <div className="app-loading">Carregando acesso...</div>

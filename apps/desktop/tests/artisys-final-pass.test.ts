@@ -21,7 +21,7 @@ describe('ArtiSys desktop final visual pass',()=>{
     expect(shell).toContain('routeClassName')
     expect(shell).toContain('location.pathname')
     for(const route of ['documentos','cadastros','importacao','configuracoes'])expect(css).toContain(`.route-${route}`)
-    for(const selector of ['.settings-group-grid','.setting-card','.settings-support-tools','.import-months','.locked-value','.artisys-hub-grid','.artisys-hub-card'])expect(css).toContain(selector)
+    for(const selector of ['.settings-group-grid','.setting-card','.import-months','.locked-value','.artisys-hub-grid','.artisys-hub-card'])expect(css).toContain(selector)
   })
 
   it('preserves document file operations and filters',()=>{
@@ -39,8 +39,10 @@ describe('ArtiSys desktop final visual pass',()=>{
   it('keeps system settings grouped by system intent and moves RH ownership out',()=>{
     const settings=read('../src/pages/SettingsPage.tsx')
     const compensation=read('../src/pages/CompensationPage.tsx')
-    for(const contract of ['Conta','Web e celular','Computadores','Equipe','Arquivos e backup','Sistema','Suporte','backup.create','backup.restore','online.setBaseUrl','online.start','online.status','online.session','online.disconnect',"changeLayout('command-center')","changeLayout('classic')"])expect(settings).toContain(contract)
+    for(const contract of ['Conta','Web e celular','Computadores','Equipe','Arquivos e backup','Sistema','backup.create','backup.restore','online.start','online.status','online.session','online.disconnect',"changeLayout('command-center')","changeLayout('classic')"])expect(settings).toContain(contract)
     expect(settings).not.toContain('<Card className="setting-card"><ListTree')
+    // Trocar o servidor desliga o computador da conta e a demonstração cria obra falsa: não ficam ao alcance do cliente.
+    for(const removed of ['Suporte','online.setBaseUrl','demo.seed'])expect(settings).not.toContain(removed)
     expect(settings).not.toContain('catalogo.saveCargo')
     expect(settings).not.toContain('catalogo.saveBenefit')
     expect(compensation).toContain('catalogo.saveCompensationPolicy')

@@ -22,13 +22,13 @@ export default function DashboardPage() {
   return <>
     <header className="command-header">
       <div>
-        <span className="command-eyebrow">Visao financeira e operacional</span>
+        <span className="command-eyebrow">Visão financeira e operacional</span>
         <h1>Painel de comando</h1>
         <p>Caixa, resultado e execução consolidados de todas as obras da empresa no período.</p>
       </div>
       <div className="command-header-actions">
-        {data?.vencidos > 0 && <div className="command-alert"><CircleAlert size={17}/><div><span>Atencao</span><strong>{brl(data.vencidos)} vencidos</strong></div></div>}
-        <label className="field command-period"><span>Periodo fiscal</span><input type="month" value={competencia} onChange={(event) => setCompetencia(event.target.value)}/></label>
+        {data?.vencidos > 0 && <div className="command-alert"><CircleAlert size={17}/><div><span>Atenção</span><strong>{brl(data.vencidos)} vencidos</strong></div></div>}
+        <label className="field command-period"><span>Período fiscal</span><input type="month" value={competencia} onChange={(event) => setCompetencia(event.target.value)}/></label>
         <button className="icon-button command-refresh" onClick={reload} title="Atualizar dados" aria-label="Atualizar dados"><RefreshCw size={16}/></button>
       </div>
     </header>
@@ -45,19 +45,19 @@ export default function DashboardPage() {
 
       <div className="command-dashboard-grid">
         <Card className="command-panel command-chart-panel">
-          <div className="card-header command-card-header"><div><span className="command-eyebrow">Fluxo financeiro</span><h2>Evolucao de receitas e despesas</h2></div><div className="chart-legend"><span className="legend-positive">Receitas</span><span className="legend-negative">Despesas</span><b>{competencia.slice(0,4)}</b></div></div>
+          <div className="card-header command-card-header"><div><span className="command-eyebrow">Fluxo financeiro</span><h2>Evolução de receitas e despesas</h2></div><div className="chart-legend"><span className="legend-positive">Receitas</span><span className="legend-negative">Despesas</span><b>{competencia.slice(0,4)}</b></div></div>
           <div className="card-body command-chart-body">{data.trend?.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={data.trend.map((row:any) => ({...row, receitas:row.receitas / 100, despesas:row.despesas / 100}))} margin={{top:12,right:14,left:2,bottom:0}}>
             <defs><linearGradient id="command-revenue" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#0b59f5" stopOpacity={.18}/><stop offset="95%" stopColor="#0b59f5" stopOpacity={0}/></linearGradient><linearGradient id="command-expense" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#0c929d" stopOpacity={.14}/><stop offset="95%" stopColor="#0c929d" stopOpacity={0}/></linearGradient></defs>
             <CartesianGrid stroke="#e5eaf2" strokeDasharray="4 4" vertical={false}/><XAxis dataKey="competencia" tickFormatter={competenceLabel} tick={{fontSize:10,fill:'#7a859b'}} axisLine={false} tickLine={false}/><YAxis tickFormatter={(value:number) => `R$ ${Math.round(value / 1000)}k`} tick={{fontSize:9,fill:'#8a95a8'}} axisLine={false} tickLine={false}/><Tooltip formatter={(value:any) => brl(Number(value || 0) * 100)} labelFormatter={(label:any) => competenceLabel(String(label || ''))} contentStyle={{background:'#ffffff',border:'1px solid #dce3ed',borderRadius:12,color:'#101936',boxShadow:'0 12px 30px rgba(26,50,100,.12)'}}/><Area type="monotone" dataKey="receitas" stroke="#0b59f5" fill="url(#command-revenue)" strokeWidth={2.2}/><Area type="monotone" dataKey="despesas" stroke="#0c929d" fill="url(#command-expense)" strokeWidth={2.2}/>
-          </AreaChart></ResponsiveContainer> : <Empty title="Sem movimentacao neste periodo" description="Importe a planilha ou registre contas para visualizar a evolucao."/>}</div>
+          </AreaChart></ResponsiveContainer> : <Empty title="Sem movimentação neste período" description="Importe a planilha ou registre contas para visualizar a evolucao."/>}</div>
         </Card>
 
         <Card className="command-panel command-works-panel">
-          <div className="card-header command-card-header"><div><span className="command-eyebrow">Operacao</span><h2>Status das obras</h2></div><HardHat size={18}/></div>
+          <div className="card-header command-card-header"><div><span className="command-eyebrow">Operação</span><h2>Status das obras</h2></div><HardHat size={18}/></div>
           <div className="command-contract-summary"><div><span>Contratos ativos</span><strong>{data.contratos_ativos}</strong></div><div><span>Volume contratado</span><strong>{brl(data.total_contratado)}</strong></div></div>
-          <div className="command-progress-block"><div className="progress-label"><span>Execucao medida</span><strong>{percentage(data.total_medido, data.total_orcado).toFixed(1).replace('.', ',')}%</strong></div><div className="progress command-progress"><div style={{width:`${percentage(data.total_medido, data.total_orcado)}%`}}/></div><div className="progress-values"><span>Orcado {brl(data.total_orcado)}</span><span>Medido {brl(data.total_medido)}</span></div></div>
+          <div className="command-progress-block"><div className="progress-label"><span>Execução medida</span><strong>{percentage(data.total_medido, data.total_orcado).toFixed(1).replace('.', ',')}%</strong></div><div className="progress command-progress"><div style={{width:`${percentage(data.total_medido, data.total_orcado)}%`}}/></div><div className="progress-values"><span>Orcado {brl(data.total_orcado)}</span><span>Medido {brl(data.total_medido)}</span></div></div>
           <div className="command-work-metrics"><div><span>Saldo a medir</span><strong>{brl(data.saldo_medir)}</strong></div><div><span>A receber</span><strong className="amount-positive">{brl(data.receber)}</strong></div></div>
-          <div className="command-info"><BriefcaseBusiness size={16}/><span>Os indicadores usam os valores consolidados dos contratos e medicoes cadastrados.</span></div>
+          <div className="command-info"><BriefcaseBusiness size={16}/><span>Os indicadores usam os valores consolidados dos contratos e medições cadastrados.</span></div>
         </Card>
       </div>
     </>}

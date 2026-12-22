@@ -1,4 +1,4 @@
-import { Archive, Cloud, DatabaseBackup, FolderCog, FolderOpen, HardHat, MonitorSmartphone, Network, PanelsTopLeft, RefreshCw, RotateCcw, Settings2, Unplug, UserRound, UsersRound, Wrench } from 'lucide-react'
+import { Archive, Cloud, DatabaseBackup, FolderCog, FolderOpen, HardHat, MonitorSmartphone, Network, PanelsTopLeft, RefreshCw, RotateCcw, Settings2, Unplug, UserRound, UsersRound } from 'lucide-react'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -19,7 +19,7 @@ const TABS=[
   {id:'computadores',label:'Computadores',icon:Network,description:'Use só neste computador ou compartilhe os mesmos dados com outros.'},
   {id:'equipe',label:'Equipe',icon:UsersRound,description:'Colaboradores, o que cada um pode ver e em quais computadores entra.'},
   {id:'arquivos',label:'Arquivos e backup',icon:Archive,description:'Onde ficam os documentos e as cópias de segurança.'},
-  {id:'sistema',label:'Sistema',icon:Settings2,description:'Tipo de empresa, aparência, atualização e suporte.'}
+  {id:'sistema',label:'Sistema',icon:Settings2,description:'Tipo de empresa, aparência e atualização.'}
 ] as const
 type TabId=typeof TABS[number]['id']
 // Links antigos apontam para um cartão; cada um abre a aba onde ele está agora.
@@ -43,11 +43,9 @@ export default function SettingsPage(){
   const documentRootHealth=useAsync(()=>window.fluxoDre.documentos.rootStatus(),[])
   const online=useAsync(()=>window.fluxoDre.online.state(),[])
   const [message,setMessage]=useState('')
-  const [onlineUrl,setOnlineUrl]=useState('')
   const location=useLocation(),navigate=useNavigate()
   const current=readTab(location.search,location.hash)
   const open=(id:TabId)=>{setMessage('');navigate({pathname:location.pathname,search:`?aba=${id}`},{replace:true})}
-  useEffect(()=>{if(online.data?.baseUrl)setOnlineUrl(online.data.baseUrl)},[online.data?.baseUrl])
 
   useEffect(()=>{if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView?.({block:'start'})},[location.hash])
   const onTabKey=(event:React.KeyboardEvent)=>{
@@ -58,7 +56,6 @@ export default function SettingsPage(){
     open(next);document.getElementById(`settings-tab-${next}`)?.focus()
   }
 
-  const saveOnlineUrl=async()=>{setMessage('Salvando endereço...');try{await window.fluxoDre.online.setBaseUrl(onlineUrl);await online.reload();setMessage('Endereço salvo. Se ele mudou, o vínculo anterior foi removido por segurança.')}catch(error:any){setMessage(error.message)}}
   const connectOnline=async()=>{setMessage('Abrindo autorização do Desktop no navegador...');try{await window.fluxoDre.online.start();await online.reload();setMessage('Autorize este computador no navegador e depois clique em Verificar autorização.')}catch(error:any){setMessage(error.message)}}
   const checkOnline=async()=>{setMessage('Verificando autorização...');try{const status=await window.fluxoDre.online.status();await online.reload();setMessage(status.linked?'Desktop vinculado com sucesso. Agora você pode testar a conexão online.':'A autorização ainda está pendente.')}catch(error:any){setMessage(error.message)}}
   const testOnline=async()=>{setMessage('Testando conexão online...');try{const session=await window.fluxoDre.online.session();setMessage(`Conexão online ativa${session?.company?.name?` — ${session.company.name}`:''}.`);await online.reload()}catch(error:any){setMessage(error.message)}}
@@ -120,24 +117,6 @@ export default function SettingsPage(){
       <Card className="setting-card setting-card-compact"><HardHat size={21}/><div className="setting-card-copy"><h3>Tipo de empresa</h3><p>{boot.data?.product?.edition==='empreiteira'?'Empreiteira: medições como receita e margem por etapa.':'Construtora: foco em custo, contratado, pago e saldo por etapa.'}</p></div><div className="setting-actions"><Button variant={boot.data?.product?.edition==='construtora'?'primary':'secondary'} onClick={()=>action(()=>window.fluxoDre.product.setEdition('construtora'),'Edição Construtora aplicada.')}>Construtora</Button><Button variant={boot.data?.product?.edition==='empreiteira'?'primary':'secondary'} onClick={()=>action(()=>window.fluxoDre.product.setEdition('empreiteira'),'Edição Empreiteira aplicada.')}>Empreiteira</Button></div></Card>
       <Card className="setting-card setting-card-compact"><PanelsTopLeft size={21}/><div className="setting-card-copy"><h3>Aparência</h3><p>{boot.data?.layout==='classic'?'Visual antigo, com o menu original.':'Menu compacto à esquerda, com foco na operação.'}</p></div><div className="setting-actions"><Button variant={boot.data?.layout!=='classic'?'primary':'secondary'} onClick={()=>changeLayout('command-center')}>Atual</Button><Button variant={boot.data?.layout==='classic'?'primary':'secondary'} onClick={()=>changeLayout('classic')}>Clássico</Button></div></Card>
       <UpdaterSettingsCard/>
-      <details className="settings-support-tools">
-        <summary><span><Wrench size={17}/><strong>Suporte</strong></span><small>Endereço do servidor, demonstração e informações técnicas</small></summary>
-        <div className="settings-support-content">
-          <div className="support-tool-row">
-            <div><strong>Endereço do servidor online</strong><p>Só altere se o suporte pedir. Mudar o endereço remove o vínculo deste computador.</p>
-              <div className="setting-inline-form"><input value={onlineUrl} onChange={e=>setOnlineUrl(e.target.value)} placeholder="https://seu-projeto.workers.dev" aria-label="Endereço do servidor online"/><Button variant="secondary" disabled={!onlineUrl.trim()||onlineUrl===online.data?.baseUrl} onClick={saveOnlineUrl}>Salvar endereço</Button></div>
-            </div>
-          </div>
-          <div className="support-tool-row">
-            <div><strong>Dados de demonstração</strong><p>Cria uma obra fictícia para treinamento e validação. Use somente quando você quiser adicionar dados de teste ao ambiente atual.</p></div>
-            <Button variant="secondary" onClick={()=>action(()=>window.fluxoDre.demo.seed(),'Dados fictícios carregados. Abra Obras, Etapas ou Medições para visualizar.')}>Carregar demo</Button>
-          </div>
-          <div className="support-facts">
-            <div><small>Versão</small><strong>{boot.data?.version||'1.0.0'}</strong></div>
-            <div><small>Banco de dados</small><strong className="path-text">{boot.data?.databasePath}</strong></div>
-          </div>
-        </div>
-      </details>
     </Panel>
   </div>
 }
