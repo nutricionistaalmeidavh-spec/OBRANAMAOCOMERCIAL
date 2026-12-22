@@ -197,8 +197,11 @@ export function unifyPortalHome(projectId:string,ready:boolean){
   try{if(ready)localStorage.setItem(WEB_HOME,projectId);else if(webHomeHint()===projectId)localStorage.removeItem(WEB_HOME)}catch{}
   const title=document.querySelector('.cp-welcome h1'),modules=document.querySelector('#portalModules h2');
   if(title)title.textContent=ready?'Início':'Visão geral';if(modules)modules.textContent=ready?'Outros acessos':'Seus módulos';
+  const nav=document.querySelector('#navObra span');if(nav)nav.textContent=ready?'Obra360':'Obras';
+  renderProjectChoice();
 }
 function portalShell(name:string,meta:string,cards:string,context?:Bootstrap,passkeyScope?:PasskeyScope){
+  portalProjects=[];
   const hasObra=cards.includes('data-resource="obra"');
   const initials=name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase();
   setBody(`<header class="cp-header"><div class="cp-header-inner">${brand()}<details class="cp-account"><summary aria-label="Menu da conta">${esc(initials||'EU')}</summary><div><strong>${esc(name)}</strong><a href="./">Página principal</a>${passkeyScope?'<button id="passkeyEnroll" type="button">Cadastrar chave de acesso</button><button id="passkeyManage" type="button">Gerenciar chaves</button>':''}<button id="logoutBtn" type="button">${icon('log-out')}Sair</button></div></details></div></header>
@@ -207,7 +210,7 @@ function portalShell(name:string,meta:string,cards:string,context?:Bootstrap,pas
     <div class="cp-dashboard-grid"><div id="portalOverview" aria-live="polite">${context&&canReadOverview(context)?portalOverviewLoading():''}</div>
     <section class="cp-section cp-module-section" id="portalModules"><h2>Seus módulos</h2><div class="cp-modules">${cards}</div></section></div>
     <footer class="cp-dashboard-footer"><span>Acessos conforme seu perfil. <small class="cp-version">v${APP_VERSION}</small></span>${vendor()}</footer></main>
-    <nav class="cp-bottom-nav" aria-label="Navegação principal"><a href="#portal" aria-current="page">${icon('house')}<span>Início</span></a>${hasObra?`<a href="./obra.html#obra">${icon('hard-hat')}<span>Obras</span></a>`:''}<button id="moreModules" type="button">${icon('ellipsis')}<span>Mais</span></button></nav>`);
+    <nav class="cp-bottom-nav" aria-label="Navegação principal"><a href="#portal" aria-current="page">${icon('house')}<span>Início</span></a>${hasObra?`<a id="navObra" href="./obra.html#obra">${icon('hard-hat')}<span>Obras</span></a>`:''}<button id="moreModules" type="button">${icon('ellipsis')}<span>Mais</span></button></nav>`);
   document.getElementById('logoutBtn')?.addEventListener('click',()=>void logout());
   if(passkeyScope)bindPasskeyAccount(passkeyScope);
   document.getElementById('moreModules')?.addEventListener('click',()=>{document.getElementById('portalModules')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'center'});document.querySelector<HTMLAnchorElement>('.cp-module')?.focus({preventScroll:true})});
@@ -291,16 +294,28 @@ export async function mountMhPortal(){
   publicHome()
 }
 
-/** Multiobra: lets a user with access to several works choose which one the apps open. */
+type PortalProject={id:string;name:string;company?:string;current:boolean};
+let portalProjects:PortalProject[]=[];
+const openProject=(id:string)=>{setSelectedProject(id);location.reload()};
+/** Quem tem várias obras escolhe onde entrar. Com o sistema completo, a obra é escolhida lá dentro e no Obra360: aqui só a empresa. */
 export async function hydrateProjectSwitch(){
-  const host=document.getElementById('portalProjectSwitch');if(!host)return;
-  try{
-    const {data}=await api.get<{projects:Array<{id:string;name:string;company?:string;current:boolean}>}>('/api/projects/mine');
-    const projects=data.projects||[];if(projects.length<2){host.innerHTML='';return}
-    const option=(p:typeof projects[number])=>`<option value="${esc(p.id)}"${p.current?' selected':''}>${esc(p.name)}</option>`;
-    // Obras de empresas diferentes ficam separadas: cada empresa tem os próprios dados e a própria liberação da web.
-    const companies=[...new Set(projects.map(p=>p.company||''))];
-    host.innerHTML=`<label class="cp-project-switch">Obra <select id="portalProjectSelect">${companies.length>1?companies.map(name=>`<optgroup label="${esc(name||'Outra empresa')}">${projects.filter(p=>(p.company||'')===name).map(option).join('')}</optgroup>`).join(''):projects.map(option).join('')}</select></label>`;
-    host.querySelector('select')?.addEventListener('change',event=>{setSelectedProject((event.target as HTMLSelectElement).value);location.reload()});
-  }catch{host.innerHTML=''}
+  if(!document.getElementById('portalProjectSwitch'))return;
+  try{portalProjects=(await api.get<{projects:PortalProject[]}>('/api/projects/mine')).data.projects||[]}catch{portalProjects=[]}
+  renderProjectChoice();
+}
+export function renderProjectChoice(projects=portalProjects){
+  const host=document.getElementById('portalProjectSwitch'),main=document.querySelector<HTMLElement>('.cp-dashboard');if(!host||!main)return;
+  const web=main.classList.contains('is-web-home'),current=projects.find(p=>p.current)||projects[0],companyOf=(p:PortalProject)=>p.company||'',companies=[...new Set(projects.map(companyOf))];
+  main.classList.toggle('has-company-switch',web&&companies.length>1);
+  if(projects.length<2){host.innerHTML='';return}
+  const option=(value:string,label:string,selected:boolean)=>`<option value="${esc(value)}"${selected?' selected':''}>${esc(label)}</option>`;
+  if(web){
+    host.innerHTML=companies.length>1?`<label class="cp-project-switch">Empresa <select id="portalCompanySelect">${companies.map(name=>option(projects.find(p=>companyOf(p)===name)!.id,name||'Outra empresa',name===companyOf(current))).join('')}</select></label>`:'';
+    host.querySelector('select')?.addEventListener('change',event=>openProject((event.target as HTMLSelectElement).value));
+    return;
+  }
+  // Obras de empresas diferentes ficam separadas: cada empresa tem os próprios dados e a própria liberação da web.
+  const list=(items:PortalProject[])=>items.map(p=>option(p.id,p.name,p.current)).join('');
+  host.innerHTML=`<label class="cp-project-switch">Obra <select id="portalProjectSelect">${companies.length>1?companies.map(name=>`<optgroup label="${esc(name||'Outra empresa')}">${list(projects.filter(p=>companyOf(p)===name))}</optgroup>`).join(''):list(projects)}</select></label>`;
+  host.querySelector('select')?.addEventListener('change',event=>openProject((event.target as HTMLSelectElement).value));
 }
