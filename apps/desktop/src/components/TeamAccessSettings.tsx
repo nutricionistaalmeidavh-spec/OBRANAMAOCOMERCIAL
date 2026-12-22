@@ -6,7 +6,7 @@ type Role='admin'|'foreman'|'employee'
 type PermissionDomain='core'|'operation'|'planning'|'finance'|'rh'
 type PermissionAction='view'|'create'|'edit'|'delete'|'approve'
 type PermissionMatrix=Record<PermissionDomain,PermissionAction[]>
-type Member={
+type Member={projects?:string[];projectId?:string;links?:Array<{projectId:string;id:string}>;
   id:string;email:string;name?:string;role:Role;employeeId?:string;userId?:string;joinCode?:string;status:'active'|'revoked';
   modules:string[];channels:string[];desktopStorage?:{mode:'lan-server'|'remote';serverId:string;autoEnroll?:boolean}|null;
   permissions?:PermissionMatrix|null;effectivePermissions?:PermissionMatrix;permissionsRevision?:string
@@ -53,9 +53,11 @@ function cleanPermissions(value:PermissionMatrix,modules:string[]):PermissionMat
   return out
 }
 
+type Work={id:string;name:string;primary?:boolean}
+
 export default function TeamAccessSettings({onMessage}:{onMessage:(message:string)=>void}){
-  const [projectId,setProjectId]=useState('')
-  const [projects,setProjects]=useState<Array<{id:string;name:string}>>([])
+  const [projects,setProjects]=useState<Work[]>([])
+  const [works,setWorks]=useState<string[]>([])
   const [team,setTeam]=useState<TeamData|null>(null)
   const [employees,setEmployees]=useState<Employee[]>([])
   const [devices,setDevices]=useState<Device[]>([])
@@ -72,17 +74,19 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
   const [permissions,setPermissions]=useState<PermissionMatrix>(ROLE_PERMISSIONS.employee)
   const [customPermissions,setCustomPermissions]=useState(false)
 
-  const load=async(selectedProject=projectId)=>{
+  const load=async()=>{
     setLoading(true);setError(null)
     try{
       const session=await window.fluxoDre.online.session()
       setSessionRole(String(session?.role||''))
       if(session?.role!=='admin'){setTeam(null);setDevices([]);return}
-      const [teamData,localEmployees,deviceData,projectData]=await Promise.all([
-        window.fluxoDre.online.membersList(selectedProject||undefined),
+      const online=window.fluxoDre.online as any
+      const [teamData,localEmployees,deviceData]=await Promise.all([
+        // Desktop: a equipe da empresa inteira. Na web, a equipe da obra aberta.
+        (online.membersCompany?online.membersCompany():online.membersList()) as Promise<TeamData&{projects?:Work[]}>,
         // Na web, o vínculo usa os funcionários da obra no portal.
         (window.fluxoDre.online as any).memberEmployees?.() ?? window.fluxoDre.funcionarios.list(),
-        window.fluxoDre.online.companyDevices(), window.fluxoDre.online.syncProjects?.().catch(()=>null)
+        window.fluxoDre.online.companyDevices()
       ])
       setTeam({
         ...teamData,
@@ -92,7 +96,7 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
           effectivePermissions:member.effectivePermissions?normalizePermissionMatrix(member.effectivePermissions):undefined
         }))
       })
-      setProjects(projectData?.projects.filter(project=>!project.primary&&project.role==='admin')||[])
+      setProjects(teamData.projects||[])
       setEmployees((localEmployees||[]) as Employee[])
       setDevices(deviceData?.devices||[])
     }catch(cause){setError(cause as Error)}
@@ -113,6 +117,8 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     const availableModules=(team?.companyAccess.modules||[]).filter(m=>m!=='universidade')
     const availableChannels=team?.companyAccess.channels||[]
     setEditing(member||null)
+    // Pessoa nova começa sem nenhuma obra marcada quando há mais de uma: a escolha é de quem libera.
+    setWorks(member?.projects||(projects.length===1?[projects[0].id]:[]))
     setEmail(member?.email||'')
     setRole(nextRole)
     setEmployeeId(member?.employeeId||'')
@@ -133,6 +139,7 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     setPermissions(ROLE_PERMISSIONS[next])
     setCustomPermissions(false)
     if(next!=='employee')setEmployeeId('')
+    if(next==='admin')setWorks(projects.map(work=>work.id))
   }
   const togglePermission=(domain:PermissionDomain,action:PermissionAction)=>{
     setCustomPermissions(true)
@@ -145,18 +152,25 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     if(role==='employee'&&!employeeId)return onMessage('Vincule o acesso a um funcionário cadastrado.')
     if(!modules.length)return onMessage('Selecione ao menos um módulo.')
     if(!channels.length)return onMessage('Selecione Web/celular e/ou Desktop.')
+    const visible=role==='admin'?projects.map(work=>work.id):works
+    if(projects.length&&!visible.length)return onMessage('Marque ao menos uma obra que esta pessoa pode ver.')
+    // O acesso é salvo primeiro em uma obra que a pessoa vai manter; depois vale para as marcadas.
+    const home=visible.includes(editing?.projectId||'')?editing!.projectId:visible[0]
     setBusy(true)
     try{
       const result=await window.fluxoDre.online.memberSave({
-        projectId:projectId||undefined,email:email.trim(),role,employeeId:employeeId||undefined,modules,channels,
+        projectId:projects.length?home:undefined,email:email.trim(),role,employeeId:employeeId||undefined,modules,channels,
         permissions:cleanPermissions(permissions,modules)
       })
+      if(projects.length)await (window.fluxoDre.online as any).memberWorks({email:email.trim(),projectIds:visible,fromProjectId:home})
       const code=result?.member?.joinCode
       onMessage(code?`Acesso salvo. Código de convite: ${code}`:'Acesso e permissões atualizados.')
       closeEditor();await load()
     }catch(cause){onMessage(cause instanceof Error?cause.message:'Não foi possível salvar o acesso.')}
     finally{setBusy(false)}
   }
+
+  const worksLabel=(member:Member)=>{const seen=projects.filter(work=>member.projects?.includes(work.id));return !seen.length?'Nenhuma':seen.length===projects.length&&projects.length>1?'Todas':seen.map(work=>work.name).join(', ')}
 
   const copyInvite=async(member:Member)=>{
     if(!member.joinCode)return
@@ -175,7 +189,9 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     const next=member.status==='revoked'?'active':'revoked'
     setBusy(true)
     try{
-      await window.fluxoDre.online.memberStatus(member.id,next,projectId||undefined)
+      // Revogar vale para todas as obras da pessoa.
+      const targets=next==='revoked'&&member.links?.length?member.links:[{id:member.id,projectId:member.projectId}]
+      for(const target of targets)await window.fluxoDre.online.memberStatus(target.id,next,target.projectId)
       onMessage(next==='revoked'?'Acesso do colaborador revogado. Os computadores dele também foram bloqueados.':'Acesso do colaborador reativado. Computadores revogados continuam bloqueados até nova autorização.')
       await load()
     }catch(cause){onMessage(cause instanceof Error?cause.message:'Não foi possível alterar o acesso do colaborador.')}
@@ -194,20 +210,20 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
         <h3>Equipe e acessos</h3>
         <p>A mesma equipe vale para este computador, a web e o celular.</p>
       </div>
-      {!!projects.length&&<Field label="Obra"><select value={projectId} disabled={busy} onChange={event=>{const selected=event.target.value;closeEditor();setProjectId(selected);void load(selected)}}><option value="">Obra principal</option>{projects.map(project=><option key={project.id} value={project.id}>{project.name}</option>)}</select></Field>}
       <div className="setting-actions"><Button icon={<Plus size={15}/>} onClick={()=>openEditor()}>Adicionar colaborador</Button><Button variant="secondary" icon={<RefreshCw size={15}/>} onClick={()=>void load()}>Atualizar</Button></div>
       {team.storageTopology.mode==='local-single'
         ?<div className="success-box"><strong>Desktop adicional indisponível.</strong> Esta empresa usa somente este computador. Para liberar Desktop a colaboradores, altere para “Vários computadores” na aba Computadores. O acesso Web / celular continua disponível.</div>
         :team.storageTopology.serverId
           ?<div className="success-box"><strong>Desktop vinculado ao servidor da empresa.</strong> Novos acessos Desktop herdam automaticamente o servidor <code>{team.storageTopology.serverId}</code>.</div>
           :null}
-      {!team.members.length?<Empty title="Nenhum colaborador cadastrado" description="Adicione a primeira pessoa que poderá acessar esta obra."/>:
-        <div className="table-wrap"><table className="data-table"><thead><tr><th>Colaborador</th><th>Perfil</th><th>Acessos</th><th>Estado</th><th>Computadores</th><th></th></tr></thead><tbody>
+      {!team.members.length?<Empty title="Nenhum colaborador cadastrado" description="Adicione a primeira pessoa e marque as obras que ela pode ver."/>:
+        <div className="table-wrap"><table className="data-table"><thead><tr><th>Colaborador</th><th>Perfil</th>{projects.length>0&&<th>Obras que vê</th>}<th>Acessos</th><th>Estado</th><th>Computadores</th><th></th></tr></thead><tbody>
           {team.members.map(member=>{
             const memberDevices=devicesByEmail.get(member.email.toLowerCase())||[]
             return <tr key={member.id}>
               <td><strong>{member.name||member.email}</strong>{member.name&&<small style={{display:'block'}}>{member.email}</small>}</td>
               <td>{roleLabel(member.role)}</td>
+              {projects.length>0&&<td>{worksLabel(member)}</td>}
               <td>{member.channels.map(channel=>CHANNEL_LABELS[channel]||channel).join(' · ')||'—'}</td>
               <td><Status value={memberStatus(member)}/>{member.status!=='revoked'&&member.joinCode&&<div style={{marginTop:6}}><small>Código de convite: <strong>{member.joinCode}</strong></small> <Button type="button" variant="ghost" icon={<Copy size={13}/>} onClick={()=>void copyInvite(member)}>Copiar</Button></div>}</td>
               <td>{memberDevices.length?memberDevices.map(device=><div key={device.id} style={{display:'flex',gap:8,alignItems:'center',marginBottom:4}}><Monitor size={14}/><span>{device.name||'Computador'}</span><Status value={device.status}/>{device.status==='active'&&<Button type="button" variant="ghost" disabled={busy} onClick={()=>void revokeDevice(device)}>Revogar</Button>}</div>):<small>Nenhum</small>}</td>
@@ -225,6 +241,10 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
             <Field label="Perfil" required><select value={role} onChange={event=>changeRole(event.target.value as Role)}><option value="employee">Funcionário</option><option value="foreman">Encarregado</option><option value="admin">Admin</option></select></Field>
             {role==='employee'&&<Field label="Vincular ao funcionário" required><select value={employeeId} onChange={event=>setEmployeeId(event.target.value)}><option value="">Selecione</option>{employeeId&&!employees.some(item=>String(item.id)===employeeId)&&<option value={employeeId}>Vínculo atual</option>}{employees.map(employee=><option key={String(employee.id)} value={String(employee.id)}>{employeeLabel(employee)}</option>)}</select></Field>}
           </div>
+
+          {projects.length>0&&<div><strong>Obras que pode ver</strong>{role==='admin'?<p className="path-text">Admin vê todas as obras, inclusive as novas.</p>:<>
+            <div className="checkbox-grid" style={{marginTop:8}}>{projects.map(work=><label key={work.id}><input type="checkbox" data-team-work={work.id} checked={works.includes(work.id)} onChange={()=>toggle(work.id,works,setWorks)}/> {work.name}</label>)}</div>
+            <small>As obras não marcadas não aparecem para esta pessoa.</small></>}</div>}
 
           <div><strong>Módulos permitidos</strong><div className="checkbox-grid" style={{marginTop:8}}>{team.companyAccess.modules.filter(m=>m!=='universidade').map(module=><label key={module}><input type="checkbox" checked={modules.includes(module)} onChange={()=>toggle(module,modules,setModules)}/> {MODULE_LABELS[module]||module}</label>)}</div></div>
 

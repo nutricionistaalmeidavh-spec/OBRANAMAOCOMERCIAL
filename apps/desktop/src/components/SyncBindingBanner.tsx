@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Button, Card, Field } from './ui'
 import type { DesktopSyncState } from '../../../../packages/contracts/src/desktop-sync'
 
 /**
- * One-time, visible confirmation of which local work feeds the phone (Obra360/RDO).
- * The match is never guessed by name: a base with existing data needs the
- * administrator's explicit choice, offered here instead of a hidden settings page.
+ * Só aparece quando a obra que já está no celular tem dados e nenhum nome igual aqui.
+ * Nos outros casos a ligação é automática; juntar obras erradas misturaria os dados.
  */
-export default function SyncBindingBanner() {
+export default function SyncBindingBanner({ embedded = false }: { embedded?: boolean } = {}) {
   const [state, setState] = useState<DesktopSyncState | null>(null)
   const [remote, setRemote] = useState<{ company: string; project: string } | null>(null)
   const [companies, setCompanies] = useState<any[]>([])
   const [works, setWorks] = useState<any[]>([])
-  const [companyId, setCompanyId] = useState('')
   const [workId, setWorkId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -27,7 +24,7 @@ export default function SyncBindingBanner() {
     const unsubscribe = typeof online.onSyncStateChanged === 'function' ? online.onSyncStateChanged(apply) : () => undefined
     return () => { active = false; unsubscribe() }
   }, [])
-  const needsBinding = !!state && !state.configured && state.source !== 'lan-client' && !!state.pauseReason && !done
+  const needsBinding = !!state && !state.configured && state.source !== 'lan-client' && !!state.pauseReason?.startsWith('Falta dizer') && !done
   useEffect(() => {
     if (!needsBinding || remote) return
     let active = true
@@ -37,36 +34,28 @@ export default function SyncBindingBanner() {
       const liveCompanies = (companyRows || []).filter((row: any) => !row.deleted_at)
       const liveWorks = (workRows || []).filter((row: any) => !row.deleted_at)
       setCompanies(liveCompanies); setWorks(liveWorks)
-      // Pre-select only when there is a single candidate; the admin still confirms.
-      if (liveCompanies.length === 1) setCompanyId(String(liveCompanies[0].id))
-      const candidates = liveWorks.filter((row: any) => liveCompanies.length !== 1 || String(row.empresa_id) === String(liveCompanies[0].id))
-      if (liveCompanies.length === 1 && candidates.length === 1) setWorkId(String(candidates[0].id))
     }).catch(() => undefined)
     return () => { active = false }
   }, [needsBinding, remote])
-  if (!needsBinding || !remote) return null
-  const choices = works.filter(work => String(work.empresa_id) === companyId)
-  const confirm = async () => {
+  if (!needsBinding || !remote || !works.length) return null
+  const apply = async (action: () => Promise<unknown>) => {
     setBusy(true); setError('')
-    try {
-      await window.fluxoDre.online.configureSync({ companyId: Number(companyId), workId: Number(workId) })
-      setDone(true)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
+    try { await action(); setDone(true) } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
     finally { setBusy(false) }
   }
-  return <Card className="sync-binding-banner" style={{ marginBottom: 14 }}>
-    <div className="card-body" role="region" aria-label="Ligar o celular a esta base">
-      <h2 style={{ marginTop: 0 }}>Falta um passo para o celular receber os dados</h2>
-      <p>A obra online <strong>{remote.project}</strong> ({remote.company}) ainda não está ligada a uma obra deste computador. Escolha a obra correspondente uma única vez; depois a sincronização é automática. Nenhum dado local é apagado.</p>
-      <div className="form-grid">
-        <Field label="Empresa deste computador"><select value={companyId} disabled={busy} onChange={event => { setCompanyId(event.target.value); setWorkId('') }}><option value="">Selecione…</option>{companies.map(item => <option key={item.id} value={item.id}>{item.nome_fantasia || item.razao_social}</option>)}</select></Field>
-        <Field label="Obra deste computador"><select value={workId} disabled={busy || !companyId} onChange={event => setWorkId(event.target.value)}><option value="">Selecione…</option>{choices.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
-      </div>
-      <div className="row-actions">
-        <Button disabled={busy || !companyId || !workId} onClick={() => void confirm()}>{busy ? 'Ligando…' : 'Confirmar e ligar ao celular'}</Button>
-        <Link className="button button-secondary" to="/configuracoes/sistema#sync-settings">Ver detalhes</Link>
-      </div>
-      {error && <p role="alert" className="error-box">{error}</p>}
+  const confirm = () => {
+    if (workId === 'none') return apply(() => window.fluxoDre.online.separateSync())
+    const work = works.find(item => String(item.id) === workId)
+    return apply(() => window.fluxoDre.online.configureSync({ companyId: Number(work.empresa_id), workId: Number(workId) }))
+  }
+  const content = <div className={embedded ? 'sync-question' : 'card-body'} role="region" aria-label="Identificar a obra do celular">
+    <h2 style={{ marginTop: 0 }}>“{remote.project}”, que já está no celular, é qual obra daqui?</h2>
+    <p>Pergunto só desta vez, para não misturar os dados de obras diferentes. As outras obras vão sozinhas. Nada é apagado.</p>
+    <div className="setting-form-row">
+      <Field label="Obra deste computador"><select value={workId} disabled={busy} onChange={event => setWorkId(event.target.value)}><option value="">Selecione…</option>{works.map(item => <option key={item.id} value={item.id}>{item.nome}{companies.length > 1 ? ` (${companies.find(company => company.id === item.empresa_id)?.nome_fantasia || companies.find(company => company.id === item.empresa_id)?.razao_social || ''})` : ''}</option>)}<option value="none">Nenhuma: é outra obra</option></select></Field>
+      <Button disabled={busy || !workId} onClick={() => void confirm()}>{busy ? 'Salvando…' : 'Confirmar'}</Button>
     </div>
-  </Card>
+    {error && <p role="alert" className="error-box">{error}</p>}
+  </div>
+  return embedded ? content : <Card className="sync-binding-banner" style={{ marginBottom: 14 }}>{content}</Card>
 }

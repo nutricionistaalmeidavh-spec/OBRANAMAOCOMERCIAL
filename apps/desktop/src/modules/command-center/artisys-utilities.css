@@ -299,3 +299,6 @@
 .web-data-table th,.web-data-table td{padding:6px 10px;font-size:12px;text-align:left}
 @media(max-width:980px){.route-configuracoes .settings-page .setting-card{grid-column:1/-1}}
 @media(max-width:760px){.web-data-row{flex-direction:column;align-items:stretch;gap:12px}}
+.sync-question{padding:14px 16px;border:1px solid #cfddf4;border-radius:10px;background:#f6f9ff}
+.sync-question h2{font-size:14px;margin-bottom:4px}
+.sync-question .setting-form-row{margin-top:10px}

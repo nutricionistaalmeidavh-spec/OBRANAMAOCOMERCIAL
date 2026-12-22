@@ -2,6 +2,7 @@ import { Smartphone } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, Card, Confirm, Field } from './ui'
 import { useAsync } from '../hooks/useAsync'
+import SyncBindingBanner from './SyncBindingBanner'
 import SyncProjectsCard from './SyncProjectsCard'
 import type { DesktopSyncState, LocalConflictResolution } from '../../../../packages/contracts/src/desktop-sync'
 
@@ -10,6 +11,9 @@ const FIELD_LABELS:Record<string,string>={status:'Status',titulo:'Título',nome:
 function readableValue(value:unknown):string{if(value===null||value===undefined||value==='')return'—';if(Array.isArray(value))return value.map(readableValue).join(', ');if(typeof value==='object')return JSON.stringify(value);return String(value)}
 function conflictRows(item:any){const local=item.localPayload||{},obra=item.remotePayload||{},keys=Array.from(new Set([...Object.keys(local),...Object.keys(obra)])).filter(key=>!['deleted','updatedAt','lastAppliedChangeId','appliedChangeIds'].includes(key));return keys.filter(key=>JSON.stringify(local[key]??null)!==JSON.stringify(obra[key]??null)).slice(0,8).map(key=>({key,label:FIELD_LABELS[key]||key,local:readableValue(local[key]),obra:readableValue(obra[key])}))}
 function conflictTitle(item:any){const local=item.localPayload||{},obra=item.remotePayload||{},payload={...obra,...local};if(payload.titulo)return String(payload.titulo);if(payload.nome)return String(payload.nome);if(item.entity==='rdos'&&payload.data)return 'RDO '+String(payload.data);return (ENTITY_LABELS[item.entity]||item.entity)+' · registro '+String(item.localId)}
+
+type ExtraProject = NonNullable<DesktopSyncState['projects']>[number]
+const needsAttention = (project: ExtraProject) => !!project.lastError || !!project.fieldRdoIssues.length || !!project.pending
 
 export default function SyncSettings() {
   const companies = useAsync(() => window.fluxoDre.empresas.list(), [])
@@ -62,17 +66,18 @@ export default function SyncSettings() {
   const remoteCoordinator = state?.source === 'remote'
   return <>
     <Card className="setting-card setting-card-full" id="sync-settings">
-      <div className="setting-card-title"><Smartphone size={21}/><h3>Obra no celular</h3><span className={`status ${state?.configured && !state.paused ? 'status-success' : ''}`}>{state?.running ? 'Sincronizando...' : state?.paused ? (state.pauseReason || 'Pausada — confira o vínculo') : state?.configured ? 'Sincronização automática ativa' : 'Ainda não configurada'}</span></div>
-      <p>O encarregado usa o celular na obra e as alterações chegam aqui sozinhas quando há internet. Sem conexão, o trabalho deste computador fica guardado.</p>
+      <div className="setting-card-title"><Smartphone size={21}/><h3>Celular</h3><span className={`status ${state?.configured && !state.paused ? 'status-success' : ''}`}>{state?.running ? 'Sincronizando...' : state?.paused ? (state.pauseReason || 'Pausada — confira o vínculo') : state?.configured ? 'Sincronização automática ativa' : 'Ainda não configurada'}</span></div>
+      <p>Todas as obras aparecem no celular sozinhas. Quem vê cada uma você define na aba Equipe. As alterações feitas na obra chegam aqui quando há internet.</p>
+      {state && !state.configured && !lanClient && <SyncBindingBanner embedded/>}
+      <SyncProjectsCard refreshKey={state?.lastSyncAt}/>
       {remoteCoordinator && <p role="status"><strong>Coordenador do servidor próprio.</strong> Somente o Desktop autorizado para esta obra pode enviar e receber alterações do PWA. A troca do coordenador exige migração assistida.</p>}
       {lanClient && <p role="status"><strong>A sincronização central é responsabilidade do PC principal.</strong> Este computador continua usando os dados do servidor da empresa e acompanha o estado online, mas não executa push/pull central diretamente.</p>}
       <div role="status" aria-live="polite">
-        {state?.scope && <p><strong>{state.scope.companyName} / {state.scope.workName}</strong></p>}
         <p>{state?.pending ?? 0} alteração(ões) aguardando envio · {conflicts.length} conflito(s)</p>
         <small>Última atualização: {state?.lastSyncAt ? new Date(state.lastSyncAt).toLocaleString('pt-BR') : 'nenhuma'}.</small>
       </div>
       <div className="setting-actions"><Button variant="secondary" disabled={busy || !state?.configured || state.paused || state.running} onClick={() => perform(() => window.fluxoDre.online.syncNow(), 'Tentativa concluída. Confira as pendências abaixo.')}>Sincronizar agora</Button></div>
-      {!!state?.projects?.length && <section aria-label="Outras obras sincronizadas"><h4>Outras obras no celular</h4><ul>{state.projects.map(project => <li key={project.id}><strong>{project.workName}</strong> · {project.lastError ? <span role="alert">{project.lastError}</span> : project.lastSyncAt ? 'Atualizada em ' + new Date(project.lastSyncAt).toLocaleString('pt-BR') : 'Aguardando a primeira sincronização'}{project.pending ? ` · ${project.pending} alteração(ões) aguardando envio` : ''}{project.fieldRdoIssues.map((issue, index) => <div key={index}><small>{issue.date ? new Date(issue.date + 'T12:00:00').toLocaleDateString('pt-BR') + ': ' : ''}{issue.message}</small>{issue.code === 'manual_rdo_exists' && issue.date && <Button variant="secondary" disabled={busy || state?.running} onClick={() => perform(() => window.fluxoDre.online.linkFieldRdo(issue.date as string, project.workId), 'Vínculo dos diários registrado. Acompanhe a próxima sincronização.')}>Juntar ao RDO do escritório</Button>}</div>)}</li>)}</ul></section>}
+      {!!state?.projects?.some(needsAttention) && <section aria-label="Outras obras sincronizadas"><h4>Obras com pendência</h4><ul>{state.projects.filter(needsAttention).map(project => <li key={project.id}><strong>{project.workName}</strong> · {project.lastError ? <span role="alert">{project.lastError}</span> : project.lastSyncAt ? 'Atualizada em ' + new Date(project.lastSyncAt).toLocaleString('pt-BR') : 'Aguardando a primeira sincronização'}{project.pending ? ` · ${project.pending} alteração(ões) aguardando envio` : ''}{project.fieldRdoIssues.map((issue, index) => <div key={index}><small>{issue.date ? new Date(issue.date + 'T12:00:00').toLocaleDateString('pt-BR') + ': ' : ''}{issue.message}</small>{issue.code === 'manual_rdo_exists' && issue.date && <Button variant="secondary" disabled={busy || state?.running} onClick={() => perform(() => window.fluxoDre.online.linkFieldRdo(issue.date as string, project.workId), 'Vínculo dos diários registrado. Acompanhe a próxima sincronização.')}>Juntar ao RDO do escritório</Button>}</div>)}</li>)}</ul></section>}
       {!!state?.projectIssues?.length && <p role="status" className="error-box">{state.projectIssues[0].message}</p>}
       {(error || state?.lastError) && <p role="alert" className="error-box">{error || state?.lastError}</p>}
       {!!state?.fieldRdoIssues?.length && <section aria-label="Diários do celular com pendência" className="error-box" role="status"><strong>Diários do celular que precisam de atenção</strong><p>O restante da sincronização continua normalmente. Os recusados aparecem com o motivo no celular e são tentados de novo automaticamente.</p><ul>{state.fieldRdoIssues.map((issue, index) => <li key={index}>{issue.date ? new Date(issue.date + 'T12:00:00').toLocaleDateString('pt-BR') + ': ' : ''}{issue.kind === 'catalog' ? 'Catálogo do celular não atualizado — ' : issue.kind === 'transport' ? 'Falha de conexão, nova tentativa automática — ' : ''}{issue.message}{issue.code === 'manual_rdo_exists' && issue.date && <> <Button variant="secondary" disabled={busy} onClick={() => perform(() => window.fluxoDre.online.linkFieldRdo(issue.date as string), 'Diário do celular juntado ao RDO do escritório. O texto e os materiais já digitados foram mantidos.')}>Juntar ao RDO do escritório</Button></>}{issue.code === 'material_pending' && issue.date && <> <a href="#/rdo">Abrir o Diário de obra para aplicar o consumo</a></>}</li>)}</ul></section>}
@@ -88,7 +93,7 @@ export default function SyncSettings() {
           <div className="setting-actions"><Button variant="secondary" disabled={busy || state?.running} onClick={() => setResolution({ id: item.id, choice: 'keep_local' })}>Manter versão deste computador</Button><Button variant="secondary" disabled={busy || state?.running} onClick={() => setResolution({ id: item.id, choice: 'accept_remote' })}>Usar versão do Obra360</Button></div>
         </div>
       })}</section>}
-      <details open={!!state && !state.configured && !lanClient || undefined}><summary>Escolher ou corrigir a obra vinculada</summary>
+      <details><summary>Suporte: corrigir a obra principal</summary>
       <div className="form-grid">
         <Field label="Empresa local"><select value={companyId} disabled={busy || lanClient} onChange={event => { setCompanyId(event.target.value); setWorkId('') }}><option value="">Selecione...</option>{companies.data?.map(item => <option key={item.id} value={item.id}>{item.razao_social || item.nome_fantasia}</option>)}</select></Field>
         <Field label="Obra local"><select value={workId} disabled={busy || lanClient || !companyId} onChange={event => setWorkId(event.target.value)}><option value="">Selecione...</option>{choices.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>
@@ -102,6 +107,5 @@ export default function SyncSettings() {
       <Confirm open={confirmation} title="Confirmar publicação desta obra" description={`${company?.razao_social || ''} / ${work?.nome || ''} → ${remote?.company || ''} / ${remote?.project || ''}. A sincronização enviará dados operacionais e indicadores dos módulos autorizados, além de obrigações financeiras quando houver permissão. Não vincule obras diferentes.`} onCancel={() => setConfirmation(false)} onConfirm={() => { setConfirmation(false); void perform(() => window.fluxoDre.online.configureSync({ companyId: Number(companyId), workId: Number(workId) }), 'Vínculo de sincronização configurado.') }}/>
       <Confirm open={!!resolution} title="Resolver divergência" description={resolution?.choice === 'accept_remote' ? 'A versão do Obra360 substituirá os campos divergentes deste computador. Esta decisão será registrada.' : 'A versão deste computador será mantida e enviada ao Obra360 na próxima sincronização. Esta decisão será registrada.'} onCancel={() => setResolution(null)} onConfirm={() => { const selected = resolution!; setResolution(null); void perform(() => window.fluxoDre.online.resolveLocalConflict(selected.id, selected.choice), 'Conflito revisado. Acompanhe a próxima sincronização.') }}/>
     </Card>
-    <SyncProjectsCard/>
   </>
 }

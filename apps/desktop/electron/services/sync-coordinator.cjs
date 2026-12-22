@@ -8,6 +8,8 @@ const resolved = value => Promise.resolve(value)
 
 // Only the parts the field inbox reads travel to the server.
 const fieldInboxSnapshot=state=>{const v=state&&typeof state==='object'?state:{};return{issues:v.issues,days:v.days,employees:v.employees,floors:v.floors,history:v.history}}
+const CLOSED_WORK=/conclu|finaliz|cancel|encerr|inativ/i
+const workName=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase()
 class SyncCoordinator {
  constructor({database,online,dataProvider=null,now=Date.now,onStateChanged=null,scopeRow=null}) { this.scopeTable=scopeRow?.table||'desktop_sync_scope'; this.scopeId=Number(scopeRow?.id||1); this.isPrimary=this.scopeTable==='desktop_sync_scope'; this.database=database; this.online=online; this.now=now; this.dataProvider=dataProvider||new LocalSyncDataProvider({database,now}); this.onStateChanged=typeof onStateChanged==='function'?onStateChanged:null; this.lastStateDigest=''; this.running=null; this.timer=null; this.generation=0 }
  get db(){return this.database.db}
@@ -366,11 +368,12 @@ class SyncCoordinator {
   this.notify()
   return {workId:id,remoteProjectId:String(project.id),name:project.name||work.nome}
  }
- /** New works created after this version are published automatically, within the license limit. */
+ /** Toda obra da empresa aparece no celular, dentro do limite da licença. Quem vê cada uma é decidido na Equipe. */
  async autoPublishWorks(){
-  if(this.runtimeState().source!=='local'||!this.hasTable('desktop_sync_settings')||typeof this.online.createProject!=='function')return
+  if(this.runtimeState().source!=='local'||!this.hasTable('desktop_sync_extra_scopes')||typeof this.online.createProject!=='function')return
   const primary=this.binding();if(!primary)return
   await this.validate(primary.scope,this.generation)
+  this.projectIssues=[]
   const {projects=[]}=await this.authorizedProjects(true)
   const claimedRemoteIds=new Set([String(primary.scope.remoteProjectId),...this.extraRows().map(row=>String(row.remote_project_id))])
   const {byWork:evidence,blockedWorks}=this.projectEvidence(projects,primary.scope.companyId)
@@ -385,20 +388,36 @@ class SyncCoordinator {
     try{await this.addProject({workId:id,remoteProjectId},true);claimedRemoteIds.add(remoteProjectId)}catch(error){this.projectIssue(String(error?.message||error))}
    }
   }
-  const setting=this.db.prepare("SELECT value FROM desktop_sync_settings WHERE key='auto_publish_after_work_id'").get()
-  if(!setting){
-   // Existing works without a canonical match remain available for manual publication.
-   const max=this.db.prepare('SELECT COALESCE(MAX(id),0) AS id FROM obras').get().id
-   this.db.prepare("INSERT INTO desktop_sync_settings(key,value) VALUES('auto_publish_after_work_id',?)").run(String(max))
-   return
-  }
   const bound=this.boundWorkIds()
-  const skip=this.hasTable('desktop_sync_skip_auto')?'AND id NOT IN (SELECT work_id FROM desktop_sync_skip_auto)':''
-  const candidates=this.db.prepare(`SELECT id FROM obras WHERE id>? AND empresa_id=? AND deleted_at IS NULL ${skip} ORDER BY id`).all(Number(setting.value),Number(primary.scope.companyId)).filter(row=>!bound.has(Number(row.id))&&!evidence.has(Number(row.id))&&!blockedWorks.has(Number(row.id)))
+  const candidates=this.db.prepare("SELECT id,nome,status FROM obras WHERE empresa_id=? AND deleted_at IS NULL").all(Number(primary.scope.companyId))
+   .filter(row=>!bound.has(Number(row.id))&&!evidence.has(Number(row.id))&&!blockedWorks.has(Number(row.id)))
+   // Se a licença não couber todas, entram primeiro as obras em andamento e as mais novas.
+   .sort((a,b)=>Number(CLOSED_WORK.test(a.status||''))-Number(CLOSED_WORK.test(b.status||''))||b.id-a.id)
   for(const row of candidates){
-   try{await this.addProject({workId:row.id})}
-   catch(error){this.projectIssue(String(error?.message||error));break}
+   // Obra online já existente com o mesmo nome, única dos dois lados: é a mesma obra, não cria outra.
+   const same=projects.filter(project=>project.role==='admin'&&!claimedRemoteIds.has(String(project.id))&&project.localWorkId==null&&!project.identityConflict&&workName(project.name)===workName(row.nome))
+   const twin=same.length===1&&candidates.filter(item=>workName(item.nome)===workName(row.nome)).length===1?String(same[0].id):''
+   try{await this.addProject({workId:row.id,remoteProjectId:twin});if(twin)claimedRemoteIds.add(twin)}
+   catch(error){this.projectIssue(String(error?.message||error));return}
   }
+ }
+ activeWorks(){return this.db.prepare("SELECT o.id,o.nome,o.status FROM obras o JOIN empresas e ON e.id=o.empresa_id WHERE o.deleted_at IS NULL AND e.deleted_at IS NULL").all().sort((a,b)=>Number(CLOSED_WORK.test(a.status||''))-Number(CLOSED_WORK.test(b.status||''))||b.id-a.id)}
+ /** Primeira ligação sem perguntar: mesmo nome, ou uma obra online que ninguém usou. O servidor confere e pode recusar. */
+ async identifyPrimary(session){
+  if(typeof this.online.identifyProject!=='function'||session.role!=='admin'||session.project?.workSource)return
+  const works=this.activeWorks(),same=works.filter(work=>workName(work.nome)===workName(session.project.name))
+  const work=same.length===1?same[0]:same.length?null:works[0]
+  if(!work)return
+  const result=await this.online.identifyProject({name:work.nome,localWorkId:work.id})
+  if(result?.identified)session.project={...session.project,name:result.project.name,workSource:{sourceDeviceId:session.device.id,localWorkId:work.id}}
+ }
+ /** A obra online não existe neste computador: ela segue no celular e a conta passa a partir das obras daqui. */
+ async separatePrimary(){
+  if(this.binding())throw new Error('Este computador já está ligado ao celular.')
+  const [work]=this.activeWorks()
+  if(!work)throw new Error('Cadastre uma obra neste computador primeiro.')
+  await this.online.identifyProject({name:work.nome,localWorkId:work.id,separate:true})
+  this.projectListCache=null
  }
  async bootstrapBinding(){
   const runtime=this.runtimeState(), connection=this.online.state(), generation=this.generation
@@ -409,12 +428,13 @@ class SyncCoordinator {
     const result=await this.online.fieldRdoCatalogOrigin().catch(()=>null)
     if(result?.origin)session.project={...session.project,workSource:result.origin}
    }
+   if(session.authorized && !localRdoBinding(this.db,session,this.online.readConfig(),connection.baseUrl,{peek:true}))await this.identifyPrimary(session)
    const current=this.online.state()
    if(generation!==this.generation || !current.linked || current.baseUrl!==connection.baseUrl || this.binding() || this.runtimeState().source!=='local')return
    this.online.assertAccountEmail?.(session.user?.email)
    this.db.transaction(()=>{
     const source=localRdoBinding(this.db,session,this.online.readConfig(),connection.baseUrl)
-    if(!source){this.bootstrapReason='A obra online ainda não tem uma correspondência comprovada nesta base. Os dados locais estão preservados.';return}
+    if(!source){this.bootstrapReason=this.activeWorks().length?'Falta dizer qual obra daqui é a que já está no celular.':'Cadastre a primeira obra para ela aparecer no celular.';return}
     const scope={...source,companyName:session.company.name,workName:session.project.name,baseUrl:connection.baseUrl,deviceId:String(session.device.id),remoteCompanyId:String(session.company.id),remoteProjectId:String(session.project.id)}
     this.db.prepare('INSERT INTO desktop_sync_scope(id,binding,allowed_modules) VALUES(1,?,?)').run(json(scope),json(session.access?.modules||[]))
     this.bootstrapReason=null
