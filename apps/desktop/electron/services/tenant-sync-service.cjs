@@ -64,7 +64,7 @@ class TenantSyncService {
     this.running = run
     return run
   }
-  /** Primeira carga: cópia de segurança local, envio, conferência. A web fica só para consulta. */
+  /** Primeira carga: cópia de segurança local, envio e conferência. Tudo igual: a web já abre com edição; havendo diferença, fica só para consulta. */
   start() {
     return this.exclusive(async () => {
       this.assertLocal()
@@ -81,7 +81,8 @@ class TenantSyncService {
       const started = await this.call('start', { edition })
       client.setInfo({ enabled: true, mode: started.mode, epoch: hello.epoch })
       await this.cycle()
-      await this.compare()
+      const report = await this.compare(), checked = this.state()
+      if (report.ok && started.mode === 'mirror' && !checked.issues.length && !checked.conflicts.length) client.setInfo({ mode: (await this.call('mode', { mode: 'bidirectional' })).mode })
       this.schedule()
       return this.state()
     })

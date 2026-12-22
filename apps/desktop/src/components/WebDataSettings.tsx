@@ -80,7 +80,7 @@ export default function WebDataSettings() {
         </div>
       </div>)}</section>}
     {state.issues.length > 0 && <details><summary>{state.issues.length} registros aguardando</summary><ul>{state.issues.map(item => <li key={item.from + item.table + item.key}>{label(item.table)} {item.key}: {item.reason}</li>)}</ul></details>}
-    <Confirm open={confirm === 'start'} title="Levar os dados para a web" description="O sistema faz uma cópia de segurança neste computador, envia os dados e confere registro por registro. A web começa só para consulta. Mantenha o computador ligado até terminar." onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void run(() => api()!.start()) }}/>
+    <Confirm open={confirm === 'start'} title="Levar os dados para a web" description="O sistema faz uma cópia de segurança neste computador, envia os dados e confere registro por registro. Se estiver tudo igual, você já pode editar pelos dois lados; se houver diferença, a web fica só para consulta até você revisar. Mantenha o computador ligado até terminar." onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void run(() => api()!.start()) }}/>
     <Confirm open={confirm === 'open'} title="Liberar edição na web" description="Depois de uma nova conferência, a web também poderá criar, alterar e excluir dados. As mudanças chegam a este computador quando ele estiver ligado e com internet." onCancel={() => setConfirm(null)} onConfirm={() => { setConfirm(null); void run(() => api()!.setMode('bidirectional')) }}/>
   </Card>
 }

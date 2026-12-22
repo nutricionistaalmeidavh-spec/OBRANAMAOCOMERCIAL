@@ -63,10 +63,9 @@ async function exercise(key,accounts){
     assert.equal((await browser('/api/v1/web-premium/status')).startFrom,'desktop');
     const session=await online.session();assert.equal(session.webPremium?.authorized,true,JSON.stringify(session.webPremium));
     const result=await service.start();
-    assert.equal(result.mode,'mirror');assert.equal(result.verification.ok,true,JSON.stringify(result.verification.tables));assert.ok(result.verification.records>=accounts);
+    assert.equal(result.mode,'bidirectional');assert.equal(result.verification.ok,true,JSON.stringify(result.verification.tables));assert.ok(result.verification.records>=accounts);
     assert.equal((await browser('/api/v1/web-premium/status')).operationalReady,true);
     assert.equal((await transport('GET','/api/v1/contas')).length>0,true);
-    await service.setMode('bidirectional');
     await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Criado na web'});
     await service.run();
     assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Criado na web'").get().n,1);

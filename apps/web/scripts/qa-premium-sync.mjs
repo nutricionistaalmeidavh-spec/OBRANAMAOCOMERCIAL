@@ -30,10 +30,11 @@ export async function exerciseSync(base,migrationsDir){
     db.save('documentos',{arquivo_id:file.id,empresa_id:company.id,obra_id:work.id,funcionario_id:person.id,titulo:'Contrato QA',categoria:'geral'});
     await assert.rejects(web('GET','/api/v1/contas'),/homologada|autorizado/);
     const started=Date.now(),state=await service.start();
-    assert.equal(backups,1);assert.equal(state.mode,'mirror');assert.deepEqual(state.issues,[]);
+    assert.equal(backups,1);assert.equal(state.mode,'bidirectional','conferência igual libera a edição');assert.deepEqual(state.issues,[]);
     assert.equal(state.verification.ok,true,JSON.stringify(state.verification.tables));assert.ok(state.verification.records>24000);
     console.log('  carga de',state.verification.records,'registros em',Math.round((Date.now()-started)/1000)+'s');
-    // Só consulta: a web lê e não escreve.
+    // Só consulta, quando a pessoa volta atrás: a web lê e não escreve.
+    await service.setMode('mirror');
     assert.equal((await web('GET','/api/v1/contas',undefined,{limit:1})).length,1);
     await assert.rejects(web('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Bloqueado'}),/desativada/);
     await service.setMode('bidirectional');
