@@ -9,6 +9,7 @@ export function premiumPortal(projectId:string,fetchImpl:typeof fetch=(...args)=
  const settings=()=>call('GET','/api/v1/web-premium/settings');
  return {
   settings,
+  start:(edition:string)=>call('POST','/api/v1/web-premium/start',{edition}),
   health:()=>call('GET','/api/v1/web-premium/health'),
   backup:()=>call('POST','/api/v1/web-premium/backup',{}),
   backups:()=>call('GET','/api/v1/web-premium/backups'),

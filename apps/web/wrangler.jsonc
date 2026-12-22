@@ -88,7 +88,7 @@
     "LICENSE_CENTER_WRITE_ENABLED": "true",
     "EMAIL_FROM": "welcome@artisys.dev",
     "DEBORA_CENTRAL_EMAIL": "d.moreira.garcia9393@gmail.com",
-    "WEB_PREMIUM_PILOT_ENABLED": "false"
+    "WEB_PREMIUM_PILOT_ENABLED": "true"
   },
   "triggers": {
     "crons": [

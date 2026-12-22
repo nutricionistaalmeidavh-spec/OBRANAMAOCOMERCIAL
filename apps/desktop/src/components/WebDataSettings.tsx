@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readWebPremiumCapability } from '../../../../packages/contracts/src/web-premium'
 import { Button, Card, Confirm } from './ui'
 
 type Issue = { table:string; key:string; reason:string; from:'web'|'desktop' }
@@ -22,6 +23,12 @@ export default function WebDataSettings() {
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState<'start'|'open'|null>(null)
   const [busy, setBusy] = useState(false)
+  const [license, setLicense] = useState<'checking'|'yes'|'no'|'offline'>('checking')
+  useEffect(() => {
+    let active = true
+    Promise.resolve().then(() => window.fluxoDre.online.session()).then((session:any) => { const web = readWebPremiumCapability(session?.webPremium); if (active) setLicense(web.authorized && web.pilotEnabled ? 'yes' : 'no') }).catch(() => { if (active) setLicense('offline') })
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     const service = api()
     if (!service) return
@@ -38,7 +45,9 @@ export default function WebDataSettings() {
   const working = busy || state.running, progress = state.progress, report = state.verification
   return <Card>
     <h3>Obra na Mão Web</h3>
-    {!state.enabled && <>
+    {!state.enabled && license !== 'yes' && <p>{license === 'checking' ? 'Verificando sua licença…' : license === 'offline' ? 'Vincule este computador e conecte-se à internet para verificar se a versão web está na sua licença.' : 'A versão web não está incluída na sua licença. Fale com o suporte para liberar.'}</p>}
+    {state.enabled && license === 'no' && <p role="alert">A versão web foi desativada na sua licença. Este computador continua funcionando e nada foi apagado.</p>}
+    {!state.enabled && license === 'yes' && <>
       <p>Leva todos os dados deste computador para a web. Antes de enviar, o sistema faz uma cópia de segurança aqui. Nada é apagado deste computador.</p>
       <Button disabled={working} onClick={() => setConfirm('start')}>Levar os dados para a web</Button>
     </>}

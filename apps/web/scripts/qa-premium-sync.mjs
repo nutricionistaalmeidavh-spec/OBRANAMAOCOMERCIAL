@@ -82,3 +82,18 @@ export async function exerciseSync(base,migrationsDir){
     await assert.rejects(post('/sync-desktop',{op:'hello',client:'outro-computador'}),/Outro computador/);
   }finally{await service.stop();db.close();await rm(folder,{recursive:true,force:true})}
 }
+/** Cliente novo sem Desktop: usa a web e, depois, instala o programa em um computador vazio. */
+export async function exerciseWebFirst(base,migrationsDir){
+  const post=async(path,body)=>{const res=await fetch(base+path+'?company=c',{method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(120000)}),data=await res.json();if(!res.ok)throw Error(data.error||'HTTP '+res.status);return data};
+  const web=(method,path,body,query)=>post('/sync-web',{method,path,body,query,requestId:method==='GET'?undefined:'qa-'+Math.random().toString(36).slice(2)});
+  const started=await post('/start-web',{});assert.equal(started.mode,'bidirectional');assert.equal(started.edition,'construtora');
+  const company=await web('POST','/api/v1/empresas',{razao_social:'Nasceu na web'}),work=await web('POST','/api/v1/obras',{empresa_id:company.id,nome:'Obra web'});
+  await web('POST','/api/v1/contas',{empresa_id:company.id,obra_id:work.id,tipo:'pagar',descricao:'Conta web',competencia:'2026-12',vencimento:'2026-12-28',valor_centavos:100});
+  const folder=await mkdtemp(join(tmpdir(),'obra-web-'));const db=new DatabaseService({dataDir:join(folder,'data'),migrationsDir});db.open();
+  const service=new TenantSyncService({database:db,online:{state:()=>({linked:true}),tenantSync:input=>post('/sync-desktop',input)},product:{getEdition:()=>({edition:'construtora'})},documentsDir:()=>join(folder,'docs'),backup:{createSafetySnapshot:async()=>({folder:join(folder,'backup')})}});
+  try{
+    const state=await service.start();
+    assert.equal(state.mode,'bidirectional');assert.equal(state.verification.ok,true,JSON.stringify(state.verification.tables));assert.deepEqual(state.conflicts,[]);
+    assert.equal(db.db.prepare("SELECT o.nome n FROM contas c JOIN obras o ON o.id=c.obra_id WHERE c.descricao='Conta web'").get().n,'Obra web');
+  }finally{await service.stop();db.close();await rm(folder,{recursive:true,force:true})}
+}

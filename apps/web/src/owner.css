@@ -151,3 +151,6 @@ body:has([data-owner-shell]) #content{width:100%;max-width:100%;min-width:0;padd
 /* License delivery action stays usable on 320px phones without horizontal overflow. */
 #licenseDeliveryResend{display:flex;box-sizing:border-box;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:center;line-height:1.4}
 #licenseDeliveryStatus{overflow-wrap:anywhere}
+
+.owner-form-card label.check{display:flex;align-items:center;gap:10px}
+.owner-form-card label.check input{flex:none;width:20px;margin:0}

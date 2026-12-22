@@ -1,0 +1,76 @@
+import {beforeEach,describe,expect,it,vi} from 'vitest';
+// Do painel de licenças até a abertura da web, com SQL real: cliente novo e cliente que já usa o sistema.
+const h=vi.hoisted(()=>{
+  const {DatabaseSync}=(process as any).getBuiltinModule('node:sqlite');
+  const state:any={sql:null,tenants:new Map(),seq:0,request:null};
+  const statement=(sql:string,args:any[]=[]):any=>({bind:(...next:any[])=>statement(sql,next),run:async()=>{const r=state.sql.prepare(sql).run(...args);return{success:true,meta:{changes:Number(r.changes)}}},first:async()=>state.sql.prepare(sql).get(...args)??null,all:async()=>({results:state.sql.prepare(sql).all(...args)})});
+  const DB={prepare:(sql:string)=>statement(sql),batch:async(list:any[])=>{state.sql.exec('BEGIN');try{const out=[];for(const item of list)out.push(await item.run());state.sql.exec('COMMIT');return out}catch(e){state.sql.exec('ROLLBACK');throw e}}};
+  // Só o modo de cada empresa: o banco dela é testado no workerd (qa:premium:runtime).
+  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
+  const env:any={OWNER_EMAIL:'dono@artisys.test',OWNER_COMPANY:'Obra na Mão',OWNER_PROJECT:'Operação',OWNER_CUSTOMER:'Obra na Mão',WEB_PREMIUM_PILOT_ENABLED:'true',DB,PREMIUM_TENANTS};
+  const row=(id:string,json:string)=>({...JSON.parse(json),id});
+  const put=(c:string,id:string,record:any)=>{const clean={...record};delete clean.id;state.sql.prepare('INSERT INTO kv_records VALUES(?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET record_json=excluded.record_json').run(c,id,JSON.stringify(clean),'2026','2026')};
+  const db={list:async(c:string)=>({items:state.sql.prepare('SELECT id,record_json j FROM kv_records WHERE collection=?').all(c).map((x:any)=>row(x.id,x.j))}),get:async(c:string,ids:string[])=>ids.flatMap(id=>{const x=state.sql.prepare('SELECT record_json j FROM kv_records WHERE collection=? AND id=?').get(c,id);return x?[row(id,x.j)]:[]}),add:async(c:string,list:any[])=>list.map(item=>{const id='id'+(++state.seq);put(c,id,item);return id}),update:async(c:string,list:any[])=>{for(const x of list)put(c,x.id,x.record);return list.map(x=>x.id)},delete:async(c:string,ids:string[])=>{for(const id of ids)state.sql.prepare('DELETE FROM kv_records WHERE collection=? AND id=?').run(c,id);return true}};
+  return{state,env,db,put,open:()=>{state.sql=new DatabaseSync(':memory:');state.tenants.clear();state.seq=0;state.sql.exec("CREATE TABLE kv_records(collection TEXT NOT NULL,id TEXT NOT NULL,record_json TEXT NOT NULL,created_at TEXT,updated_at TEXT,PRIMARY KEY(collection,id));CREATE TABLE license_audit(id TEXT PRIMARY KEY,license_id TEXT,action TEXT,source TEXT,actor_user_id TEXT,actor_email TEXT,order_id TEXT,previous_version INTEGER,next_version INTEGER,details_json TEXT,created_at TEXT)")}};
+});
+vi.mock('../cloudflare/sdk',()=>({db:h.db,runtimeEnv:()=>h.env,runtimeRequest:()=>h.state.request,
+  json:(value:unknown,status=200)=>new Response(JSON.stringify(value),{status}),error:(message:string,status=400)=>new Response(JSON.stringify({error:message}),{status}),
+  requireAuth:()=>async()=>undefined,withScopes:()=>async()=>undefined,requireAdminEmailAllowlist:()=>async()=>undefined,router:(routes:unknown)=>({routes}),storage:{write:vi.fn()},ai:{extract:vi.fn(),ocr:vi.fn()},recentErrorDiagnostics:vi.fn(async()=>[])}));
+import {handler} from './index';
+function safe(value:string){return value.replace(/[^a-zA-Z0-9_-]/g,'_')}
+function hashKey(value:string){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)}
+function accessTable(email:string){const normalized=email.trim().toLowerCase();return`access_${safe(normalized).slice(0,28)}_${hashKey(normalized)}`}
+const owner={userId:'dono',email:'dono@artisys.test'};
+async function call(route:string,user:any,body:any={},project='',params:any={}){
+  h.state.request=new Request('https://obra.test/x',{headers:{'x-obn-project':project,origin:'https://obra.test'}});
+  const list=(handler as any).routes[route];expect(list,route).toBeTruthy();
+  const response:Response=await list.at(-1)({user,body,query:{},params});
+  return{status:response.status,data:await response.json() as any};
+}
+const status=(user:any,project:string)=>call('GET /api/v1/web-premium/status',user,{},project);
+const grant=(id:string,value:any)=>call('PUT /api/owner/companies/:id/web-access',owner,value,'',{id});
+const company={plan:'manual',lifetime:true,modules:['finance','rh','obra360'],maxUsers:5,maxProjects:3,maxDevices:2};
+async function claim(user:any){const done=await call('POST /api/bootstrap/claim',user,{companyName:'Cliente',projectName:'Obra 1'});expect(done.status,JSON.stringify(done.data)).toBeLessThan(300);const boot=await call('GET /api/bootstrap',user);expect(boot.status,JSON.stringify(boot.data)).toBe(200);return boot.data.project.id as string}
+describe('web liberada pelo painel de licenças',()=>{
+  beforeEach(()=>h.open());
+  it('cliente novo: nasce com a web, ativa sem canal de celular e começa pela web',async()=>{
+    const made=await call('POST /api/owner/companies',owner,{...company,name:'Nova',adminEmail:'nova@c.test',channels:['desktop'],webAccess:{enabled:true,expiresAt:null}});
+    expect(made.status,JSON.stringify(made.data)).toBe(201);expect(made.data.company.license.webAccessEffective).toBe(true);
+    const user={userId:'u1',email:'nova@c.test'},project=await claim(user);
+    expect((await status(user,project)).data).toMatchObject({authorized:true,pilotReadAllowed:true,operationalReady:false,startFrom:'web'});
+    expect((await call('GET /api/v1/web-premium/settings',user,{},project)).status).toBe(200);
+    expect((await call('GET /api/members',user,{},project)).status).toBe(200);
+    expect((await call('POST /api/v1/web-premium/start',user,{edition:'x'},project)).status).toBe(400);
+    expect((await call('POST /api/v1/web-premium/start',user,{edition:'construtora'},project)).status).toBe(200);
+    expect((await status(user,project)).data).toMatchObject({operationalReady:true,writeEnabled:true,edition:'construtora'});
+  });
+  it('cliente atual: nada muda até liberar; depois a web parte do Desktop dele',async()=>{
+    // Formato antigo real: empresa sem principalEmail e licença sem companyId.
+    h.put('companies','c-old',{name:'Antiga',createdBy:'u2',licenseId:'l-old'});h.put('projects','p-old',{companyId:'c-old',name:'Obra'});
+    h.put('licenses','l-old',{email:'antiga@c.test',code:'X',status:'active',channels:['desktop','mobile'],modules:['finance','rh','obra360'],plan:'manual',version:3,claimedBy:'u2'});
+    const user={userId:'u2',email:'antiga@c.test'};
+    h.put(accessTable(user.email),'m1',{companyId:'c-old',projectId:'p-old',email:user.email,role:'admin',userId:'u2',status:'active',modules:['finance','rh','obra360'],channels:['desktop','mobile']});
+    h.put('devices','d1',{companyId:'c-old',status:'active',name:'PC'});
+    expect((await call('GET /api/bootstrap',user)).status).toBe(200);
+    expect((await status(user,'p-old')).data).toMatchObject({authorized:false,operationalReady:false});
+    expect((await call('POST /api/v1/web-premium/start',user,{edition:'construtora'},'p-old')).status).toBe(403);
+    const before=(await h.db.get('licenses',['l-old']))[0];
+    const on=await grant('c-old',{enabled:true,expiresAt:null});expect(on.status,JSON.stringify(on.data)).toBe(200);expect(on.data.company.license.webAccessEffective).toBe(true);
+    const after=(await h.db.get('licenses',['l-old']))[0];
+    for(const key of ['channels','modules','plan','status','email','claimedBy'])expect(after[key]).toEqual(before[key]);
+    expect((await status(user,'p-old')).data).toMatchObject({authorized:true,pilotReadAllowed:true,startFrom:'desktop'});
+    expect((await call('POST /api/v1/web-premium/start',user,{edition:'construtora'},'p-old')).status).toBe(409);
+    // Editar a licença no painel não derruba a web; desligar bloqueia na hora.
+    await call('PUT /api/owner/companies/:id',owner,{plan:'anual',modules:['finance'],channels:['desktop']},'',{id:'c-old'});
+    expect((await status(user,'p-old')).data.authorized).toBe(true);
+    await grant('c-old',{enabled:false});
+    expect((await status(user,'p-old')).data.authorized).toBe(false);
+    expect((await call('POST /api/v1/web-premium/transport',user,{},'p-old')).status).toBe(403);
+    expect(h.state.sql.prepare("SELECT COUNT(*) n FROM license_audit WHERE action='web_access_updated'").get().n).toBe(2);
+  });
+  it('sem liberar, a empresa nova fica sem web; outra pessoa não consegue liberar',async()=>{
+    const made=await call('POST /api/owner/companies',owner,{...company,name:'B',adminEmail:'b@c.test',channels:['desktop','mobile']});
+    expect(made.data.company.license.webAccessEffective).toBe(false);
+    await expect(call('PUT /api/owner/companies/:id/web-access',{userId:'x',email:'b@c.test'},{enabled:true,expiresAt:null},'',{id:made.data.company.id})).rejects.toThrow(/exclusiva/);
+  });
+});

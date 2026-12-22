@@ -8,17 +8,10 @@ import {PremiumContractClient} from './premium-contract-client';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
 const settle=async(fn:()=>void)=>{await act(async()=>{fn();await Promise.resolve();await new Promise(resolve=>setTimeout(resolve,0))})};
 describe('interface premium compartilha cadastros com o Desktop',()=>{
- it('não oferece edição antes de operacionalReady e permite consulta autorizada',async()=>{
+ it.each([['desktop','Levar os dados para a web'],['web','Começar pela web']])('licença liberada sem dados na web orienta o início: %s',async(startFrom,text)=>{
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
-  const fake=vi.fn(async(url:unknown)=>new Response(JSON.stringify(String(url).endsWith('/status')?{authorized:true,pilotEnabled:true,pilotReadAllowed:true,operationalReady:false}:[{id:1,revision:1,razao_social:'Empresa QA'}])));
-  const factory=(id:string)=>new PremiumContractClient(id,fake as typeof fetch);
-  try{
-    await settle(()=>root.render(<PremiumPilot projectId="qa" clientFactory={factory}/>));
-    await settle(()=>Array.from(host.querySelectorAll('button')).find(x=>x.textContent==='Consultar cadastros')?.click());
-    expect(host.textContent).toContain('Empresa QA');
-    expect(host.textContent).not.toContain('Novo cadastro');
-    expect(host.textContent).not.toContain('Excluir');
-  }finally{await act(async()=>root.unmount());host.remove()}
+  const factory=(id:string)=>new PremiumContractClient(id,vi.fn(async()=>new Response(JSON.stringify({authorized:true,pilotEnabled:true,pilotReadAllowed:true,operationalReady:false,startFrom}))) as typeof fetch);
+  try{await settle(()=>root.render(<PremiumPilot projectId="qa" clientFactory={factory}/>));expect(host.textContent).toContain(text);expect(host.textContent).not.toContain('Consultar cadastros');expect(host.querySelector('a')).toBeNull()}finally{await act(async()=>root.unmount());host.remove()}
  });
  it('oculta o piloto para uma licença não autorizada',async()=>{
   const host=document.createElement('div');document.body.append(host);const root=createRoot(host);

@@ -14,6 +14,20 @@ export function normalizeWebAccess(value:unknown,now=Date.now()):WebAccess{
   if(until<=now)throw new Error('A validade Web deve estar no futuro.');
   return {enabled:true,expiresAt:new Date(until).toISOString()};
 }
+type CompanyLike={licenseId?:unknown;principalEmail?:unknown;createdBy?:unknown}|null|undefined;
+const norm=(value:unknown)=>String(value||'').trim().toLowerCase();
+/** Licença encontrada pelo vínculo da empresa; cadastros antigos não gravavam o caminho inverso. */
+export function companyWebAccess(company:CompanyLike,license:(LicenseLike&{id?:unknown})|null|undefined,companyId:string,now=Date.now()):boolean{
+  if(!company||!license||!license.id||String(company.licenseId||'')!==String(license.id))return false;
+  return effectiveWebAccess({...license,companyId:license.companyId||companyId},companyId,now);
+}
+/** Administrador principal. Empresas criadas pela ativação antiga não têm o e-mail gravado: vale quem a criou ou o e-mail da licença. */
+export function isCompanyPrincipal(company:CompanyLike,license:{email?:unknown}|null|undefined,user:{userId:string;email?:string}):boolean{
+  const email=norm(user.email);
+  if(!company||!email)return false;
+  if(norm(company.principalEmail))return norm(company.principalEmail)===email;
+  return (!!company.createdBy&&String(company.createdBy)===user.userId)||(!!norm(license?.email)&&norm(license?.email)===email);
+}
 export function effectiveWebAccess(license:LicenseLike|null|undefined,companyId:string,now=Date.now()):boolean{
   if(!companyId||!license||license.companyId!==companyId||license.status!=='active')return false;
   if(license.expiresAt!==undefined&&license.expiresAt!==null&&license.expiresAt!==''){

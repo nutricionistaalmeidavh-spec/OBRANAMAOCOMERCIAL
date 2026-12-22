@@ -13,6 +13,15 @@ export function premiumSyncInfo(port){
   const [schema]=port.rows("SELECT name FROM sqlite_master WHERE type='table' AND name='premium_schema'").length?port.rows('SELECT version FROM premium_schema WHERE singleton=1'):[];
   return {schemaVersion:schema?.version||null,mode:meta.info.mode||'desktop',edition:meta.info.edition||null,epoch:meta.uid,seq:meta.seq,verifiedAt:meta.info.verifiedAt||null,lastSyncAt:meta.info.lastSyncAt||null};
 }
+/** Empresa que começa pela web, sem Desktop. Um computador vinculado depois recebe estes dados. */
+export function startPremiumWeb(port,edition){
+  if(!['empreiteira','construtora'].includes(edition))fail('Escolha construtora ou empreiteira.');
+  server.ensureServer(port,crypto.randomUUID());
+  const info=core.syncMeta(port).info;
+  if(info.client)fail('Os dados desta empresa já vêm do Desktop.',409,'sync_owner');
+  if(!info.mode)core.setInfo(port,{mode:'bidirectional',edition,startedOnWeb:true});
+  return premiumSyncInfo(port);
+}
 const assertOwner=(port,client)=>{
   const info=core.syncMeta(port)?.info||{};
   // Um único Desktop sincroniza a empresa: dois computadores com bases diferentes misturariam os dados.

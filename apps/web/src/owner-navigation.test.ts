@@ -412,6 +412,22 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.getElementById('licenseResult')?.textContent).toContain('Licença atualizada')
   })
 
+  it('libera e desliga a versão web sem tocar na licença do Desktop',async()=>{
+    await mount();clickView('clients');
+    (document.querySelector('[data-company="c1"]') as HTMLButtonElement).click();
+    await vi.waitFor(()=>expect(document.getElementById('webAccessForm')).not.toBeNull());
+    const form=document.getElementById('webAccessForm') as HTMLFormElement,send=()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    expect(document.getElementById('webAccessState')?.textContent).toBe('Web não liberada');
+    const web=(enabled:boolean)=>({data:{company:{...companies[0],license:{...companies[0].license,webAccess:{enabled,expiresAt:null},webAccessEffective:enabled}}}});
+    client.put.mockResolvedValue(web(true));(form.elements.namedItem('webEnabled') as HTMLInputElement).checked=true;send();
+    await vi.waitFor(()=>expect(document.getElementById('webAccessState')?.textContent).toBe('Web liberada até o fim da licença'));
+    expect(client.put).toHaveBeenCalledWith('/api/owner/companies/c1/web-access',{enabled:true,expiresAt:null});
+    vi.spyOn(window,'confirm').mockReturnValue(true);client.put.mockResolvedValue(web(false));
+    (form.elements.namedItem('webEnabled') as HTMLInputElement).checked=false;send();
+    await vi.waitFor(()=>expect(client.put).toHaveBeenCalledWith('/api/owner/companies/c1/web-access',{enabled:false}));
+    expect(client.put).not.toHaveBeenCalledWith('/api/owner/companies/c1',expect.anything());
+  });
+
   it('manages a device independently without changing the company license',async()=>{
     await mount();
     clickView('clients');

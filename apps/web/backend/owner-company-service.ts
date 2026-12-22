@@ -1,6 +1,6 @@
 import { db, runtimeEnv } from '../cloudflare/sdk';
 import { createLicense, mutateLicense, mutateWebAccess, LicenseConflictError, chosenLicenseExpiry, LICENSE_MODULES, LICENSE_CHANNELS } from './license-service';
-import { normalizeWebAccess, effectiveWebAccess } from './web-premium-entitlement';
+import { normalizeWebAccess, companyWebAccess } from './web-premium-entitlement';
 import { enqueueLicenseDelivery } from './license-delivery';
 
 type Row=Record<string,any>&{id:string};
@@ -40,7 +40,7 @@ export function companyViews(companies:Row[],licenses:Row[],users:Row[],projects
     const companyProjects=projects.filter(project=>project.companyId===id).map(project=>({id:project.id,name:project.name}));
     const companyDevices=devices.filter(device=>device.companyId===id).map(device=>({id:device.id,name:device.name,email:device.email,status:device.status,lastSeenAt:device.lastSeenAt}));
     const passwordCreatedAt=credentials.find(item=>norm(item.email)===adminEmail)?.created_at||null;
-    return{id,name:company?.name||`Licença reservada — ${adminEmail||'sem e-mail'}`,adminEmail,reserved:!company,status:license?.status==='revoked'?'suspended':license?.expiresAt&&license.expiresAt<new Date().toISOString()?'expired':!license?.claimedBy?'pending':'active',license:license?{id:license.id,plan:license.plan,status:license.status,expiresAt:license.expiresAt,maxUsers:license.maxUsers,maxProjects:license.maxProjects,maxDevices:license.maxDevices,advancedServer:license.advancedServer===true,webAccess:license.webAccess||{enabled:false,expiresAt:null},webAccessEffective:effectiveWebAccess({status:license.status,companyId:license.companyId,expiresAt:license.expiresAt,webAccess:license.webAccess},id),claimed:!!license.claimedBy}:null,modules:license?.modules||[],channels:license?.channels||[],passwordCreatedAt,usersCount:companyUsers.length,projectsCount:companyProjects.length,devicesCount:companyDevices.length,users:companyUsers,projects:companyProjects,devices:companyDevices};
+    return{id,name:company?.name||`Licença reservada — ${adminEmail||'sem e-mail'}`,adminEmail,reserved:!company,status:license?.status==='revoked'?'suspended':license?.expiresAt&&license.expiresAt<new Date().toISOString()?'expired':!license?.claimedBy?'pending':'active',license:license?{id:license.id,plan:license.plan,status:license.status,expiresAt:license.expiresAt,maxUsers:license.maxUsers,maxProjects:license.maxProjects,maxDevices:license.maxDevices,advancedServer:license.advancedServer===true,webAccess:license.webAccess||{enabled:false,expiresAt:null},webAccessEffective:companyWebAccess(company as any,license as any,id),claimed:!!license.claimedBy}:null,modules:license?.modules||[],channels:license?.channels||[],passwordCreatedAt,usersCount:companyUsers.length,projectsCount:companyProjects.length,devicesCount:companyDevices.length,users:companyUsers,projects:companyProjects,devices:companyDevices};
   };
   return{companies:[...companies.filter(company=>!operationIds.has(company.id)).map(company=>view(company,licenses.find(license=>license.id===company.licenseId)||licenses.find(license=>license.companyId===company.id))),...licenses.filter(license=>!license.companyId&&!companies.some(company=>company.licenseId===license.id)&&norm(license.email)!==norm(ownerEmail)).map(license=>view(undefined,license))],operationCompanyIds:[...operationIds]};
 }
@@ -57,6 +57,7 @@ export async function createManagedCompany(input:Record<string,unknown>,actor:Ma
   const {name,email,modules,channels}=normalized;
   let expiresAt:string|undefined;
   try{expiresAt=chosenLicenseExpiry(input)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
+  let webAccess;try{webAccess=input.webAccess===undefined?undefined:normalizeWebAccess(input.webAccess)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
   if(!name||!/^\S+@\S+\.\S+$/.test(email)||!modules.length||!channels.length)throw new ManagedAdminError('Informe empresa, e-mail do admin, módulos e canais.',400);
   if(email===norm(runtimeEnv().OWNER_EMAIL)||norm(name)===norm(runtimeEnv().OWNER_COMPANY||'Obra na Mão'))throw new ManagedAdminError('Use uma empresa cliente e um administrador próprio.',409);
   const existing=await runtimeEnv().DB.prepare("SELECT id FROM kv_records WHERE (collection IN ('licenses','platform_accesses') AND lower(json_extract(record_json,'$.email'))=?) OR (collection='companies' AND lower(json_extract(record_json,'$.principalEmail'))=?) LIMIT 1").bind(email,email).first();
@@ -64,7 +65,7 @@ export async function createManagedCompany(input:Record<string,unknown>,actor:Ma
   const stamp=new Date().toISOString(),companyId=crypto.randomUUID().replace(/-/g,''),companyRecord={name,principalEmail:email,createdAt:stamp,createdBy:actor.userId,tenantVersion:1,attendanceTimesheetMode:'disabled'};
   const inserted=await runtimeEnv().DB.prepare("INSERT INTO kv_records(collection,id,record_json,created_at,updated_at) SELECT 'companies',?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM kv_records WHERE (collection IN ('licenses','platform_accesses') AND lower(json_extract(record_json,'$.email'))=?) OR (collection='companies' AND lower(json_extract(record_json,'$.principalEmail'))=?) )").bind(companyId,JSON.stringify(companyRecord),stamp,stamp,email,email).run();
   if(Number(inserted.meta?.changes||0)!==1)throw new ManagedAdminError('Este e-mail já foi reservado por outra criação.',409);
-  const license=await createLicense({email,companyId,modules,channels,status:'active',plan:normalized.plan,expiresAt,maxUsers:normalized.maxUsers,maxProjects:normalized.maxProjects,maxDevices:normalized.maxDevices,advancedServer:normalized.advancedServer},{source:'manual',userId:actor.userId,email:actor.email});
+  const license=await createLicense({email,companyId,modules,channels,status:'active',plan:normalized.plan,expiresAt,maxUsers:normalized.maxUsers,maxProjects:normalized.maxProjects,maxDevices:normalized.maxDevices,advancedServer:normalized.advancedServer,...(webAccess?.enabled?{webAccess}:{})},{source:'manual',userId:actor.userId,email:actor.email});
   await db.update('companies',[{id:companyId,record:{...companyRecord,licenseId:license.id,licensedModules:modules,licensedChannels:channels}}]);
   const company=(await managedCompanyInventory()).companies.find(item=>item.id===companyId);
   let delivery:unknown={status:'failed'};

@@ -1,8 +1,8 @@
 import { durableSqlitePort, initializeTenant } from '../../../packages/domain-core/sqlite-port.mjs';
 import { initializeOperationalSchema ,ensureOperationalSchema} from './premium-operational-schema.mjs';
 import { writePremiumBackup, restorePremiumBackupToEmpty ,listPremiumBackups,restorePremiumBackupOver} from './premium-backup.mjs';
-import { effectiveWebAccess } from '../backend/web-premium-entitlement';
-import {executePremiumSync,premiumSyncInfo,PremiumSyncError} from './premium-sync-service.mjs';
+import { companyWebAccess } from '../backend/web-premium-entitlement';
+import {executePremiumSync,premiumSyncInfo,startPremiumWeb,PremiumSyncError} from './premium-sync-service.mjs';
 import {isPremiumDocumentOperation,executePremiumDocumentOperation} from './premium-document-service.mjs';
 import {executePremiumOperation,PremiumOperationError} from './premium-operation-service.mjs';
 import {readPremiumData,PremiumReadError} from './premium-read-service.mjs';
@@ -18,7 +18,7 @@ async function currentlyAuthorized(env:Env,companyId:string){
   const company=row?JSON.parse(row.record_json):null;
   if(!company?.licenseId||company.licenseId==='owner')return false;
   const record=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(company.licenseId).first<{record_json:string}>();
-  return effectiveWebAccess(record?JSON.parse(record.record_json):null,companyId);
+  return companyWebAccess(company,record?{...JSON.parse(record.record_json),id:company.licenseId}:null,companyId);
 }
 /** Internal-only namespace. Only the authenticated Worker may obtain a stub. */
 export class PremiumTenant {
@@ -62,7 +62,7 @@ export class PremiumTenant {
   }
   async fetch(request:Request){
     const path=new URL(request.url).pathname;
-    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/data','/sync','/info','/backups','/restore'].includes(path))return json({error:'not_found'},404);
+    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/data','/sync','/info','/backups','/restore','/start-web'].includes(path))return json({error:'not_found'},404);
     const body=await request.json().catch(()=>null) as {companyId?:unknown;backupId?:unknown;input?:unknown;scope?:unknown}|null;
     if(!validCompany(body?.companyId))return json({error:'invalid_company'},400);
     const companyId=body.companyId;
@@ -90,6 +90,12 @@ export class PremiumTenant {
         if(!this.env.FILES||typeof body.backupId!=='string')return json({error:'Escolha uma cópia de segurança.'},400);
         try{return json(await restorePremiumBackupOver(this.port(),this.env.FILES,companyId,body.backupId))}
         catch(error){return json({error:error instanceof Error&&!/SQLITE|constraint/i.test(error.message)?error.message:'Não foi possível restaurar. Nada foi alterado.'},409)}
+      }
+      // Backup diário volta a rodar depois de uma licença reativada.
+      if(this.env.FILES&&await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+day);
+      if(path==='/start-web'){
+        try{return json(startPremiumWeb(this.port(),String((body as any).edition||'')))}
+        catch(error){if(error instanceof PremiumSyncError)return json({error:error.message,code:error.code},error.status);throw error}
       }
       if(path==='/info')return json(premiumSyncInfo(this.port()));
       if(path==='/sync'){
@@ -127,12 +133,12 @@ export async function provisionPremiumTenant(env:Env,companyId:string){
   if(!validCompany(companyId))return json({error:'invalid_company'},400);
   return premiumTenantOperation(env,companyId,'initialize');
 }
-export async function premiumTenantOperation(env:Env,companyId:string,operation:'initialize'|'backup'|'health'|'restore-check'|'info'|'backups'|'restore',backupId?:string){
+export async function premiumTenantOperation(env:Env,companyId:string,operation:'initialize'|'backup'|'health'|'restore-check'|'info'|'backups'|'restore'|'start-web',backupId?:string,edition?:string){
   if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.PREMIUM_TENANTS)return json({error:'premium_pilot_disabled'},503);
   if(!validCompany(companyId))return json({error:'invalid_company'},400);
   const name=operation==='restore-check'?'restore:'+companyId+':'+crypto.randomUUID():'company:'+companyId;
   const stub=env.PREMIUM_TENANTS.get(env.PREMIUM_TENANTS.idFromName(name));
-  return stub.fetch(new Request('https://premium.internal/'+operation,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({companyId,...(backupId===undefined?{}:{backupId})})}));
+  return stub.fetch(new Request('https://premium.internal/'+operation,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({companyId,...(backupId===undefined?{}:{backupId}),...(edition===undefined?{}:{edition})})}));
 }
 
 /** Sincronização do Desktop autenticado. As operações aceitas ficam no serviço de sincronização. */

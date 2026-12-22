@@ -1,5 +1,7 @@
 # Fundação Web premium — P0–P3
 
+> **Atualização de 22/12/2026.** A web é um recurso da licença. `WEB_PREMIUM_PILOT_ENABLED` fica `true` em produção e serve só como desligamento geral; quem decide é `webAccess` em cada licença, que nasce desligado. Liberação no painel do dono (`sistema.html#owner`: criação ou detalhe da empresa) ou na Central geral. Cliente com Desktop leva os dados pelo computador; cliente sem Desktop começa pela web. Trechos abaixo que dizem o contrário são históricos.
+
 ## Complemento de paridade RH — Etapas 1 e 2
 
 O workspace privado reutiliza também cadastro admissional, cargos/remuneração e biblioteca de modelos. O adaptador Web oferece anexação, OCR português empacotado e executado localmente, rascunhos cifrados no perfil do navegador, políticas por empresa/cargo e geração de modelos próprios HTML/PDF mapeado. DOCX nativo permanece exclusivo do Desktop para não prometer fidelidade de edição inexistente no navegador. A feature flag continua desligada por padrão; esta entrega não habilita produção, não migra clientes e não publica release.

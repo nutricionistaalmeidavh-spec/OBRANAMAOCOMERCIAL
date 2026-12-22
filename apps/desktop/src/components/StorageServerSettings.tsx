@@ -400,7 +400,7 @@ export default function StorageServerSettings({onMessage}:Props){
 
   return <>
     <Card className="setting-card setting-card-feature storage-setup-card">
-      {serverLicense.data?.webPremium.authorized&&<div className="setting-actions"><small>Web premium autorizada. A ativação operacional depende da migração e homologação. Seu armazenamento atual permanece inalterado.</small></div>}
+      {serverLicense.data?.webPremium.authorized&&<div className="setting-actions"><small>Versão web liberada na sua licença. Para começar, use “Levar os dados para a web” em Configurações.</small></div>}
       <DocumentRecoveryNotice active={isServerMode && modules.documents?.state==='central-active'}/>
       <div className="storage-setup-head">
         <div className="storage-setup-title"><span className="storage-setup-icon"><Server size={20}/></span><div><h3>Como sua empresa usa o Obra na Mão?</h3><p>Escolha o cenário de uso. O sistema cuida da configuração e mantém as opções técnicas separadas.</p></div></div>

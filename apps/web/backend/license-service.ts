@@ -56,14 +56,15 @@ export async function mutateLicense(id:string,mutator:(current:License)=>License
 
 /** Premium is a separate commercial mutation. Audit and compare-and-swap share one D1 transaction. */
 export async function mutateWebAccess(id:string,companyId:string,webAccess:WebAccess,actor:LicenseMutationActor,env?:LicenseEnv){
-  if(actor.source!=='manual'||actor.userId!=='general-panel')throw new Error('Autorização Web exclusiva da Central.')
+  const ownerEmail=norm(String((env||runtimeEnv() as any).OWNER_EMAIL||''))
+  if(actor.source!=='manual'||!(actor.userId==='general-panel'||(!!ownerEmail&&norm(actor.email||'')===ownerEmail)))throw new Error('Autorização Web exclusiva da Central.')
   const db=database(env),row=await db.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(id).first<{record_json:string}>()
   if(!row)throw new Error('Licença não encontrada.')
   const current={...parse(row.record_json),id} as License
-  if(current.companyId!==companyId)throw new LicenseConflictError()
+  if(current.companyId&&current.companyId!==companyId)throw new LicenseConflictError()
   const previousVersion=Math.max(0,Number(current.version||0)),nextVersion=previousVersion+1,stamp=now(),next={...current,webAccess,version:nextVersion,updatedAt:stamp},clean={...next} as Record<string,unknown>;delete clean.id
-  const guard="collection='licenses' AND id=? AND record_json=? AND json_extract(record_json,'$.companyId')=? AND EXISTS (SELECT 1 FROM kv_records c WHERE c.collection='companies' AND c.id=? AND json_extract(c.record_json,'$.licenseId')=?)"
-  const params=[id,row.record_json,companyId,companyId,id]
+  const guard="collection='licenses' AND id=? AND record_json=? AND COALESCE(json_extract(record_json,'$.companyId'),'')=? AND EXISTS (SELECT 1 FROM kv_records c WHERE c.collection='companies' AND c.id=? AND json_extract(c.record_json,'$.licenseId')=?)"
+  const params=[id,row.record_json,current.companyId||'',companyId,id]
   const details=JSON.stringify({companyId,previousWebAccess:current.webAccess||null,webAccess})
   const results=await db.batch([
     db.prepare("INSERT INTO license_audit(id,license_id,action,source,actor_user_id,actor_email,order_id,previous_version,next_version,details_json,created_at) SELECT ?,?,'web_access_updated','manual',?,?,NULL,?,?,?,? WHERE EXISTS (SELECT 1 FROM kv_records WHERE "+guard+")").bind(crypto.randomUUID().replace(/-/g,''),id,actor.userId,actor.email||null,previousVersion,nextVersion,details,stamp,...params),

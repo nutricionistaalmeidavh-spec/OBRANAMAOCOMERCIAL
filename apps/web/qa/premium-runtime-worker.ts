@@ -108,6 +108,9 @@ async function licenseCheck(env:any){
   const row=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id='license-company-a'").first();
   const audit=await env.DB.prepare("SELECT count(*) AS total FROM license_audit").first();
   if(!auditRejected||!actorRejected||JSON.parse(row.record_json).webAccess.enabled!==true||audit.total!==2)throw Error('Auditoria atômica não comprovada');
+  // Empresa C: vínculo antigo (licença sem companyId), liberada pelo dono no painel.
+  await env.DB.batch([env.DB.prepare("INSERT INTO kv_records VALUES('companies','company-c',?,?,?)").bind(JSON.stringify({licenseId:'license-company-c'}),stamp,stamp),env.DB.prepare("INSERT INTO kv_records VALUES('licenses','license-company-c',?,?,?)").bind(JSON.stringify(baseline),stamp,stamp)]);
+  await mutateWebAccess('license-company-c','company-c',{enabled:true,expiresAt:null},{source:'manual',userId:'dono',email:'dono@example.test'},{DB:env.DB,OWNER_EMAIL:'dono@example.test'} as any);
   return json({licenseAtomic:true});
 }
 export default {async fetch(request:Request,env:any){
@@ -120,14 +123,16 @@ export default {async fetch(request:Request,env:any){
     const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('browser-fixture'));
     return stub.fetch(new Request('https://qa.internal/browser',{method:'POST',body:JSON.stringify({companyId:'company-browser',input})}));
   }
+  const target=new URL(request.url).searchParams.get('company')==='c'?'company-c':'company-b';
+  if(path==='/start-web'){const ready=await premiumTenantOperation(env,'company-c','initialize');return ready.ok?premiumTenantOperation(env,'company-c','start-web',undefined,'construtora'):ready}
   if(path==='/sync-desktop'&&request.method==='POST'){
     const input=await request.json() as any;
-    if(input.op==='hello'){const ready=await premiumTenantOperation(env,'company-b','initialize');if(!ready.ok)return ready}
-    return premiumSyncOperation(env,'company-b',input);
+    if(input.op==='hello'){const ready=await premiumTenantOperation(env,target,'initialize');if(!ready.ok)return ready}
+    return premiumSyncOperation(env,target,input);
   }
   if(path==='/sync-web'&&request.method==='POST'){
     const actions=['view','create','edit','delete','approve'];
-    return premiumReadOperation(env,'company-b',await request.json(),{role:'admin',principal:true,actorId:'web:qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,actions]))});
+    return premiumReadOperation(env,target,await request.json(),{role:'admin',principal:true,actorId:'web:qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,actions]))});
   }
   if(path==='/license-check')try{return await licenseCheck(env)}catch(error){return json({error:String(error)},500)}
   if(path==='/revoke/company-a'){
