@@ -13,10 +13,10 @@ export function monthRows(competencia:string,saved:Row[]):Row[]{
  */
 export function fillFromSchedule(rows:Row[],point:Row,today:string,admissao?:string|null){
  const schedule={entrada:point.jornada_inicio,intervalo_saida:point.intervalo_inicio,intervalo_entrada:point.intervalo_fim,saida:point.jornada_fim};
- if(Object.values(schedule).some(value=>minutes(value)===null))throw Error('Complete a jornada prevista no cadastro do funcionário.');
+ if(invalidRow({...schedule,tipo:'trabalho'}))throw Error('Complete a jornada prevista no cadastro do funcionário.');
  let filled=0;
  const next=rows.map(row=>{
-  if(row.tipo||row.data>today||(admissao&&row.data<String(admissao).slice(0,10)))return row;
+  if(row.tipo||row.id||row.observacoes||timeFields.some(key=>row[key])||row.data>today||(admissao&&row.data<String(admissao).slice(0,10)))return row;
   filled++;const weekday=new Date(row.data+'T12:00:00').getDay();
   return weekday===0||weekday===6?{...row,tipo:weekday?'sabado':'domingo'}:{...row,tipo:'trabalho',...schedule,observacoes:SCHEDULE_NOTE};
  });
@@ -28,3 +28,22 @@ export function rowHours(row:Row){
  return a===null||b===null||c===null||d===null||b<a||c<b||d<c?0:(b-a+d-c)/60;
 }
 export const invalidRow=(row:Row)=>row.tipo==='trabalho'&&rowHours(row)===0;
+
+export const AUTO_NOTE='Horários sugeridos automaticamente — conferir';
+// Mesmo cálculo do TimeService do desktop, usando Web Crypto no navegador.
+export async function suggestMonth(rows:Row[],point:Row,employeeId:number,admission?:string){
+ const result=fillFromSchedule(rows,point,rows[rows.length-1]?.data||'',admission);
+ await Promise.all(result.rows.map(async(row,i)=>{
+  if(row===rows[i]||row.tipo!=='trabalho')return;
+  row.observacoes=AUTO_NOTE;
+  await Promise.all(timeFields.map(async(key,slot)=>{
+   const input=new TextEncoder().encode(employeeId+'|'+row.data+'|'+slot);
+   const byte=new Uint8Array(await crypto.subtle.digest('SHA-256',input))[slot];
+   const index=byte%14;
+   const delta=index<7?index-7:index-6;
+   const total=Math.max(0,Math.min(1439,minutes(row[key])!+(slot===2?Math.abs(delta):delta)));
+   row[key]=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+  }));
+ }));
+ return result;
+}
