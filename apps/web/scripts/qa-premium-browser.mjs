@@ -37,6 +37,8 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.PREMIUM_QA_CHROMIUM?{executablePath:process.env.PREMIUM_QA_CHROMIUM}:{})});
  const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',async r=>{if(r.status()>=400&&r.url().includes('/transport'))errors.push(r.status()+' '+r.request().postData()+' '+await r.text().catch(()=>''))});
  await page.goto(base+'/premium.html?project=qa-project');
+ await page.getByRole('button',{name:/Menu\s*Painel/}).or(page.locator('nav[aria-label="Módulos Web"] a.active',{hasText:'Painel'})).first().waitFor();
+ await page.goto(base+'/premium.html?project=qa-project&tela=/tarefas');
  await page.getByRole('heading',{name:'Tarefas e pendencias'}).waitFor();
  await page.getByLabel('Obra',{exact:true}).selectOption({label:'Residencial Primavera QA'});
  await page.getByText('Conferir tubulação QA',{exact:true}).waitFor();

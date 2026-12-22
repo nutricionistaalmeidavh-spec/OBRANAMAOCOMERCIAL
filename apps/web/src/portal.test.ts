@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const client = vi.hoisted(() => ({ get:vi.fn(), post:vi.fn(), isSignedIn:vi.fn(), getUser:vi.fn(), signIn:vi.fn(), signOut:vi.fn() }));
 vi.mock('./cloudflare-client', () => ({ api:{get:client.get,post:client.post},auth:client }));
-import { mountMhPortal } from './portal';
+import { mountMhPortal, renderProjectChoice, unifyPortalHome } from './portal';
 
 const bootstrap = (role:string) => ({
   role, needsClaim:false, company:{name:'Empresa teste'},project:{name:'Obra teste'},
@@ -58,6 +58,25 @@ describe('Commercial login and overview DOM flows', () => {
     expect(document.querySelector('[data-resource="universidade"]')).toBeNull();
     expect(document.body.textContent).not.toContain('Resumo da gestão');
     expect(client.get.mock.calls.map(call=>call[0])).toEqual(['/api/central/access','/api/bootstrap']);
+  });
+  it('com o sistema na web, junta tudo em um menu só e volta ao normal sem ele',()=>{
+    document.body.innerHTML='<main class="cp-dashboard"><section class="cp-welcome"><h1>Visão geral</h1></section><section id="portalModules"><h2>Seus módulos</h2></section></main>';
+    unifyPortalHome('p1',true);
+    expect(document.querySelector('main')?.classList.contains('is-web-home')).toBe(true);
+    expect(document.querySelector('#portalModules h2')?.textContent).toBe('Outros acessos');
+    unifyPortalHome('p1',false);
+    expect(document.querySelector('main')?.classList.contains('is-web-home')).toBe(false);
+    expect(document.querySelector('h1')?.textContent).toBe('Visão geral');
+  });
+  it('com o sistema na web, não pede obra no início: só a empresa; a obra é escolhida lá dentro',()=>{
+    const page=(web:boolean)=>{document.body.innerHTML=`<main class="cp-dashboard${web?' is-web-home':''}"><div id="portalProjectSwitch"></div></main>`};
+    const works=[{id:'p1',name:'Norte',company:'A',current:true},{id:'p2',name:'Sul',company:'A',current:false}],other={id:'p3',name:'Leste',company:'B',current:false};
+    page(true);renderProjectChoice(works);
+    expect(document.querySelector('#portalProjectSwitch select')).toBeNull();
+    page(true);renderProjectChoice([...works,other]);
+    expect([...document.querySelectorAll('#portalCompanySelect option')].map(node=>node.textContent)).toEqual(['A','B']);
+    page(false);renderProjectChoice(works);
+    expect([...document.querySelectorAll('#portalProjectSelect option')].map(node=>node.textContent)).toEqual(['Norte','Sul']);
   });
   it('shows real authorized aggregates and clears them immediately on logout', async () => {
     client.isSignedIn.mockReturnValue(true);
