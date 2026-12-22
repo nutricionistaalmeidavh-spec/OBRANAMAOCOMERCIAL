@@ -23,6 +23,8 @@ const server=createServer(async(req,res)=>{try{
   const response=await fetch(upstream+'/browser/'+suffix,{method:req.method,...(req.method==='GET'?{}:{body:Buffer.concat(chunks),headers:{'content-type':'application/json'}})});
   res.writeHead(response.status,{'content-type':'application/json','cache-control':'no-store'});res.end(Buffer.from(await response.arrayBuffer()));return;
  }
+ const portal={'GET /api/v1/web-premium/settings':{role:'admin',company:{name:'Construtora Horizonte QA'},project:{id:'qa-project',name:'Residencial Primavera QA'},employees:[{id:'e1',name:'Maria Silva QA'}],devices:[{id:'d1',name:'PC escritório QA',email:'admin@qa.local',status:'active'}]},'GET /api/v1/web-premium/health':{provisioned:true,backup:{lastSuccessAt:'2026-12-21T10:00:00.000Z'}},'POST /api/v1/web-premium/backup':{backup:{id:'qa'}},'GET /api/members':{members:[{id:'m1',email:'admin@qa.local',name:'Administradora QA',role:'admin',userId:'u1',status:'active',modules:['obra360','rh','finance'],channels:['mobile','desktop']}],companyAccess:{modules:['obra360','rh','finance'],channels:['mobile','desktop']},storageTopology:{mode:'local-single'}}}[req.method+' '+path];
+ if(portal){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(portal));return}
  const file=resolve(dist,'.'+decodeURIComponent(path));
  if(!file.startsWith(dist+sep)){res.writeHead(404);res.end();return}
  const body=await readFile(file);res.writeHead(200,{'content-type':types[extname(file)]||'application/octet-stream'});res.end(body);
@@ -78,6 +80,7 @@ try{
  const sheet=await saveDownload(page.getByRole('button',{name:'Excel',exact:true}));assert.match(sheet.name,/visao-geral-folha-.*xlsx$/);assert.equal(sheet.bytes.subarray(0,2).toString(),'PK');
  const payrollPdf=await saveDownload(page.getByRole('button',{name:'PDF',exact:true}));assert.equal(payrollPdf.bytes.subarray(0,5).toString(),'%PDF-');await shot('folha');
  await page.getByRole('link',{name:'Ponto',exact:true}).click();
+ await page.getByText('Registrado no celular — conferir').waitFor();await page.getByRole('button',{name:/^Lançar|^Conferir|^Aplicar/}).first().click();await page.getByText('Registrado no celular — conferir').waitFor({state:'detached'});
  await page.getByRole('button',{name:'Matriz mensal da equipe'}).click();
  await page.getByRole('heading',{name:'Matriz mensal de ponto e equipe'}).waitFor();
  const row=page.getByRole('row').filter({hasText:'Maria Silva QA'}).first();await row.waitFor();
@@ -91,13 +94,19 @@ try{
  const batch=await saveDownload(page.getByRole('button',{name:'Dar baixa e gerar'}));assert.match(batch.name,/^documentos-Maria.*pdf$/);assert.equal(batch.bytes.subarray(0,5).toString(),'%PDF-');
  await page.getByText(/^2 documento\(s\) de 1 funcionário/).waitFor();await shot('recibos');
  // A baixa não se repete: na segunda geração não há crédito pendente.
- await page.locator('.premium-tool-fields select').first().selectOption({label:'Maria Silva QA'});
+ await page.locator('.premium-tool-fields select').first().selectOption({label:'Maria Silva QA · Encanador QA'});
+ await page.getByRole('heading',{name:'Maria Silva QA'}).waitFor();
+ const fill=page.getByRole('button',{name:'Completar pela jornada prevista'});
+ if(await fill.isEnabled()){await fill.click();assert.ok(await page.locator('input[value="Jornada prevista"]').count()>0);await page.getByRole('button',{name:'Salvar ficha'}).click();await page.getByText('Ficha de ponto salva.').waitFor()}
+ await shot('ponto');
  await saveDownload(page.getByRole('button',{name:'Gerar deste funcionário'}));
  await page.getByRole('link',{name:'Documentos',exact:true}).click();
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
  await page.getByRole('cell',{name:/^Recibos de benefícios - /}).first().waitFor();await shot('documentos-rh');
  for(const [index,link] of (await page.locator('nav[aria-label="Módulos Web"] a').all()).entries()){await link.click();await page.waitForTimeout(250);await page.waitForFunction(()=>!/Carregando|Calculando|Preparando|Consultando|Buscando/.test(document.querySelector('.premium-content')?.innerText||''));await page.waitForTimeout(400);
   const text=await page.locator('.premium-content').innerText();assert.ok(text.trim().length>20,'tela vazia: '+index);assert.ok(!/is not a function|Cannot read|undefined is not|Algo saiu do esperado|Não foi possível carregar|HTTP \d{3}/.test(text),'falha na tela '+index+': '+text.slice(0,300));await page.screenshot({path:'qa-artifacts/premium-browser/tela-'+String(index).padStart(2,'0')+'.png'})}
+ await page.getByRole('link',{name:'Configurações',exact:true}).click();await page.getByText('Administradora QA').waitFor();await page.getByRole('button',{name:'Criar cópia agora'}).click();await page.getByText('Cópia de segurança criada.').waitFor();
+ await page.getByRole('button',{name:'Adicionar colaborador'}).click();await page.getByRole('option',{name:'Maria Silva QA'}).waitFor({state:'attached'});await page.keyboard.press('Escape');const cancel=page.getByRole('button',{name:'Cancelar'});if(await cancel.count())await cancel.first().click();await shot('configuracoes');
  await page.setViewportSize({width:390,height:844});await page.getByRole('link',{name:'Ponto',exact:true}).click();await page.getByRole('button',{name:/^Gerar de todos/}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth)<=391,'a página não pode rolar para os lados no celular');await shot('celular');
  assert.deepEqual(errors,[]);

@@ -55,6 +55,9 @@ export function createOfficeAdapters(client:PremiumContractClient,base:any,pickF
   const name=safeDownloadName('Locais da obra - '+work.nome+'.pdf');downloadBytes(await buildLocationsPdf({work,rows,counts,progress:heat?floorProgress(list as any):null}),name,'application/pdf');return {path:name};
  };
  return {folha:{exportOverview},ponto:{receiptPolicy,saveReceiptPolicy},sheets:{commit,p1Commit,loadNoteItems,p1Measurements:(query:any)=>client.request('GET','/api/v1/planning/measurement-map',{query}),p1TimeMatrix:(query:any)=>client.request('GET','/api/v1/rh/time/matrix',{query}),p1TimeCommit:sheet('rh/time/matrix')},locais:{exportPdf},online:{
+  fieldInbox:()=>client.request('GET','/api/v1/rh/field-inbox',{}),
+  applyFieldInbox:(id:number,funcionarioId?:number,overwrite=false)=>client.request('POST','/api/v1/rh/field-inbox/apply',{body:{id,funcionarioId,overwrite}}),
+  dismissFieldInbox:(id:number)=>client.request('POST','/api/v1/rh/field-inbox/dismiss',{body:{id}}),
   obra360Progress:progress,
   obra360History:(query:any)=>client.request('GET','/api/v1/field/obra360/history',{query}),
   saveObra360Progress:(body:any)=>client.request('POST','/api/v1/field/obra360/progress',{body})

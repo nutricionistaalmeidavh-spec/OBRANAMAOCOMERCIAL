@@ -25,10 +25,11 @@ export async function generateMonthly(client:PremiumContractClient,context:Month
  if(policy.receipts){const receipt=await buildReceiptPdf(context);if(receipt)await store(receipt,'Recibos de benefícios - '+point.competencia,'recibo_beneficios');else warnings.push('sem lançamentos de crédito para os benefícios selecionados')}
  return {files,warnings};
 }
-export function PremiumMonthlyPanel({client,people,employee,competencia}:{client:PremiumContractClient;people:Row[];employee:string;competencia:string}){
- const [busy,setBusy]=React.useState(''),[error,setError]=React.useState(''),[message,setMessage]=React.useState(''),[warnings,setWarnings]=React.useState<string[]>([]),[policyReady,setPolicyReady]=React.useState(false),[review,setReview]=React.useState<{ids:number[];pending:Pending[]}|null>(null),[date,setDate]=React.useState(today),[method,setMethod]=React.useState('');
+export function PremiumMonthlyPanel({client,people,employee,competencia,blocked=false}:{client:PremiumContractClient;people:Row[];employee:string;competencia:string;blocked?:boolean}){
+ const [busy,setBusy]=React.useState(''),[error,setError]=React.useState(''),[message,setMessage]=React.useState(''),[warnings,setWarnings]=React.useState<string[]>([]),[policyReady,setPolicyReady]=React.useState(false),[review,setReview]=React.useState<{ids:number[];pending:Pending[]}|null>(null),[pdf,setPdf]=React.useState(''),[date,setDate]=React.useState(today),[method,setMethod]=React.useState('');
  const policyState=React.useCallback((ready:boolean,saving:boolean)=>setPolicyReady(ready&&!saving),[]);
- React.useEffect(()=>{setReview(null);setMessage('');setWarnings([])},[employee,competencia]);
+ React.useEffect(()=>{setReview(null);setMessage('');setWarnings([]);setPdf('')},[employee,competencia]);
+ React.useEffect(()=>()=>{if(pdf)URL.revokeObjectURL(pdf)},[pdf]);
  const name=(id:number)=>people.find(row=>row.id===id)?.nome||'Funcionário';
  const guard=async(label:string,task:()=>Promise<void>)=>{setBusy(label);setError('');setMessage('');setWarnings([]);try{await task()}catch(e){setError((e as Error).message)}finally{setBusy('')}};
  const generate=async(ids:number[],notes:string[]=[])=>{
@@ -41,7 +42,8 @@ export function PremiumMonthlyPanel({client,people,employee,competencia}:{client
   }
   setWarnings(found);
   if(!files.length){setMessage('Nenhum documento gerado.');return}
-  downloadBytes(await mergePdfs(files),(ids.length===1?'documentos-'+safeDownloadName(name(ids[0])):'lote-rh')+'-'+competencia+'.pdf','application/pdf');
+  const merged=await mergePdfs(files);setPdf(URL.createObjectURL(new Blob([new Uint8Array(merged)],{type:'application/pdf'})));
+  downloadBytes(merged,(ids.length===1?'documentos-'+safeDownloadName(name(ids[0])):'lote-rh')+'-'+competencia+'.pdf','application/pdf');
   setMessage(files.length+' documento(s) de '+done+' funcionário(s) arquivado(s) em Documentos e baixado(s) em um único PDF para impressão.');
  };
  const start=(ids:number[])=>guard('Conferindo créditos…',async()=>{
@@ -60,8 +62,10 @@ export function PremiumMonthlyPanel({client,people,employee,competencia}:{client
  });
  return <section aria-label="Documentos do mês"><h2>Documentos do mês</h2><p>Ficha de ponto e recibos de benefícios. Ficam arquivados em Documentos e são baixados em um PDF para imprimir.</p>
  <ReceiptPolicySelection disabled={!!busy||!!review} onState={policyState}/>
- <button type="button" disabled={!!busy||!!review||!policyReady||!employee} onClick={()=>void start([Number(employee)])}>Gerar deste funcionário</button><button type="button" disabled={!!busy||!!review||!policyReady||!people.length} onClick={()=>void start(people.map(row=>row.id))}>Gerar de todos os ativos ({people.length})</button>
+ <button type="button" disabled={!!busy||!!review||!policyReady||!employee||blocked} onClick={()=>void start([Number(employee)])}>Gerar deste funcionário</button><button type="button" disabled={!!busy||!!review||!policyReady||!people.length||blocked} onClick={()=>void start(people.map(row=>row.id))}>Gerar de todos os ativos ({people.length})</button>
+ {blocked&&<p>Salve a ficha antes de gerar os documentos.</p>}
  {busy&&<p role="status">{busy}</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
+ {pdf&&<p><a href={pdf} target="_blank" rel="noreferrer">Abrir PDF para imprimir</a></p>}
  {warnings.length>0&&<details open><summary>{warnings.length} avisos</summary><ul>{warnings.map((text,i)=><li key={i}>{text}</li>)}</ul></details>}
  {review&&<form onSubmit={e=>{e.preventDefault();void finish(true)}}><h3>Créditos de benefícios pendentes: {brl(review.pending.flatMap(item=>item.credits).reduce((sum,row)=>sum+row.valor_centavos,0))}</h3><p>Dê baixa somente se já foram pagos. Também é possível gerar os PDFs e deixar os créditos pendentes.</p>
   {review.pending.map(item=><div key={item.id}><strong>{item.nome}</strong><ul>{item.credits.map(row=><li key={row.id}>{row.descricao}: {brl(row.valor_centavos)}</li>)}</ul></div>)}

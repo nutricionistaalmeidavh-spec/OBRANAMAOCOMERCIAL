@@ -66,6 +66,21 @@ describe('granular member governance API',()=>{
     expect((await body(read)).members.some((item:any)=>item.email==='foreman@test.local')).toBe(false);
   });
 
+  it('mostra na web só os computadores da empresa e mantém o vínculo feito no Desktop',async()=>{
+    const {user,data}=await bootstrap(),companyId=String(data.membership.companyId),projectId=String(data.membership.projectId);
+    const [mine]=await memory.db.add('devices',[{name:'PC escritório',companyId,email:user.email,status:'active'}]);
+    await memory.db.add('devices',[{name:'PC de outra empresa',companyId:'outra',status:'active'}]);
+    const settings=await body(await last(routes()['GET /api/v1/web-premium/settings'])({user,body:{},query:{},params:{}}));
+    expect(settings).toMatchObject({role:'admin',project:{id:projectId}});
+    expect(settings.devices.map((item:any)=>item.id)).toEqual([mine]);
+    const member={email:'worker@test.local',role:'employee',modules:['obra360'],channels:['mobile'],permissions:{core:['view']}};
+    const denied=await last(routes()['POST /api/members'])({user,body:{...member,employeeId:'77'},query:{},params:{}});
+    expect(denied.status).toBe(400);
+    await memory.db.add('members_'+projectId,[{...member,employeeId:'77',status:'active',companyId,projectId}]);
+    const kept=await last(routes()['POST /api/members'])({user,body:{...member,employeeId:'77'},query:{},params:{}});
+    expect(kept.status).toBe(200);
+  });
+
   it('protects canonical owner from demotion',async()=>{
     const {user}=await bootstrap();
     const response=await last(routes()['POST /api/members'])({user,body:{email:'owner@example.com',role:'foreman',modules:['obra360','rdo'],channels:['desktop','mobile'],permissions:{core:['view'],operation:['view']}},query:{},params:{}});

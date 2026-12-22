@@ -41,3 +41,7 @@ body.premium-renderer-body{min-width:0;min-height:100vh;margin:0;padding:0}
  .premium-tools{padding:14px}
  .premium-tool-fields label{width:100%}
 }
+.premium-time-table input[type="time"]{width:112px}
+.premium-time-table td{white-space:nowrap}
+.premium-time-table tr.non-workday td{background:#f5f7fb}
+.premium-tools a{color:var(--primary-dark);font-weight:650}

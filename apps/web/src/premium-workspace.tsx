@@ -9,6 +9,8 @@ import {PremiumDocuments} from './premium-documents';
 import {PremiumRegistryImport} from './premium-registry-import';
 import {PremiumUniversalImport} from './premium-universal-import';
 import {createRhAdapters} from './premium-rh-adapters';
+import {premiumPortal} from './premium-portal';
+import {PremiumSettingsPage} from './premium-settings-page';
 import {routeClassName} from '../../desktop/src/routes/registry';
 import {createOfficeAdapters} from './premium-office-adapters';
 import {PremiumTimePage} from './premium-time-page';
@@ -46,13 +48,13 @@ const screens=[
  {path:'/financeiro/fluxo-caixa',label:'Fluxo de caixa',page:React.lazy(()=>import('../../desktop/src/pages/CashFlowPage'))},
  {path:'/contratos',label:'Contratos',page:React.lazy(()=>import('../../desktop/src/pages/ContractsPage'))}
 ];
-const labels:Record<string,string>={...Object.fromEntries(screens.map(screen=>[screen.path,screen.label])),'/rh/ponto':'Ponto','/documentos':'Documentos','/importacao':'Importar cadastros','/importacao/universal':'Importador universal'};
+const labels:Record<string,string>={...Object.fromEntries(screens.map(screen=>[screen.path,screen.label])),'/rh/ponto':'Ponto','/documentos':'Documentos','/importacao':'Importar cadastros','/importacao/universal':'Importador universal','/configuracoes':'Configurações'};
 const menu:[string,string[]][]=[
  ['Geral',['/','/tarefas','/documentos']],
  ['Obras',['/obras','/orcamento','/planejamento','/frentes','/rdo','/medicoes','/contratos','/estoque','/compras']],
  ['Financeiro',['/financeiro','/financeiro/bancos','/financeiro/fluxo-caixa','/dre']],
  ['RH',['/rh/funcionarios','/rh/admissoes','/rh/remuneracao','/rh/modelos','/rh/ponto','/rh/folha']],
- ['Importação',['/importacao','/importacao/universal']]
+ ['Sistema',['/importacao','/importacao/universal','/configuracoes']]
 ];
 const WorkDetail=React.lazy(()=>import('../../desktop/src/pages/WorkDetailPage'));
 // As planilhas de cada tela abrem a importação já na área e na empresa corretas.
@@ -93,7 +95,7 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
  const importAttachment=async(data:any)=>{const selected=await pickFile();if(!selected)return null;const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)},selected)};
  const rh=createRhAdapters(client,base,listAll,pickFile,scopeKey);
  const office=createOfficeAdapters(client,base,pickFile);
- return {...base,...rh,folha:{...base.folha,...office.folha},ponto:{...base.ponto,...office.ponto},online:office.online,locais:{...base.locais,...office.locais},
+ return {...base,...rh,folha:{...base.folha,...office.folha},ponto:{...base.ponto,...office.ponto},online:{...premiumPortal(scopeKey).online,...office.online},locais:{...base.locais,...office.locais},
   obras:{...base.obras,overview:(id:number)=>centralWorkOverview({get:(table:string,record:number)=>client.get(table,record),list:listAll},moduleState,id)},
   product:{getEdition:async()=>{if(!['empreiteira','construtora'].includes(status.edition))throw Error('Edição não homologada.');return {edition:status.edition}}},
   importadorUniversal:{template},
@@ -107,6 +109,7 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.
 export function PremiumWorkspace({client,onClose,scopeKey}:{client:PremiumContractClient;onClose:()=>void;scopeKey:string}){
+ const portal=React.useMemo(()=>premiumPortal(scopeKey),[scopeKey]);
  const [writeEnabled,setWriteEnabled]=React.useState(true);
  const [ready,setReady]=React.useState(false),[error,setError]=React.useState('');
  React.useEffect(()=>{
@@ -122,5 +125,5 @@ export function PremiumWorkspace({client,onClose,scopeKey}:{client:PremiumContra
  },[client,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status">Validando ambiente operacional…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><div className="premium-layout"><nav aria-label="Módulos Web">{menu.map(([group,paths])=><div key={group} role="group" aria-label={group}><span>{group}</span>{paths.map(path=><NavLink key={path} end to={path}>{labels[path]}</NavLink>)}</div>)}</nav><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></WorkContextProvider></MemoryRouter></div>
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={['/tarefas']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><div className="premium-layout"><nav aria-label="Módulos Web">{menu.map(([group,paths])=><div key={group} role="group" aria-label={group}><span>{group}</span>{paths.map(path=><NavLink key={path} end to={path}>{labels[path]}</NavLink>)}</div>)}</nav><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></WorkContextProvider></MemoryRouter></div>
 }

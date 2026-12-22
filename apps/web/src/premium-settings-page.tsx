@@ -1,0 +1,35 @@
+import * as React from 'react';
+import {Cloud,DatabaseBackup,FolderOpen,HardHat,Monitor} from 'lucide-react';
+import {Button,Card,PageHeader} from '../../desktop/src/components/ui';
+import TeamAccessSettings from '../../desktop/src/components/TeamAccessSettings';
+import type {PremiumContractClient} from './premium-contract-client';
+import type {PremiumPortal} from './premium-portal';
+type Row=Record<string,any>;
+const moment=(value?:string|null)=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'ainda não ocorreu';
+function Group({title,description,children}:{title:string;description:string;children:React.ReactNode}){return <section className="settings-group"><div className="settings-group-heading"><div><h2>{title}</h2><p>{description}</p></div></div><div className="settings-group-grid">{children}</div></section>}
+export function PremiumSettingsPage({client,portal}:{client:PremiumContractClient;portal:PremiumPortal}){
+ const [status,setStatus]=React.useState<Row|null>(null),[info,setInfo]=React.useState<Row|null>(null),[backup,setBackup]=React.useState<Row|null>(null),[message,setMessage]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
+ const load=React.useCallback(async()=>{
+  const results=await Promise.allSettled([client.status().then(setStatus),portal.settings().then(setInfo),portal.health().then((data:Row)=>setBackup(data.backup||{}))]);
+  const failed=results.find(item=>item.status==='rejected') as PromiseRejectedResult|undefined;setError(failed?String(failed.reason?.message||failed.reason):'');
+ },[client,portal]);
+ React.useEffect(()=>{void load()},[load]);
+ const createBackup=async()=>{setBusy(true);setMessage('Criando cópia de segurança…');setError('');try{await portal.backup();await load();setMessage('Cópia de segurança criada.')}catch(e){setMessage('');setError((e as Error).message)}finally{setBusy(false)}};
+ const editing=status?.writeEnabled!==false;
+ return <>
+  <PageHeader title="Configurações" description="Dados, equipe, cópias de segurança e preferências da versão web."/>
+  {error&&<div className="error-box" role="alert">{error}</div>}{message&&<div className="success-box settings-feedback" role="status">{message}</div>}
+  <Group title="Dados e sincronização" description="Situação da cópia dos seus dados na web.">
+   <Card className="setting-card setting-card-wide"><Cloud size={21}/><div className="setting-card-copy"><h3>{info?.company?.name||'Empresa'}{info?.project?.name?' · '+info.project.name:''}</h3><p>{!status?'Consultando…':editing?'A web e o Desktop recebem e enviam alterações.':'A web está em consulta. As alterações continuam no Desktop.'}</p><p>Última sincronização: {moment(status?.lastSyncAt)}. Última conferência completa: {moment(status?.verifiedAt)}.</p></div><span className={'status '+(editing?'status-success':'')}>{editing?'Edição liberada':'Somente consulta'}</span><div className="setting-actions"><Button variant="secondary" onClick={()=>void load()}>Atualizar</Button></div></Card>
+  </Group>
+  <Group title="Equipe e acessos" description="O mesmo cadastro de colaboradores, permissões e computadores usado no Desktop."><TeamAccessSettings onMessage={text=>{setMessage(text)}}/></Group>
+  <Group title="Arquivos e proteção" description="Onde ficam os documentos e as cópias de segurança.">
+   <Card className="setting-card setting-card-compact"><DatabaseBackup size={21}/><div className="setting-card-copy"><h3>Cópia de segurança</h3><p>Automática, uma vez por dia. Última: {moment(backup?.lastSuccessAt)}.</p>{backup?.lastFailureAt&&(!backup.lastSuccessAt||backup.lastFailureAt>backup.lastSuccessAt)&&<p role="alert">A última tentativa falhou em {moment(backup.lastFailureAt)}. O sistema tenta de novo sozinho.</p>}</div><Button disabled={busy} onClick={()=>void createBackup()}>Criar cópia agora</Button></Card>
+   <Card className="setting-card setting-card-compact"><FolderOpen size={21}/><div className="setting-card-copy"><h3>Documentos</h3><p>Guardados na nuvem, separados por empresa e obra. Cada arquivo pode ter até 25 MB.</p></div></Card>
+  </Group>
+  <Group title="Preferências" description="Definições gerais do sistema.">
+   <Card className="setting-card setting-card-compact"><HardHat size={21}/><div className="setting-card-copy"><h3>Edição do produto</h3><p>{status?.edition==='empreiteira'?'Empreiteira: medições como receita e margem por etapa.':status?.edition==='construtora'?'Construtora: foco em custo, contratado, pago e saldo por etapa.':'Consultando…'}</p><p>Acompanha a edição escolhida no Desktop.</p></div></Card>
+   <Card className="setting-card setting-card-compact"><Monitor size={21}/><div className="setting-card-copy"><h3>Ajustes do computador</h3><p>Pasta de documentos, servidor da rede local, restauração do banco e atualização do aplicativo pertencem a cada computador e ficam nas Configurações do Desktop.</p></div></Card>
+  </Group>
+ </>;
+}

@@ -167,6 +167,19 @@ test('vínculos guardados em texto acompanham a troca de números', () => {
   assert.deepEqual(p.verify(), []); p.cloud.prepare("UPDATE folha_lancamentos SET valor_centavos=150").run(); p.sync()
   assert.equal(one(p.local, 'SELECT tipo t FROM folha_lancamentos').t, 'beneficio_' + benefit); assert.deepEqual(p.verify(), [])
 })
+test('registro do celular conferido na web volta conferido para o Desktop', () => {
+  const p = pair(), s = seed(p.local), b = run(p.local, "INSERT INTO empresas(razao_social) VALUES('Construtora B')")
+  run(p.cloud, "INSERT INTO empresas(id,razao_social) VALUES(900,'Só na web')")
+  run(p.cloud, "INSERT INTO funcionarios(empresa_id,nome,cpf) VALUES(900,'Outro','11122233344')")
+  const person = run(p.local, 'INSERT INTO funcionarios(empresa_id,cargo_id,nome,cpf) VALUES(?,?,?,?)', b, s.role, 'João', '99988877766')
+  run(p.local, "INSERT INTO field_inbox(remote_project_id,work_id,kind,remote_key,payload_json,payload_hash) VALUES('r',?,'attendance','2026-12-21:x',?,'h')", s.work, JSON.stringify({ date: '2026-12-21', status: 'present', funcionarioId: person }))
+  assert.deepEqual(p.sync().stuck, [])
+  const cloud = one(p.cloud, 'SELECT * FROM field_inbox'), cloudPerson = one(p.cloud, "SELECT id FROM funcionarios WHERE nome='João'").id
+  assert.equal(JSON.parse(cloud.payload_json).funcionarioId, cloudPerson); assert.notEqual(cloudPerson, person)
+  p.cloud.prepare("UPDATE field_inbox SET status='applied',local_table='ponto_marcacoes'").run(); p.sync()
+  const local = one(p.local, 'SELECT * FROM field_inbox')
+  assert.equal(local.status, 'applied'); assert.equal(JSON.parse(local.payload_json).funcionarioId, person)
+})
 test('regras do banco continuam ativas depois de sincronizar', () => {
   const p = pair(); seed(p.local); p.sync()
   const names = db => db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE type='trigger' AND name NOT LIKE 'tenant_sync_%'").get().n

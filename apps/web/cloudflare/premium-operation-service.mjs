@@ -74,7 +74,7 @@ post('rh/catalog/compensation-policy','rh','edit','compensation','save');
 for(const [path,fn,action] of [['import/preview','importPreview','view'],['import/commit','importCommit','edit'],['import/undo','importUndo','edit'],['overview','overview','view'],['employee','getEmployee','view'],['save-variable','saveVariable','edit'],['remove-variable','removeVariable','edit'],['confirm-receipt-credits','confirmReceiptCredits','approve'],['confirm','confirm','approve'],['pending','pending','view']])
   post('rh/payroll/'+path,'rh',action,'payroll',fn,{financialEffect:!['importPreview','overview','pending'].includes(fn),bodyKey:fn==='importUndo'?'importacao_id':fn==='removeVariable'?'id':fn==='pending'?'competencia':undefined,wrapOk:fn==='removeVariable'});
 read('rh/payroll/import/history','rh','payroll','importHistory',{queryLimit:true});
-for(const [path,fn,action] of [['get','get','view'],['auto-fill','autoFill','edit'],['save','save','edit'],['document-context','documentContext','view']])post('rh/time/'+path,'rh',action,'time',fn);
+for(const [path,fn,action] of [['get','get','view'],['save','save','edit'],['document-context','documentContext','view']])post('rh/time/'+path,'rh',action,'time',fn);
 for(const [path,domain] of [['planning/sheet','planning'],['operation/sheet','operation'],['finance/sheet','finance']])post(path,domain,'edit','sheet','commit');
 read('planning/measurement-map','planning','sheet','measurements');
 read('rh/time/matrix','rh','sheet','timeMatrix');
@@ -82,6 +82,9 @@ post('rh/time/matrix','rh','edit','sheet','timeCommit');
 read('field/obra360/progress','operation','obra360','progress',{queryId:'workId'});
 read('field/obra360/history','operation','obra360','history');
 post('field/obra360/progress','operation','edit','obra360','save');
+read('rh/field-inbox','rh','obra360','inbox');
+post('rh/field-inbox/apply','rh','edit','obra360','inboxApply');
+post('rh/field-inbox/dismiss','rh','edit','obra360','inboxDismiss');
 // Canonical, atomic registry import. No arbitrary table names or IDs from a spreadsheet.
 const registryImportFields={
  empresas:new Set(['razao_social','nome_fantasia','cnpj','telefone','email','endereco','observacoes']),
@@ -181,7 +184,10 @@ function batchService(repo,db){
 }
 function services(repo,db){
   const options={repository:repo};
-  return {finance:new FinanceService(options),planning:new PlanningService(options),field:new FieldService(options),procurement:new ProcurementService(options),contracts:new ContractsService(options),measurements:new MeasurementService(options),payroll:new PayrollService(options),time:new TimeService(options),compensation:new CompensationPolicyService(options),rdoCatalog:new FieldRdoCatalog(options),rdoMaterials:new RdoMaterialConsumption(options),bank:new BankFinanceService({db}),sheet:batchService(repo,db),obra360:(()=>{const inbox=new fieldInboxModule.FieldInbox({database:{db}});return {
+  return {finance:new FinanceService(options),planning:new PlanningService(options),field:new FieldService(options),procurement:new ProcurementService(options),contracts:new ContractsService(options),measurements:new MeasurementService(options),payroll:new PayrollService(options),time:new TimeService(options),compensation:new CompensationPolicyService(options),rdoCatalog:new FieldRdoCatalog(options),rdoMaterials:new RdoMaterialConsumption(options),bank:new BankFinanceService({db}),sheet:batchService(repo,db),obra360:(()=>{const inbox=new fieldInboxModule.FieldInbox({database:{db,get:(table,id)=>repo.get(table,id),save:(table,data)=>repo.save(table,data)}}),pendingRow=id=>{const row=inbox.get(pos(id));if(!row||row.status!=='pending')throw Error('Registro do celular não encontrado ou já conferido.');return row};return {
+    inbox:()=>({items:db.prepare("SELECT id,kind,work_id,message,payload_json FROM field_inbox WHERE status='pending' ORDER BY kind,created_at LIMIT 300").all().map(row=>({id:row.id,kind:row.kind,workId:row.work_id,message:row.message,...JSON.parse(row.payload_json)})),issue:null}),
+    inboxApply:body=>{const row=pendingRow(body.id);return inbox.applyItem({id:row.id,funcionarioId:body.funcionarioId,overwrite:body.overwrite===true,workIds:[row.work_id]},new TimeService(options))},
+    inboxDismiss:body=>{inbox.mark(pendingRow(body.id).id,'dismissed');return {ok:true}},
     progress:id=>inbox.progressList(id),
     history:query=>inbox.historyList({workId:pos(query.workId),nivel:query.nivel===undefined?undefined:Number(query.nivel),date:query.date,limit:query.limit}),
     save:body=>inbox.progressSave(body)

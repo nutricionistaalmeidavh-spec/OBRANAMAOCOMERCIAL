@@ -28,7 +28,7 @@ const TABLES = Object.freeze([
   'nota_recebida_recebimentos', 'nota_recebida_estornos', 'nota_recebida_estorno_movimentos',
   'contas_bancarias', 'conta_previsao_bancaria', 'extrato_importacoes', 'transacoes_bancarias', 'reconciliacao_lotes', 'reconciliacao_alocacoes',
   'pagamentos_conta', 'finance_bank_manual_balances', 'finance_bank_period_closures', 'finance_bank_period_events', 'finance_bank_forecast_snapshots',
-  'obra360_andamento', 'obra360_historico'
+  'obra360_andamento', 'obra360_historico', 'field_inbox'
 ])
 const ORDER = new Map(TABLES.map((name, index) => [name, index]))
 // Gerais no Desktop e por empresa na nuvem: um registro local vira um por empresa.
@@ -37,12 +37,14 @@ const SPLIT = new Set(['cargos', 'beneficios', 'epis', 'cargo_beneficios'])
 const SOFT = Object.freeze({
   contas: { solicitacao_compra_id: 'solicitacoes_compra', pedido_compra_id: 'pedidos_compra', contrato_id: 'contratos_obra', medicao_id: 'medicoes' },
   folha_lancamentos: { importacao_linha_id: 'importacao_linhas' },
-  empresa_documentos_admissionais: { modelo_id: 'modelos_documento_rh' }
+  empresa_documentos_admissionais: { modelo_id: 'modelos_documento_rh' },
+  field_inbox: { work_id: 'obras' }
 })
 // Vínculos cujo destino depende de outra coluna do próprio registro.
 const POLYMORPHIC = Object.freeze({
   contas: { type: 'origem_tipo', id: 'origem_id', targets: { nota_recebida: 'notas_recebidas', medicao: 'medicoes', folha: 'folhas_pagamento', folha_pagamento: 'folhas_pagamento', pedido_compra: 'pedidos_compra', contrato: 'contratos_obra', importacao_2026: 'importacoes', payroll_import_line: 'importacao_linhas', importacao_universal: 'importacoes' } },
   tarefas_obra: { type: 'origem_tipo', id: 'origem_id', targets: { rdo: 'rdos', rdo_ocorrencia: 'rdo_ocorrencias', medicao: 'medicoes' } },
+  field_inbox: { type: 'local_table', id: 'local_id', targets: 'same' },
   importacao_linhas: { type: 'entidade_tipo', id: 'entidade_id', targets: 'same' }
 })
 // Vínculos guardados dentro de texto. `each(valor, troca)` devolve o texto com os IDs trocados.
@@ -52,6 +54,10 @@ const TEXT_REFS = Object.freeze({
   folha_lancamentos: { tipo: [swap('beneficio_', 'beneficios')] },
   obra360_andamento: { servico: [swap('etapa:', 'etapas_obra')] },
   obra360_historico: { servico: [swap('etapa:', 'etapas_obra')] },
+  field_inbox: { payload_json: [
+    { target: 'funcionarios', each: (value, change) => json(value, data => Number(data.funcionarioId) ? { ...data, funcionarioId: change(Number(data.funcionarioId)) } : data) },
+    { target: 'locais_obra', each: (value, change) => json(value, data => Number(data.placeId) ? { ...data, placeId: change(Number(data.placeId)) } : data) }
+  ] },
   empresas: { politica_recibos: [{ target: 'beneficios', self: true, each: (value, change) => String(value).trim().startsWith('{') ? json(value, data => Array.isArray(data.benefitIds) ? { ...data, benefitIds: data.benefitIds.map(change) } : data) : value }] },
   empresa_documentos_admissionais: { configuracao_json: [
     { target: 'cargos', each: (value, change) => json(value, data => data.modelos_por_cargo ? { ...data, modelos_por_cargo: Object.fromEntries(Object.entries(data.modelos_por_cargo).map(([role, model]) => [/^\d+$/.test(role) ? String(change(Number(role))) : role, model])) } : data) },

@@ -51,7 +51,7 @@ export function createPremiumRendererBridge(client:PremiumContractClient){
     catalogo:{saveCompensationPolicy:client.saveCompensationPolicy.bind(client)},
     folha:{overview:client.payrollOverview.bind(client),employee:client.payrollEmployee.bind(client),saveVariable:client.payrollSaveVariable.bind(client),removeVariable:client.payrollRemoveVariable.bind(client),confirm:client.payrollConfirm.bind(client),pending:client.payrollPending.bind(client)},
     importacaoFolha:{preview:client.payrollImportPreview.bind(client),commit:client.payrollImportCommit.bind(client),history:client.payrollImportHistory.bind(client),undo:client.payrollImportUndo.bind(client)},
-    ponto:{get:client.timeGet.bind(client),autoFill:client.timeAutoFill.bind(client),save:client.timeSave.bind(client),documentContext:client.timeDocumentContext.bind(client)},
+    ponto:{get:client.timeGet.bind(client),save:client.timeSave.bind(client),documentContext:client.timeDocumentContext.bind(client)},
     arquivos:entity('arquivos'),fontes:entity('fontes_documentais'),
     documentos:{...entity('documentos'),upload:client.uploadDocument.bind(client),pendingFiles:client.pendingDocumentFiles.bind(client),recover:client.recoverDocumentFile.bind(client),download:client.downloadFile.bind(client),delete:(data:{id:number;deletePhysical?:boolean})=>client.deleteDocument(data.id,{deletePhysical:data.deletePhysical})}
   };
