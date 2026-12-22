@@ -115,6 +115,19 @@ class ProcurementSourceService {
     if(state==='central-active')return this.lanClient.receivedNotesReport(filters)
     return this.blocked()
   }
+  /** Operações novas: um servidor da empresa ainda não atualizado responde 404 ou 405. */
+  async notesOperation(local,remote) {
+    const state=this.state()
+    if(state==='local'||state==='migration-required')return local(this.notes)
+    if(state!=='central-active')return this.blocked()
+    try{return await remote(this.lanClient)}
+    catch(error){if(/respondeu HTTP 40[45]\.$/.test(String(error?.message)))throw new Error('Atualize o Obra na Mão Server para usar esta função.');throw error}
+  }
+  async workCosts(filters) { return this.notesOperation(notes=>notes.costs(filters),client=>client.workCosts(filters)) }
+  async unclassifiedAccounts(filters) { return this.notesOperation(notes=>notes.unclassified(filters),client=>client.unclassifiedAccounts(filters)) }
+  async classifyAccounts(payload) { return this.notesOperation(notes=>notes.classify(payload),client=>client.classifyAccounts(payload)) }
+  async updateReceivedNote(id,payload) { return this.notesOperation(notes=>notes.update(id,payload),client=>client.receivedNotesUpdate(id,payload)) }
+  async receivedNoteHistory(id) { return this.notesOperation(notes=>notes.history(id),client=>client.receivedNotesHistory(id)) }
   async createReceivedNote(payload) {
     const state=this.state()
     if (state==='local'||state==='migration-required') return this.notes.create(payload)

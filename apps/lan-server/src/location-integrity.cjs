@@ -33,6 +33,18 @@ function validateLocationWrite(db, table, get, current = null) {
     }
     return
   }
+  if (table === 'contas') {
+    // Etapa e subetapa da conta seguem a obra dela. Contas antigas só são conferidas quando esse vínculo muda.
+    const same = key => Number(get(key) || 0) === Number(current?.[key] || 0)
+    if (blank(get('frente_id')) && blank(get('subfrente_id'))) return
+    if (current && ['obra_id', 'frente_id', 'subfrente_id'].every(same)) return
+    const stage = blank(get('frente_id')) ? null : db.prepare('SELECT obra_id,deleted_at FROM frentes_obra WHERE id=?').get(Number(get('frente_id')))
+    if (!stage || stage.deleted_at || Number(stage.obra_id) !== Number(get('obra_id'))) throw new Error('A etapa deve pertencer à mesma obra da conta.')
+    if (blank(get('subfrente_id'))) return
+    const substage = db.prepare('SELECT frente_id,deleted_at FROM subfrentes_obra WHERE id=?').get(Number(get('subfrente_id')))
+    if (!substage || substage.deleted_at || Number(substage.frente_id) !== Number(get('frente_id'))) throw new Error('A subetapa deve pertencer à etapa selecionada.')
+    return
+  }
   if (table === 'tarefas_obra' && hasColumn(db, 'tarefas_obra', 'local_id')) {
     requireWorkLocation(db, get('local_id'), get('obra_id'))
     return

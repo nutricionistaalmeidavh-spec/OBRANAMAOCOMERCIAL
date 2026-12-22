@@ -1,7 +1,7 @@
 // Domain service shared by the Desktop SQLite and self-hosted LAN SQLite.
 // Received documents are archived and classified; this service never issues
 // invoices, creates payable accounts or moves stock.
-function createReceivedNotesService(db) {
+function createReceivedNotesService(db, { audit = () => {} } = {}) {
   if (!db || typeof db.prepare !== 'function' || typeof db.exec !== 'function') throw new Error('Banco de notas indisponível.')
 
   const positiveId = (value, label) => {
@@ -36,14 +36,22 @@ function createReceivedNotesService(db) {
     if (Number(found.obra_id)!==workId) throw new Error(label+' deve pertencer à mesma obra.')
     return found
   }
+  // Versões anteriores da nota, da mais nova para a mais antiga. `total` continua contando as que saíram por espaço.
+  const revisions = value => {
+    try { const data=JSON.parse(value||'null'); if (Array.isArray(data?.versoes)&&Number.isSafeInteger(data.total)) return data } catch {}
+    return { total:0,versoes:[] }
+  }
+  const editable = nota => !nota.chave_acesso&&nota.status_integracao==='documental'
   const read = id => {
     const nota=db.prepare('SELECT * FROM notas_recebidas WHERE id=? AND deleted_at IS NULL').get(positiveId(id,'Nota'))
     if (!nota) throw new Error('Nota recebida não encontrada.')
-    return { ...nota, itens:db.prepare('SELECT * FROM nota_recebida_itens WHERE nota_id=? ORDER BY id').all(nota.id) }
+    const { revisoes_json, ...fields }=nota
+    return { ...fields, revision:revisions(revisoes_json).total+1, editavel:editable(nota), itens:db.prepare('SELECT * FROM nota_recebida_itens WHERE nota_id=? ORDER BY id').all(nota.id) }
   }
   const list = obraId => {
     const id=positiveId(obraId,'Obra')
     return db.prepare('SELECT n.*,f.nome AS fornecedor_nome,(SELECT COUNT(*) FROM nota_recebida_itens i WHERE i.nota_id=n.id) AS quantidade_itens FROM notas_recebidas n JOIN fornecedores f ON f.id=n.fornecedor_id WHERE n.deleted_at IS NULL AND (n.obra_id=? OR EXISTS(SELECT 1 FROM nota_recebida_itens i WHERE i.nota_id=n.id AND i.obra_id=?)) ORDER BY n.emissao DESC,n.id DESC').all(id,id)
+      .map(({ revisoes_json, ...nota }) => ({ ...nota, revisoes:revisions(revisoes_json).total, editavel:editable(nota) }))
   }
   const summary = obraId => {
     const id=positiveId(obraId,'Obra')
@@ -236,7 +244,7 @@ function createReceivedNotesService(db) {
     }
   }
 
-  const create = payload => {
+  const validate = payload => {
     const work=row('obras',payload?.obra_id,'Obra')
     const obraId=Number(work.id)
     const companyId=positiveId(payload?.empresa_id,'Empresa')
@@ -287,6 +295,10 @@ function createReceivedNotesService(db) {
     const sum=items.reduce((total,item)=>total+item.valor_total_centavos,0)
     if (!Number.isSafeInteger(sum)||sum<=0) throw new Error('O valor total da nota deve ser maior que zero.')
     if (payload.valor_total_centavos!==undefined&&payload.valor_total_centavos!==null&&cents(payload.valor_total_centavos,'Valor total')!==sum) throw new Error('O total da nota diverge da soma de seus itens.')
+    return { obraId,companyId,supplierId,number,serie,emissao,dataRecebimento,requestId,pedidoId,contaId,items,sum }
+  }
+  const create = payload => {
+    const { obraId,companyId,supplierId,number,serie,emissao,dataRecebimento,requestId,pedidoId,contaId,items,sum }=validate(payload)
     if (requestId) {
       const replay=db.prepare('SELECT id,empresa_id,obra_id,fornecedor_id,numero,serie,valor_total_centavos FROM notas_recebidas WHERE request_id=?').get(requestId)
       if (replay) {
@@ -310,6 +322,141 @@ function createReceivedNotesService(db) {
       throw error
     }
   }
+  const history = noteId => {
+    const nota=db.prepare('SELECT revisoes_json FROM notas_recebidas WHERE id=? AND deleted_at IS NULL').get(positiveId(noteId,'Nota'))
+    if (!nota) throw new Error('Nota recebida não encontrada.')
+    return revisions(nota.revisoes_json).versoes
+  }
+  /** Corrige uma nota só documental. A versão anterior fica guardada; contas e estoque não mudam. */
+  const update = (noteId,payload) => {
+    const id=positiveId(noteId,'Nota')
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const before=read(id)
+      if (!before.editavel) throw new Error('Nota integrada ao estoque e às contas: use Recebimentos e estorno.')
+      if (Number(payload?.revision)!==before.revision) throw new Error('Esta nota foi alterada em outro lugar. Feche e abra de novo antes de editar.')
+      if (Number(payload.obra_id)!==Number(before.obra_id)||Number(payload.empresa_id)!==Number(before.empresa_id)) throw new Error('A obra e a empresa da nota não podem ser trocadas.')
+      const next=validate(payload)
+      if (db.prepare('SELECT id FROM notas_recebidas WHERE empresa_id=? AND fornecedor_id=? AND numero=? AND serie=? AND id!=? AND deleted_at IS NULL').get(next.companyId,next.supplierId,next.number,next.serie,id)) throw new Error('Já existe outra nota deste fornecedor com o mesmo número e série.')
+      const known=new Set(before.itens.map(item=>Number(item.id)))
+      const ids=payload.itens.map(item=>optionalId(item.id,'Item'))
+      if (ids.some(item=>item&&!known.has(item))||new Set(ids.filter(Boolean)).size!==ids.filter(Boolean).length) throw new Error('Os itens da nota mudaram. Feche e abra de novo antes de editar.')
+      const stored=revisions(db.prepare('SELECT revisoes_json FROM notas_recebidas WHERE id=?').get(id).revisoes_json)
+      const name=(table,key)=>key?db.prepare('SELECT nome FROM '+table+' WHERE id=?').get(key)?.nome||null:null
+      // Nomes, e não números: na sincronização, o mesmo cadastro pode ter outro número no outro lado.
+      const versoes=[{ revision:before.revision,em:new Date().toISOString(),fornecedor:name('fornecedores',before.fornecedor_id),numero:before.numero,serie:before.serie,emissao:before.emissao,data_recebimento:before.data_recebimento,valor_total_centavos:before.valor_total_centavos,observacoes:before.observacoes,
+        itens:before.itens.map(item=>({ descricao:item.descricao,quantidade:item.quantidade,unidade:item.unidade,valor_unitario_centavos:item.valor_unitario_centavos,valor_total_centavos:item.valor_total_centavos,etapa:name('frentes_obra',item.frente_id),subetapa:name('subfrentes_obra',item.subfrente_id) })) },...stored.versoes]
+      while (versoes.length>1&&JSON.stringify(versoes).length>400000) versoes.pop()
+      db.prepare('UPDATE notas_recebidas SET fornecedor_id=?,numero=?,serie=?,emissao=?,data_recebimento=?,valor_total_centavos=?,pedido_compra_id=?,conta_id=?,observacoes=?,revisoes_json=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
+        .run(next.supplierId,next.number,next.serie,next.emissao,next.dataRecebimento,next.sum,next.pedidoId,next.contaId,String(payload.observacoes||'').trim().slice(0,2000)||null,JSON.stringify({ total:stored.total+1,versoes }),id)
+      for (const item of known) if (!ids.includes(item)) db.prepare('DELETE FROM nota_recebida_itens WHERE id=?').run(item)
+      next.items.forEach((item,index)=>{
+        const values=[item.frente_id,item.subfrente_id,item.pedido_item_id,item.descricao,item.unidade,item.quantidade,item.valor_unitario_centavos,item.valor_total_centavos]
+        if (ids[index]) db.prepare('UPDATE nota_recebida_itens SET frente_id=?,subfrente_id=?,pedido_item_id=?,descricao=?,unidade=?,quantidade=?,valor_unitario_centavos=?,valor_total_centavos=? WHERE id=?').run(...values,ids[index])
+        else db.prepare('INSERT INTO nota_recebida_itens(frente_id,subfrente_id,pedido_item_id,descricao,unidade,quantidade,valor_unitario_centavos,valor_total_centavos,nota_id) VALUES(?,?,?,?,?,?,?,?,?)').run(...values,id)
+      })
+      audit('notas_recebidas',id,'atualizar',{ numero:next.number,valor_total_centavos:next.sum })
+      db.exec('COMMIT')
+      return read(id)
+    } catch(error) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw error
+    }
+  }
+
+  // Conta de compra integrada já tem o custo dividido pela nota fiscal; reclassificar por aqui criaria uma segunda verdade.
+  const openAccount="c.tipo='pagar' AND c.deleted_at IS NULL AND COALESCE(c.status,'')!='cancelado' AND NOT EXISTS(SELECT 1 FROM nota_recebida_contas l WHERE l.conta_id=c.id)"
+  /**
+   * Custo registrado da obra por etapa: contas a pagar + notas documentais, sem somar a mesma compra duas vezes.
+   * A nota ligada a uma conta detalha o valor dela; só a diferença continua na etapa da conta.
+   */
+  const costs = (filters={}) => {
+    const obraId=positiveId(filters.obra_id,'Obra')
+    row('obras',obraId,'Obra')
+    const groups=new Map()
+    const group=(front,sub)=>{
+      const key=(front??'')+':'+(sub??'')
+      if (!groups.has(key)) groups.set(key,{ frente_id:front??null,subfrente_id:sub??null,
+        etapa_nome:front?db.prepare('SELECT nome FROM frentes_obra WHERE id=?').get(front)?.nome||'Sem etapa':'Sem etapa',
+        subetapa_nome:sub?db.prepare('SELECT nome FROM subfrentes_obra WHERE id=?').get(sub)?.nome||'Sem subetapa':'Sem subetapa',
+        custo_centavos:0,contas_centavos:0,notas_centavos:0,orcamento_centavos:null })
+      return groups.get(key)
+    }
+    const accounts=db.prepare("SELECT id,frente_id,subfrente_id,valor_centavos FROM v_financeiro_apropriacoes WHERE obra_id=? AND tipo='pagar' AND deleted_at IS NULL AND COALESCE(status,'')!='cancelado'").all(obraId)
+    const active=new Set(accounts.map(account=>Number(account.id)))
+    const lines=db.prepare("SELECT n.id AS nota_id,n.conta_id,i.frente_id,i.subfrente_id,SUM(i.valor_total_centavos) AS valor FROM nota_recebida_itens i JOIN notas_recebidas n ON n.id=i.nota_id WHERE n.obra_id=? AND n.deleted_at IS NULL AND n.status_integracao='documental' GROUP BY n.id,i.frente_id,i.subfrente_id").all(obraId)
+    const covered=new Map(),loose=new Map()
+    for (const line of lines) {
+      const value=Number(line.valor),account=Number(line.conta_id||0)
+      if (active.has(account)) covered.set(account,(covered.get(account)||0)+value)
+      else loose.set(line.nota_id,(loose.get(line.nota_id)||0)+value)
+      const target=group(line.frente_id,line.subfrente_id)
+      target.notas_centavos+=value; target.custo_centavos+=value
+    }
+    const totals=new Map(),pending=new Map(covered)
+    for (const account of accounts) {
+      const id=Number(account.id),value=Number(account.valor_centavos),documented=Math.min(value,pending.get(id)||0),rest=value-documented
+      totals.set(id,(totals.get(id)||0)+value)
+      if (documented) pending.set(id,pending.get(id)-documented)
+      if (!rest) continue
+      const target=group(account.frente_id,account.subfrente_id)
+      target.contas_centavos+=rest; target.custo_centavos+=rest
+    }
+    const divergences=[...covered].filter(([id,value])=>totals.get(id)!==value).map(([id,value])=>({ conta_id:id,conta_centavos:totals.get(id),notas_centavos:value }))
+    for (const budget of db.prepare('SELECT frente_id,subfrente_id,SUM(CAST(ROUND(quantidade*valor_unitario_centavos,0) AS INTEGER)) AS valor FROM itens_orcamentarios WHERE obra_id=? AND deleted_at IS NULL GROUP BY frente_id,subfrente_id').all(obraId)) group(budget.frente_id,budget.subfrente_id).orcamento_centavos=Number(budget.valor)
+    const byName=(a,b)=>(a.frente_id===null)-(b.frente_id===null)||a.etapa_nome.localeCompare(b.etapa_nome,'pt-BR')||(a.subfrente_id===null)-(b.subfrente_id===null)||a.subetapa_nome.localeCompare(b.subetapa_nome,'pt-BR')
+    const subetapas=[...groups.values()].sort(byName)
+    const stages=new Map()
+    for (const item of subetapas) {
+      const key=item.frente_id??0
+      if (!stages.has(key)) stages.set(key,{ frente_id:item.frente_id,nome:item.etapa_nome,custo_centavos:0,contas_centavos:0,notas_centavos:0,orcamento_centavos:null })
+      const stage=stages.get(key)
+      for (const field of ['custo_centavos','contas_centavos','notas_centavos']) stage[field]+=item[field]
+      if (item.orcamento_centavos!==null) stage.orcamento_centavos=(stage.orcamento_centavos||0)+item.orcamento_centavos
+    }
+    const etapas=[...stages.values()].map(item=>({ ...item,desvio_centavos:item.orcamento_centavos===null?null:item.custo_centavos-item.orcamento_centavos }))
+    const sum=(rows,field)=>rows.reduce((total,item)=>total+Number(item[field]||0),0)
+    const custo=sum(etapas,'custo_centavos'),orcamento=sum(etapas,'orcamento_centavos')
+    const semEtapa=db.prepare('SELECT COUNT(*) AS quantidade,COALESCE(SUM(c.valor_centavos),0) AS valor FROM contas c WHERE c.obra_id=? AND c.frente_id IS NULL AND '+openAccount).get(obraId)
+    return { obra_id:obraId,etapas,subetapas,divergencias:divergences,
+      totais:{ custo_centavos:custo,orcamento_centavos:orcamento,desvio_centavos:custo-orcamento,contas_centavos:sum(etapas,'contas_centavos'),notas_centavos:sum(etapas,'notas_centavos'),
+        contas_sem_etapa:Number(semEtapa.quantidade),contas_sem_etapa_centavos:Number(semEtapa.valor),notas_sem_conta:loose.size,notas_sem_conta_centavos:[...loose.values()].reduce((a,b)=>a+b,0) } }
+  }
+  const unclassified = (filters={}) => {
+    const obraId=positiveId(filters.obra_id,'Obra')
+    row('obras',obraId,'Obra')
+    const limit=filters.limit===undefined?50:Number(filters.limit),offset=filters.offset===undefined?0:Number(filters.offset)
+    if (!Number.isSafeInteger(limit)||limit<1||limit>100||!Number.isSafeInteger(offset)||offset<0||offset>1000000) throw new Error('Paginação inválida.')
+    const where=' FROM contas c WHERE c.obra_id=? AND c.frente_id IS NULL AND '+openAccount
+    return { total:Number(db.prepare('SELECT COUNT(*) AS total'+where).get(obraId).total),limit,offset,
+      itens:db.prepare('SELECT c.id,c.descricao,c.competencia,c.vencimento,c.valor_centavos'+where+' ORDER BY c.competencia DESC,c.id DESC LIMIT ? OFFSET ?').all(obraId,limit,offset) }
+  }
+  /** Põe etapa e subetapa em despesas já lançadas. Valor, pagamento e vencimento não mudam. */
+  const classify = payload => {
+    const obraId=positiveId(payload?.obra_id,'Obra')
+    row('obras',obraId,'Obra')
+    const frontId=positiveId(payload?.frente_id,'Etapa'),subId=optionalId(payload?.subfrente_id,'Subetapa')
+    sameWork('frentes_obra',frontId,obraId,'Etapa')
+    if (subId&&Number(sameWork('subfrentes_obra',subId,obraId,'Subetapa').frente_id)!==frontId) throw new Error('A subetapa deve pertencer à etapa selecionada.')
+    if (!Array.isArray(payload.conta_ids)||!payload.conta_ids.length||payload.conta_ids.length>100) throw new Error('Selecione de 1 a 100 despesas.')
+    const ids=[...new Set(payload.conta_ids.map(id=>positiveId(id,'Conta')))]
+    const versioned=!!db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='record_revisions'").get()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      for (const id of ids) {
+        if (!db.prepare('SELECT c.id FROM contas c WHERE c.id=? AND c.obra_id=? AND c.frente_id IS NULL AND '+openAccount).get(id,obraId)) throw new Error('Uma das despesas mudou ou já tem etapa. Atualize a lista e tente de novo.')
+        db.prepare('UPDATE contas SET frente_id=?,subfrente_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(frontId,subId,id)
+        // Quem estiver com esta conta aberta precisa recarregar antes de salvar por cima.
+        if (versioned) db.prepare("UPDATE record_revisions SET revision=revision+1 WHERE resource_type='contas' AND resource_id=?").run(String(id))
+        audit('contas',id,'classificar',{ frente_id:frontId,subfrente_id:subId })
+      }
+      db.exec('COMMIT')
+      return { atualizadas:ids.length }
+    } catch(error) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw error
+    }
+  }
   const attach = (noteId,documentId) => {
     const nota=read(noteId)
     const document=row('documentos',documentId,'Documento')
@@ -318,7 +465,7 @@ function createReceivedNotesService(db) {
     if (!nota.documento_id) db.prepare('UPDATE notas_recebidas SET documento_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(document.id,nota.id)
     return read(nota.id)
   }
-  return { create,list,read,summary,report,attach }
+  return { create,update,history,list,read,summary,report,costs,unclassified,classify,attach }
 }
 
 /** Shared stock read model. Filter and aggregate before transferring rows. */

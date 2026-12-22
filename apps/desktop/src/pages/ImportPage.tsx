@@ -1,14 +1,14 @@
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, ShieldCheck, UploadCloud } from 'lucide-react'
 import { useEffect, useState, type DragEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Button, Card, Empty, Field, Loading, PageHeader, Segmented } from '../components/ui'
+import { Button, Card, Empty, Field, Loading, PageHeader } from '../components/ui'
 import { brl, competenceLabel } from '../utils/format'
 import { useAsync } from '../hooks/useAsync'
 
 const labels:any={financeiro:'Financeiro',obras:'Obras',orcamento:'Orçamento',funcionarios:'Funcionários',compras:'Compras',contratos:'Contratos',aditivos:'Aditivos',medicoes:'Medições',ponto:'Ponto',documentos:'Documentos',estoque:'Estoque'}
 export default function ImportPage() {
   const routeLocation=useLocation()
-  const [mode, setMode] = useState('universal')
+  const universal = new URLSearchParams(routeLocation.search).get('modelo') !== '2026'
   const [preview, setPreview] = useState<any>(null)
   const [result, setResult] = useState<any>(null)
   const [loading, setLoading] = useState(false)
@@ -25,7 +25,8 @@ export default function ImportPage() {
   const [mappingSource, setMappingSource] = useState('')
   const [message, setMessage] = useState('')
   const companies = useAsync(() => window.fluxoDre.empresas.list(), [])
-  const universal = mode === 'universal'
+
+  useEffect(() => { setPreview(null); setResult(null); setError(''); setMessage('') }, [universal])
 
   const legacyChoose = async () => {
     setLoading(true); setError('')
@@ -125,9 +126,6 @@ export default function ImportPage() {
       description={universal ? 'Importe Excel ou CSV para a empresa escolhida, com revisão de todas as linhas.' : 'Assistente auditável da planilha histórica com aba 2026.'}
       actions={<Button icon={<UploadCloud size={16}/>} disabled={loading || (universal && !companyId)} onClick={universal ? choose : legacyChoose}>Selecionar planilha</Button>}
     />
-    <Segmented options={[{value:'universal',label:'Importador universal'},{value:'legado',label:'Modelo 2026'}]} value={mode} onChange={(value) => {
-      setMode(value); setPreview(null); setResult(null); setError(''); setMessage('')
-    }}/>
     {universal && <Card style={{marginTop:14}}>
       <div className="card-body">
         <Field label="Empresa de destino" required>
@@ -177,6 +175,7 @@ export default function ImportPage() {
       : <Card style={{marginTop:14}}><Empty title="Pronto para importar o modelo 2026" description="O assistente legado continua disponível para a planilha de despesas atual." action={<Button onClick={legacyChoose}>Selecionar arquivo</Button>}/></Card>}
     {preview && universal && !loading && <UniversalPreview preview={preview} mapping={mapping} onCommit={universalCommit} onPage={universalPreview} onExportIssues={exportIssues}/>}
     {error && <div className="notice" style={{marginTop:12}}>{error}</div>}
+    <p style={{marginTop:14,fontSize:12}}>{universal ? <Link to="?modelo=2026">Importar planilha antiga do modelo 2026</Link> : <Link to="?">Voltar ao importador</Link>}</p>
   </>
 }
 function UniversalSetup({file,sheet,area,mapping,mappingSource,setSheet,setArea,setMapping,onPreview,onSaveMapping,onTemplate,workId,works,worksError,setWorkId}:any){
