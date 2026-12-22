@@ -63,7 +63,7 @@ async function mount(){
 
 function clickView(view:string){
   // Telas do mesmo assunto ficam em abas dentro do item do menu.
-  const parent={obra:'clients',licenses:'clients',links:'marketing'}[view];
+  const parent={obra:'clients',licenses:'clients',links:'marketing',leads:'marketing'}[view];
   if(parent)(document.querySelector(`[data-owner-view="${parent}"]`) as HTMLButtonElement).click();
   (document.querySelector(parent?`[data-owner-tab="${view}"]`:`[data-owner-view="${view}"]`) as HTMLButtonElement).click();
 }
@@ -87,7 +87,7 @@ describe('Central Artisys owner navigation',()=>{
   it('opens on a compact overview with product cards and operational metrics',async()=>{
     await mount();
     expect(document.querySelector('[data-owner-shell]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(5);
+    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
     expect(document.body.textContent).toContain('Início');
     expect(document.body.textContent).toContain('Obra na Mão');
     expect(document.body.textContent).toContain('Débora Lactação');
@@ -321,7 +321,7 @@ describe('Central Artisys owner navigation',()=>{
 
     document.querySelector<HTMLButtonElement>('[data-owner-back]')!.click();
     expect(document.querySelector('[data-owner-current="overview"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(5);
+    expect(document.querySelectorAll('[data-owner-view]')).toHaveLength(4);
     expect(document.querySelectorAll('[data-owner-jump]')).toHaveLength(0);
     expect(document.querySelector('[data-owner-back]')).toBeNull();
     expect(document.getElementById('deboraLicenseForm')).toBeNull();

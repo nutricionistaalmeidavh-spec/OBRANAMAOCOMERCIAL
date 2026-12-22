@@ -25,8 +25,7 @@ const menuGroups:Array<{label:string;tabs:Array<[OwnerView,string]>}>=[
   {label:'Início',tabs:[['overview','Início']]},
   {label:'Clientes',tabs:[['clients','Lista'],['obra','Nova empresa'],['licenses','Histórico']]},
   {label:'Débora Lactação',tabs:[['debora','Débora Lactação']]},
-  {label:'Leads',tabs:[['leads','Leads']]},
-  {label:'Marketing',tabs:[['marketing','Resultados e SEO'],['links','Página de links']]},
+  {label:'Marketing e SEO',tabs:[['marketing','Resultados'],['leads','Leads'],['links','Página de links']]},
 ];
 const groupOf=(view:OwnerView)=>menuGroups.find(group=>group.tabs.some(([id])=>id===view))!;
 const productLabels={'obra-na-mao':'Obra na Mão','debora-lactacao':'Débora Lactação'} as const;

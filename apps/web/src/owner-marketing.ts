@@ -242,7 +242,7 @@ function diagnosticFunnelView(data:Report) {
     <table><thead><tr><th>Etapa</th><th>Eventos</th></tr></thead>
     <tbody>${selected.map(x=>`<tr><th scope="row">${esc(labels[x.step]||x.step)}</th><td>${fmt(x.count)}</td></tr>`).join('')}</tbody>
     </table></div></div>
-    <p class="owner-marketing-note">As etapas são contadas no navegador; um envio só é contabilizado após confirmação do servidor. Registro definitivo de lead: Central ArtiSys → Leads.</p>`;
+    <p class="owner-marketing-note">As etapas são contadas no navegador; um envio só é contabilizado após confirmação do servidor. Registro definitivo de lead: Marketing e SEO → Leads.</p>`;
 }
 function editorView(page:Page) {
   const data=page.effective||{title:'',description:'',ogTitle:'',ogDescription:'',image:''};
