@@ -24,11 +24,15 @@ function Stop-FixtureApp {
   Get-CimInstance Win32_Process | Where-Object {$_.Name -like 'Obra*Desktop.exe' -and ($_.ExecutablePath -like "$install\*" -or $_.ExecutablePath -like "$legacy\*")} | ForEach-Object {Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue}
 }
 function Start-StandardApp([string]$label) {
+  # Start-Process -Credential herda as pastas do administrador; um usuário real usa as próprias.
   $command=@"
 @echo off
 chcp 65001 >nul
 set ELECTRON_RUN_AS_NODE=
 set OBRA_NA_MAO_DATA_DIR=$data
+set USERPROFILE=$env:SystemDrive\Users\$stdName
+set APPDATA=$env:SystemDrive\Users\$stdName\AppData\Roaming
+set LOCALAPPDATA=$env:SystemDrive\Users\$stdName\AppData\Local
 set NODE_ENV=test
 set ARTISYS_QA=1
 "$exe" --remote-debugging-port=9224 --inspect=9232 --user-data-dir="$base/browser-$label"
