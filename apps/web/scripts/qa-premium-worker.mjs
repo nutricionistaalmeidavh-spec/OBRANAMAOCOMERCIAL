@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
 import {createServer} from 'node:net';
+import {pbkdf2Sync,randomBytes} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -23,7 +24,7 @@ const folder=await mkdtemp(join(tmpdir(),'obra-worker-')),state=join(folder,'sta
 await mkdir(join(folder,'assets'));await writeFile(join(folder,'assets','index.html'),'qa');
 const wrangler=['node_modules/wrangler/bin/wrangler.js'],config=['--config','wrangler.ci.jsonc'],env={...process.env,CI:'1',WRANGLER_SEND_METRICS:'false'};
 const run=args=>{const out=spawnSync(process.execPath,[...wrangler,...args],{env,encoding:'utf8'});assert.equal(out.status,0,(out.stdout+out.stderr).slice(-3000))};
-const put=[];
+const put=[],qaSalt=randomBytes(16);
 const record=(collection,id,value)=>put.push(`INSERT INTO kv_records(collection,id,record_json,created_at,updated_at) VALUES('${collection}','${id}','${JSON.stringify(value).replaceAll("'","''")}','2026','2026');`);
 function seed(key,email,company){
   const token=tokenOf(key),userId='user-'+key,member={companyId:'c-'+key,projectId:'p-'+key,email,role:'admin',userId,status:'active',modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile']};
@@ -45,6 +46,23 @@ seed('obras','obras@qa.test',{licenseId:'l-obras'});
 record('licenses','l-obras',{email:'obras@qa.test',code:'Y',status:'active',companyId:'c-obras',claimedBy:'user-obras',plan:'manual',version:1,modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile'],maxProjects:5,maxUsers:10});
 record('members_p-obras','m-obras',{companyId:'c-obras',projectId:'p-obras',email:'obras@qa.test',role:'admin',userId:'user-obras',status:'active',modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile']});
 put.push(`INSERT INTO auth_sessions(id,user_id,email,name,expires_at,created_at) VALUES('session-encarregado','user-enc','encarregado@qa.test','QA','2099-01-01T00:00:00.000Z','2026');`);
+// Identidade: duas empresas independentes, e dois e-mails diferentes que caem na mesma posição do índice.
+const LONG='administrador.financeiro@qa-construtora.test',SAME_INDEX='administrador.financeiro_qa-tbjwpraa@invasor.test';
+assert.equal(accessTable(LONG),accessTable(SAME_INDEX));
+for(const [key,email] of [['norte','norte@qa.test'],['sul','sul@qa.test'],['longa',LONG]]){
+  seed(key,email,{licenseId:'l-'+key});
+  record('licenses','l-'+key,{email,code:'CODE'+key.toUpperCase(),status:'active',companyId:'c-'+key,claimedBy:'user-'+key,plan:'manual',version:1,modules:['finance','rh','obra360','rdo'],channels:['desktop','mobile'],maxProjects:5,maxUsers:10});
+}
+put.push(`INSERT INTO auth_sessions(id,user_id,email,name,expires_at,created_at) VALUES('session-outro','google-outro','${SAME_INDEX}','QA','2099-01-01T00:00:00.000Z','2026');`);
+// Senha criada antes do alcance por empresa: a tabela ainda não tem a coluna nova.
+put.push('CREATE TABLE password_credentials(email TEXT PRIMARY KEY,algorithm TEXT NOT NULL,salt TEXT NOT NULL,password_hash TEXT NOT NULL,iterations INTEGER NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);');
+seed('antiga','antiga@qa.test',{licenseId:'l-antiga'});
+record('licenses','l-antiga',{email:'antiga@qa.test',code:'CODEANTIGA',status:'active',companyId:'c-antiga',claimedBy:'pwd:antiga',plan:'manual',version:1,modules:['obra360','rdo'],channels:['desktop','mobile']});
+put.push(`INSERT INTO password_credentials VALUES('antiga@qa.test','PBKDF2-SHA256','${qaSalt.toString('base64url')}','${pbkdf2Sync('senha-antiga-9',qaSalt,100000,32,'sha256').toString('base64url')}',100000,'2026','2026');`);
+record('licenses','l-novo',{email:'novo@qa.test',code:'CODENOVO1234',status:'active',plan:'manual',version:1,modules:['obra360','rdo'],channels:['mobile']});
+record('license_email_'+safe('novo@qa.test')+'_'+hashKey('novo@qa.test'),'ref-novo',{licenseId:'l-novo'});
+record('licenses','l-fixa',{email:'fixa@qa.test',code:'RESERVED',status:'active',plan:'manual',version:1,modules:['obra360'],channels:['mobile']});
+record('license_email_'+safe('fixa@qa.test')+'_'+hashKey('fixa@qa.test'),'ref-fixa',{licenseId:'l-fixa'});
 await writeFile(join(folder,'seed.sql'),put.join('\n'));
 run(['d1','migrations','apply','obra-na-mao-comercial','--local','--persist-to',state,...config]);
 run(['d1','execute','obra-na-mao-comercial','--local','--persist-to',state,'--file',join(folder,'seed.sql'),'--yes',...config]);
@@ -95,9 +113,58 @@ async function exerciseWorks(){
     console.log('PASS obras: todas no celular sem vincular; encarregado vê só as liberadas');
   }finally{await sync.stop();db.close()}
 }
+/** Cada pessoa só abre as empresas em que o acesso é dela, por Google, senha de convite ou código de licença. */
+async function exerciseIdentity(){
+  let visitor=0;
+  const call=async(path,session,body,{project,method}={})=>{
+    const res=await fetch(base+path,{method:method||(body?'POST':'GET'),headers:{origin:base,'content-type':'application/json','cf-connecting-ip':'10.1.0.'+(++visitor),...(session?{cookie:'obn_session='+session}:{}),...(project?{'x-obn-project':project}:{})},body:body&&JSON.stringify(body)});
+    return{status:res.status,session:/obn_session=([^;]+)/.exec(res.headers.get('set-cookie')||'')?.[1],body:await res.json().catch(()=>({}))};
+  };
+  const companies=async session=>((await call('/api/projects/mine',session)).body.projects||[]).map(p=>p.company).sort();
+  const invite=async(key,email)=>(await call('/api/members','session-'+key,{email,role:'foreman',modules:['obra360'],channels:['mobile']},{project:'p-'+key})).body.member;
+  const first=(email,code,password)=>call('/api/auth/password/first-access',null,{email,code,password});
+  const enter=async(email,password)=>(await call('/api/auth/password/login',null,{email,password})).session;
+
+  const legacy=await enter('antiga@qa.test','senha-antiga-9');assert.equal((await call('/api/bootstrap',legacy)).body.role,'admin');
+  assert.deepEqual(await companies(legacy),['Empresa antiga']);
+
+  // Convidar alguém que já administra outra empresa não abre a empresa dessa pessoa.
+  const member=await invite('norte','sul@qa.test'),guest=await first('sul@qa.test',member.joinCode,'senha-convite-1');
+  assert.equal(guest.status,200);assert.deepEqual(await companies(guest.session),['Empresa norte']);
+  const boot=await call('/api/bootstrap',guest.session,null,{project:'p-sul'});
+  assert.equal(boot.body.company.name,'Empresa norte');assert.equal(boot.body.platformAccess.companyIds.includes('c-sul'),false);
+  assert.equal((await call('/api/platform/me',guest.session)).body.access.companyIds.includes('c-sul'),false);
+  assert.equal((await call('/api/members/'+member.id+'/status','session-norte',{status:'revoked'},{project:'p-norte',method:'PUT'})).status,200);
+  assert.deepEqual(await companies(guest.session),[]);assert.equal((await call('/api/bootstrap',guest.session)).body.needsClaim,true);
+  assert.equal((await call('/api/members',guest.session)).status,403);assert.deepEqual(await companies('session-sul'),['Empresa sul']);
+  assert.equal((await call('/api/bootstrap','session-sul')).body.role,'admin');
+
+  // E-mail diferente na mesma posição do índice não alcança a conta de ninguém.
+  assert.deepEqual(await companies('session-outro'),[]);assert.equal((await call('/api/bootstrap','session-outro')).body.needsClaim,true);
+  assert.equal((await call('/api/platform/me','session-outro')).status,403);assert.deepEqual(await companies('session-longa'),['Empresa longa']);
+
+  // Uso normal: a segunda empresa entra com o código dela e a senha que a pessoa já tem.
+  const north=await invite('norte','equipe@qa.test');const joined=await first('equipe@qa.test',north.joinCode,'senha-equipe-1');assert.equal(joined.status,200);assert.equal((await call('/api/bootstrap',joined.session)).body.role,'foreman');
+  let team=await enter('equipe@qa.test','senha-equipe-1');assert.equal((await call('/api/bootstrap',team)).body.role,'foreman');
+  const south=await invite('sul','equipe@qa.test');assert.deepEqual(await companies(team),['Empresa norte']);
+  assert.equal((await first('equipe@qa.test',south.joinCode,'outra-senha-9')).status,409);
+  assert.equal((await first('equipe@qa.test',south.joinCode,'senha-equipe-1')).status,200);
+  team=await enter('equipe@qa.test','senha-equipe-1');assert.deepEqual(await companies(team),['Empresa norte','Empresa sul']);
+
+  // Quem recebe o código da licença no próprio e-mail assume a conta, mesmo que um convite tenha chegado antes.
+  const early=await invite('norte','novo@qa.test'),old=await first('novo@qa.test',early.joinCode,'senha-antiga-1');assert.equal(old.status,200);
+  const owner=await first('novo@qa.test','CODENOVO1234','senha-dona-1');assert.equal(owner.status,200);
+  assert.equal((await call('/api/auth/me',old.session)).status,401);assert.equal(await enter('novo@qa.test','senha-antiga-1'),undefined);
+  assert.ok(await enter('novo@qa.test','senha-dona-1'));
+
+  // Marcador interno não ativa licença; contas da Central não usam senha de convite.
+  assert.equal((await first('fixa@qa.test','RESERVED','senha-qualquer-1')).status,401);
+  const central=await invite('norte',OWNER);assert.equal((await first(OWNER,central.joinCode,'senha-qualquer-1')).status,403);
+  console.log('PASS identidade: cada acesso abre só as próprias empresas');
+}
 try{
   let ready=false;for(let i=0;i<90;i++){if(child.exitCode!==null)break;try{ready=(await fetch(base+'/api/auth/config',{signal:AbortSignal.timeout(2000)})).ok}catch{}if(ready)break;await sleep(1000)}
   assert.equal(ready,true,'servidor local não iniciou');
-  await exercise('dono',50);await exercise('cliente',12000);await exerciseWorks();
+  await exercise('dono',50);await exercise('cliente',12000);await exerciseWorks();await exerciseIdentity();
 }catch(error){console.error(logs.slice(-6000));throw error}
 finally{child.kill('SIGTERM');await Promise.race([new Promise(done=>child.once('exit',done)),sleep(5000)]);if(child.exitCode===null)child.kill('SIGKILL');await rm(folder,{recursive:true,force:true})}

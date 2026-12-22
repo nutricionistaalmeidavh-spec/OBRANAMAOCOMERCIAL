@@ -1,11 +1,12 @@
+import { ensurePasswordScope, grantPasswordCompany, parseCompanyScope } from './password-scope';
+import { activationCode } from './license-service';
 import { createPasswordRecord, sha256Hex, type PasswordRecord, verifyPasswordRecord } from './password-credentials';
 
-type Env={DB:D1Database;OWNER_EMAIL?:string};
+type Env={DB:D1Database;OWNER_EMAIL?:string;DEBORA_CENTRAL_EMAIL?:string};
 type PlatformAccess={snapshot:string;id:string;email:string;name?:string;platformRole:'superadmin'|'user';status:'pending'|'active'|'blocked';companyIds:string[];projectIds:string[];systems:Record<string,{enabled:boolean;role:string}>;provisionalCode?:string;claimedBy?:string;sessionVersion?:number;createdAt:string;updatedAt:string};
 type License={snapshot:string;id:string;email?:string;code:string;status:'active'|'revoked';expiresAt?:string;claimedBy?:string;companyId?:string;updatedAt?:string};
 const SESSION_TTL_MS=24*60*60*1000;
 const SESSION_MAX_AGE=Math.floor(SESSION_TTL_MS/1000);
-const RESERVED_FIRST_ACCESS_HASH='1ba29e33d79d9ce2d61ffd872689fd0df6287a9a99f8a639968b86e480b2d560';
 const now=()=>new Date().toISOString();
 const norm=(value:unknown)=>String(value||'').trim().toLowerCase();
 const safe=(value:string)=>value.replace(/[^a-zA-Z0-9_-]/g,'_');
@@ -28,13 +29,16 @@ async function ensureSchema(env:Env){
     password_hash TEXT NOT NULL,
     iterations INTEGER NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    company_scope TEXT
   )`).run();
+  await ensurePasswordScope(env.DB);
 }
-async function credential(env:Env,email:string):Promise<PasswordRecord|null>{
+type Credential=PasswordRecord&{companyScope:string[]|null};
+async function credential(env:Env,email:string):Promise<Credential|null>{
   await ensureSchema(env);
-  const row=await env.DB.prepare('SELECT algorithm,salt,password_hash,iterations,created_at,updated_at FROM password_credentials WHERE email=?').bind(norm(email)).first<any>();
-  return row?{algorithm:row.algorithm,salt:row.salt,hash:row.password_hash,iterations:Number(row.iterations),createdAt:row.created_at,updatedAt:row.updated_at}:null;
+  const row=await env.DB.prepare('SELECT algorithm,salt,password_hash,iterations,created_at,updated_at,company_scope FROM password_credentials WHERE email=?').bind(norm(email)).first<any>();
+  return row?{algorithm:row.algorithm,salt:row.salt,hash:row.password_hash,iterations:Number(row.iterations),createdAt:row.created_at,updatedAt:row.updated_at,companyScope:parseCompanyScope(row.company_scope)}:null;
 }
 async function saveCredential(env:Env,email:string,record:PasswordRecord){
   await ensureSchema(env);
@@ -43,13 +47,17 @@ async function saveCredential(env:Env,email:string,record:PasswordRecord){
     .bind(norm(email),record.algorithm,record.salt,record.hash,record.iterations,record.createdAt,record.updatedAt).run();
 }
 async function platformAccess(env:Env,email:string):Promise<PlatformAccess|null>{
-  const ref=await env.DB.prepare('SELECT record_json FROM kv_records WHERE collection=? ORDER BY updated_at DESC LIMIT 1').bind(platformEmailIndex(email)).first<{record_json:string}>();
-  if(!ref?.record_json)return null;let accessId='';try{accessId=String(JSON.parse(ref.record_json).accessId||'')}catch{}if(!accessId)return null;
-  const row=await env.DB.prepare("SELECT id,record_json FROM kv_records WHERE collection='platform_accesses' AND id=?").bind(accessId).first<{id:string;record_json:string}>();
-  if(!row)return null;try{return{...JSON.parse(row.record_json),id:row.id,snapshot:row.record_json} as PlatformAccess}catch{return null}
+  // O índice é um resumo curto: só vale a credencial cujo e-mail completo confere.
+  const refs=await env.DB.prepare('SELECT record_json FROM kv_records WHERE collection=? ORDER BY updated_at DESC LIMIT 50').bind(platformEmailIndex(email)).all<{record_json:string}>();
+  for(const ref of refs.results||[]){
+    let accessId='';try{accessId=String(JSON.parse(ref.record_json).accessId||'')}catch{}if(!accessId)continue;
+    const row=await env.DB.prepare("SELECT id,record_json FROM kv_records WHERE collection='platform_accesses' AND id=?").bind(accessId).first<{id:string;record_json:string}>();
+    if(!row)continue;try{const access=JSON.parse(row.record_json) as PlatformAccess;if(norm(access.email)===norm(email))return{...access,id:row.id,snapshot:row.record_json}}catch{}
+  }
+  return null;
 }
 async function licenseByEmail(env:Env,email:string):Promise<License|null>{
-  const refs=await env.DB.prepare('SELECT record_json FROM kv_records WHERE collection=? ORDER BY updated_at DESC LIMIT 5').bind(licenseEmailIndex(email)).all<{record_json:string}>();
+  const refs=await env.DB.prepare('SELECT record_json FROM kv_records WHERE collection=? ORDER BY updated_at DESC LIMIT 50').bind(licenseEmailIndex(email)).all<{record_json:string}>();
   for(const row of refs.results||[]){let licenseId='';try{licenseId=String(JSON.parse(row.record_json).licenseId||'')}catch{}if(!licenseId)continue;const lic=await env.DB.prepare("SELECT id,record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(licenseId).first<{id:string;record_json:string}>();if(!lic)continue;try{const parsed={...JSON.parse(lic.record_json),id:lic.id,snapshot:lic.record_json} as License;if(norm(parsed.email)===norm(email)&&parsed.status==='active'&&(!parsed.expiresAt||parsed.expiresAt>=now()))return parsed}catch{}}
   return null;
 }
@@ -80,7 +88,7 @@ async function consumeRateLimit(env:Env,request:Request,scope:string,limit:numbe
   const row=await env.DB.prepare('SELECT count FROM api_rate_limits WHERE key=? AND bucket=?').bind(key,bucket).first<{count:number}>();return Number(row?.count||1)<=limit;
 }
 async function readBody(request:Request){try{return await request.json() as Record<string,unknown>}catch{return{}}}
-async function validLicenseCode(license:License,code:string){if(license.code===code)return true;return license.code==='RESERVED'&&(await sha256Hex(code))===RESERVED_FIRST_ACCESS_HASH}
+const validLicenseCode=(license:License,code:string)=>!!activationCode(code)&&license.code===code;
 async function login(request:Request,env:Env){
   if(!await consumeRateLimit(env,request,'auth-password',10,600))return fail('Muitas tentativas. Aguarde antes de tentar novamente.',429);
   const body=await readBody(request),email=norm(body.email),password=String(body.password||'');if(!/^\S+@\S+\.\S+$/.test(email)||!password)return fail('E-mail ou senha invÃ¡lidos.',401);
@@ -105,6 +113,26 @@ async function memberInviteByCode(env:Env,email:string,code:string):Promise<Memb
   return{refId:refRow.id,refSnapshot:refRow.record_json,memberId,memberSnapshot:memberRow.record_json,projectId,companyId,member};
 }
 
+/** O dono do e-mail assume a senha que um convite havia criado; quem a usava antes perde o acesso. */
+async function recoverCredential(env:Env,input:{email:string;userId:string;password:string;previous:Credential;access:PlatformAccess|null;license:License|null;code:string;name?:string}){
+  const {email,userId,previous}=input,record=await createPasswordRecord(input.password),stamp=now();
+  const source=input.license||input.access!,collection=input.license?'licenses':'platform_accesses';
+  const winner=`EXISTS(SELECT 1 FROM password_credentials WHERE email=? AND password_hash=? AND salt=?)`,won=[email,record.hash,record.salt];
+  const statements:any[]=[env.DB.prepare(`UPDATE password_credentials SET algorithm=?,salt=?,password_hash=?,iterations=?,updated_at=?,company_scope=NULL
+    WHERE email=? AND password_hash=? AND EXISTS(SELECT 1 FROM kv_records WHERE collection=? AND id=? AND record_json=?)`)
+    .bind(record.algorithm,record.salt,record.hash,record.iterations,stamp,email,previous.hash,collection,source.id,source.snapshot),
+    env.DB.prepare(`DELETE FROM auth_sessions WHERE user_id=? AND ${winner}`).bind(userId,...won)];
+  if(await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='passkey_credentials'").first())
+    statements.push(env.DB.prepare(`DELETE FROM passkey_credentials WHERE scope='corporate' AND subject=? AND ${winner}`).bind(userId,...won));
+  if(input.access)statements.push(
+    env.DB.prepare(`UPDATE kv_records SET record_json=json_set(json_remove(record_json,'$.provisionalCode'),'$.status','active','$.claimedBy',?,'$.updatedAt',?),updated_at=? WHERE collection='platform_accesses' AND id=? AND ${winner}`).bind(userId,stamp,stamp,input.access.id,...won),
+    env.DB.prepare(`DELETE FROM kv_records WHERE collection=? AND ${winner}`).bind(legacyCodeIndex(input.code),...won));
+  if(input.license)statements.push(env.DB.prepare(`UPDATE kv_records SET record_json=json_set(record_json,'$.claimedBy',?,'$.updatedAt',?),updated_at=? WHERE collection='licenses' AND id=? AND ${winner}`).bind(userId,stamp,stamp,input.license.id,...won));
+  const [changed]=await env.DB.batch(statements);
+  if(Number(changed?.meta?.changes||0)!==1)return fail('Liberação alterada durante o acesso. Tente novamente.',409);
+  return createSession(env,email,input.name,{accessPurpose:'company-activation'});
+}
+
 async function firstAccess(request:Request,env:Env){
   if(!await consumeRateLimit(env,request,'auth-first-access',6,900))return fail('Muitas tentativas. Aguarde antes de tentar novamente.',429);
   const body=await readBody(request),email=norm(body.email),code=String(body.code||'').trim().toUpperCase(),password=String(body.password||''),accessPurpose=String(body.accessPurpose||'').trim();
@@ -114,28 +142,32 @@ async function firstAccess(request:Request,env:Env){
   if(access?.platformRole==='superadmin')return fail('Use o método administrativo de autenticação.',403);
   if(access?.status==='blocked')return fail('Acesso bloqueado. Procure o administrador.',403);
   const [license,invite]=await Promise.all([licenseByEmail(env,email),memberInviteByCode(env,email,code)]);
-  const legacyMatch=!!access?.provisionalCode&&access.provisionalCode===code,licenseMatch=!!license&&await validLicenseCode(license,code),inviteMatch=!!invite;
+  const legacyMatch=!!access?.provisionalCode&&access.provisionalCode===code,licenseMatch=!!license&&validLicenseCode(license,code),inviteMatch=!!invite;
   if(!legacyMatch&&!licenseMatch&&!inviteMatch)return fail('Código de liberação inválido.',401);
   if(accessPurpose==='company-activation'&&inviteMatch)return fail('Este código é um convite para uma empresa existente. Escolha “Recebi um convite”.',400);
   if(accessPurpose==='member-invitation'&&!inviteMatch)return fail('Este código ativa uma nova empresa. Escolha “Ativar uma nova empresa”.',400);
 
-  const existingCredential=await credential(env,email);
+  const existingCredential=await credential(env,email),userId=await stableUserId(email);
+  // Código enviado para este e-mail e ainda não usado: prova quem é o dono, mesmo que um convite já tenha criado a senha.
+  const emailProven=legacyMatch||(licenseMatch&&!license!.claimedBy);
+  if(!emailProven&&[env.OWNER_EMAIL,env.DEBORA_CENTRAL_EMAIL].some(value=>norm(value)===email))return fail('Use o método administrativo de autenticação.',403);
+  if(existingCredential?.companyScope&&emailProven)return recoverCredential(env,{email,userId,password,previous:existingCredential,access:legacyMatch?access!:null,license:licenseMatch&&!license!.claimedBy?license!:null,code,name:access?.name});
   if(existingCredential){
     if(inviteMatch&&await verifyPasswordRecord(password,existingCredential)){
+      await grantPasswordCompany(env.DB,userId,email,invite!.companyId);
       return createSession(env,email,String(invite!.member.name||access?.name||''),{accessPurpose:'member-invitation'});
     }
     return fail('O primeiro acesso desta conta já foi concluído. Entre com e-mail e senha.',409);
   }
 
-  const userId=await stableUserId(email);
   if(license?.claimedBy&&license.claimedBy!==userId)return fail('Este código de liberação já foi utilizado.',409);
   const record=await createPasswordRecord(password),stamp=now();
   const statements:any[]=[];
   if(inviteMatch){
-    statements.push(env.DB.prepare(`INSERT INTO password_credentials(email,algorithm,salt,password_hash,iterations,created_at,updated_at)
-      SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kv_records WHERE collection=? AND id=? AND record_json=?)
+    statements.push(env.DB.prepare(`INSERT INTO password_credentials(email,algorithm,salt,password_hash,iterations,created_at,updated_at,company_scope)
+      SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kv_records WHERE collection=? AND id=? AND record_json=?)
       AND EXISTS(SELECT 1 FROM kv_records WHERE collection=? AND id=? AND record_json=?)
-      ON CONFLICT(email) DO NOTHING`).bind(email,record.algorithm,record.salt,record.hash,record.iterations,record.createdAt,record.updatedAt,
+      ON CONFLICT(email) DO NOTHING`).bind(email,record.algorithm,record.salt,record.hash,record.iterations,record.createdAt,record.updatedAt,emailProven?null:JSON.stringify([invite!.companyId]),
         `invite_${safe(code)}`,invite!.refId,invite!.refSnapshot,`members_${safe(invite!.projectId)}`,invite!.memberId,invite!.memberSnapshot));
   }else{
     const source=licenseMatch?license!:access!;

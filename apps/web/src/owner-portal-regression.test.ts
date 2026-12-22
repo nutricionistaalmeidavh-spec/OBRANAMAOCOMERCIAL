@@ -24,17 +24,11 @@ describe('owner portal boot and reserved tenant access',()=>{
     expect(sw).toContain("new Response('',{status:503})");
   });
 
-  it('keeps the reserved lifetime entitlement tenant-scoped and out of global superadmin data',async()=>{
-    const [migration,worker]=await Promise.all([read('cloudflare/migrations/0007_reserved_lifetime_license.sql'),read('cloudflare/worker.ts')]);
-    expect(migration).toContain("'plan','lifetime-manual'");
-    expect(migration).toContain("'status','active'");
-    expect(migration).toContain("json_array('desktop','mobile')");
-    expect(migration).not.toContain('@hotmail.com');
-    expect(migration).not.toContain('platform_accesses');
-    expect(migration).not.toContain("'companies'");
-    expect(worker).toContain('ensureReservedLifetimeLicense');
-    expect(worker).toContain("plan:'lifetime-manual'");
-    expect(worker).toContain("channels:['desktop','mobile']");
-    expect(worker).not.toContain('@hotmail.com');
+  it('keeps customer entitlements in the license panel, never in the public source',async()=>{
+    const sources=await Promise.all(['cloudflare/migrations/0007_reserved_lifetime_license.sql','cloudflare/worker.ts','backend/corporate-password-auth.ts'].map(read));
+    for(const source of sources){
+      expect(source).not.toMatch(/@hotmail\.com|lifetime-manual|FIRST_ACCESS_HASH/);
+      expect(source).not.toMatch(/(?:'|")[0-9a-f]{40,}(?:'|")/i);
+    }
   });
 });

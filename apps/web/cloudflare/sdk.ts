@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { sessionCompanyScope } from '../backend/password-scope';
 import { APP_VERSION, API_CONTRACT_VERSION, DB_SCHEMA_VERSION } from '../shared/version';
 
-export type AuthUser = { userId:string; email?:string; name?:string };
+export type AuthUser = { userId:string; email?:string; name?:string; /** Senha criada por convite: só estas empresas. */ companyScope?:string[] };
 export type RuntimeEnv = {
   DB: D1Database;
   FILES?: R2Bucket;
@@ -245,7 +246,13 @@ async function userFromRequest(request:Request):Promise<AuthUser|null>{
   ).bind(sessionId).first<{user_id:string;email:string;name:string;expires_at:string}>();
   if(!row)return null;
   if(row.expires_at<now()){await runtimeEnv().DB.prepare('DELETE FROM auth_sessions WHERE id=?').bind(sessionId).run();return null}
-  return {userId:row.user_id,email:row.email,name:row.name||undefined};
+  const user:AuthUser={userId:row.user_id,email:row.email,name:row.name||undefined},env=runtimeEnv();
+  const companyScope=await sessionCompanyScope(env.DB,row.user_id,row.email);
+  if(!companyScope)return user;
+  // Contas da Central nunca entram com senha de convite.
+  const email=row.email.trim().toLowerCase();
+  if([env.OWNER_EMAIL,env.DEBORA_CENTRAL_EMAIL].some(value=>cleanEnvValue(value).toLowerCase()===email))return null;
+  return {...user,companyScope};
 }
 export const requireAuth=():Middleware=>async ctx=>{
   const user=await userFromRequest(ctx.request);
@@ -365,7 +372,7 @@ async function authCallback(request:Request){
 }
 async function authMe(request:Request){
   const user=await userFromRequest(request);
-  return user?json({user}):error('Sessão não encontrada.',401);
+  return user?json({user:{userId:user.userId,email:user.email,name:user.name}}):error('Sessão não encontrada.',401);
 }
 async function authLogout(request:Request){
   const sessionId=cookie(request,'obn_session');

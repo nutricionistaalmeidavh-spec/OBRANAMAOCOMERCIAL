@@ -23,8 +23,8 @@ const now=()=>new Date().toISOString();
 
 export async function getPhoneAccess(inputPhone:string){
   const phone=normalizePhone(inputPhone);if(!phone)return null;
-  const items=(await db.list<PhoneAccess>(tableFor(phone),{limit:1})).items;
-  const item=items[0];return item?{...item,id:item.id}:null;
+  const items=(await db.list<PhoneAccess>(tableFor(phone),{limit:50})).items;
+  const item=items.find(entry=>entry.phone===phone);return item?{...item,id:item.id}:null;
 }
 
 export async function ensurePhoneAccess(input:{phone:string;name:string;employeeId:string;companyId:string;projectId:string;obraRole?:string;universityRole?:string}){
