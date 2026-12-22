@@ -648,8 +648,8 @@ export const handler=router({
   'GET /api/projects/mine':[...secured,async(ctx)=>{
     const email=norm(ctx.user!.email);if(!email)return json({projects:[]});
     const items=(await findAccess(email)).filter(m=>m.status!=='revoked'&&(!m.userId||m.userId===ctx.user!.userId));
-    const current=await resolveMembership(ctx.user!),projects:Array<{id:string;name:string;role:string;current:boolean}>=[];
-    for(const member of items){if(projects.some(p=>p.id===member.projectId))continue;const project=await getProject(member.projectId);if(project&&project.companyId===member.companyId)projects.push({id:member.projectId,name:project.name,role:member.role,current:member.projectId===current?.projectId})}
+    const current=await resolveMembership(ctx.user!),projects:Array<{id:string;name:string;company:string;role:string;current:boolean}>=[],companies=new Map<string,string>();
+    for(const member of items){if(projects.some(p=>p.id===member.projectId))continue;const project=await getProject(member.projectId);if(!project||project.companyId!==member.companyId)continue;if(!companies.has(member.companyId))companies.set(member.companyId,String((await getCompany(member.companyId))?.name||''));projects.push({id:member.projectId,name:project.name,company:companies.get(member.companyId)!,role:member.role,current:member.projectId===current?.projectId})}
     return json({projects});
   }],
   'GET /api/project':[...secured,async(ctx)=>{const gate=await requireMember(ctx.user!,['admin','foreman'], 'mobile','obra360');if(gate.response)return gate.response;const requested=String(ctx.query.date||new Date().toISOString().slice(0,10));await carryForwardActiveAssignments(gate.member!.projectId,requested,ctx.user!.userId);if(await isRevisionCurrent(gate.member!.projectId,ctx.query.since))return json({unchanged:true,revision:Number(ctx.query.since),role:gate.member!.role,access:gate.access});const state=await assembleState(gate.member!.projectId,requested);if(!state)return error('Obra ainda não inicializada.',404);return json({state,role:gate.member!.role,access:gate.access})}],

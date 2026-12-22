@@ -284,9 +284,12 @@ export async function mountMhPortal(){
 export async function hydrateProjectSwitch(){
   const host=document.getElementById('portalProjectSwitch');if(!host)return;
   try{
-    const {data}=await api.get<{projects:Array<{id:string;name:string;current:boolean}>}>('/api/projects/mine');
+    const {data}=await api.get<{projects:Array<{id:string;name:string;company?:string;current:boolean}>}>('/api/projects/mine');
     const projects=data.projects||[];if(projects.length<2){host.innerHTML='';return}
-    host.innerHTML=`<label class="cp-project-switch">Obra <select id="portalProjectSelect">${projects.map(p=>`<option value="${esc(p.id)}"${p.current?' selected':''}>${esc(p.name)}</option>`).join('')}</select></label>`;
+    const option=(p:typeof projects[number])=>`<option value="${esc(p.id)}"${p.current?' selected':''}>${esc(p.name)}</option>`;
+    // Obras de empresas diferentes ficam separadas: cada empresa tem os próprios dados e a própria liberação da web.
+    const companies=[...new Set(projects.map(p=>p.company||''))];
+    host.innerHTML=`<label class="cp-project-switch">Obra <select id="portalProjectSelect">${companies.length>1?companies.map(name=>`<optgroup label="${esc(name||'Outra empresa')}">${projects.filter(p=>(p.company||'')===name).map(option).join('')}</optgroup>`).join(''):projects.map(option).join('')}</select></label>`;
     host.querySelector('select')?.addEventListener('change',event=>{setSelectedProject((event.target as HTMLSelectElement).value);location.reload()});
   }catch{host.innerHTML=''}
 }
