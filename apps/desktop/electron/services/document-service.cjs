@@ -1,5 +1,6 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const { admissionDate, businessDate } = require('./domain-core.cjs')
 const { BrowserWindow } = require('electron')
 const { PDFDocument } = require('pdf-lib')
 const { importAdmissionDocx, stripNativeDocx, hasNativeDocx, fillNativeDocx } = require('./docx-admission-import.cjs')
@@ -30,7 +31,7 @@ function customValues(employee, company, context={}) {
     endereco_funcionario: employeeAddress(employee), endereco_logradouro: employee.endereco_logradouro || '', endereco_numero: employee.endereco_numero || '',
     endereco_complemento: employee.endereco_complemento || '', endereco_bairro: employee.endereco_bairro || '', endereco_cidade: employee.endereco_cidade || '', endereco_uf: employee.endereco_uf || '', cep: employee.cep || '',
     obra:context.work?.nome||'', endereco_obra:context.work?.endereco||'', cno:context.work?.cno||'', responsavel_empresa:company?.responsavel||company?.representante_legal||'', beneficios:context.benefits||'', epis:(context.epis||[]).map(epi=>[epi.nome,epi.ca?'CA '+epi.ca:'',epi.quantidade_texto||epi.quantidade||''].filter(Boolean).join(' · ')).join('; '), vale_transporte:Number(employee.vale_transporte_opcao)===1?'Opta pelo benefício':Number(employee.vale_transporte_opcao)===0&&employee.vale_transporte_opcao!==null?'Não opta':'', trajeto_vale_transporte:employee.vale_transporte_detalhes||'', assinatura_funcionario:'____________________________', assinatura_responsavel:'____________________________', atividades:context.config?.atividades||'', riscos:context.config?.riscos||'', medidas_preventivas:context.config?.medidas||'', treinamentos:context.config?.treinamentos||'',
-    empresa: company?.razao_social || company?.nome_fantasia || '', cnpj: company?.cnpj || '', endereco_empresa: company?.endereco || '', data_hoje: dateBR(new Date().toISOString().slice(0,10))
+    empresa: company?.razao_social || company?.nome_fantasia || '', cnpj: company?.cnpj || '', endereco_empresa: company?.endereco || '', data_hoje: dateBR(admissionDate(employee) || businessDate())
   }
 }
 
@@ -75,7 +76,7 @@ function readLocalTemplate(filePath) {
 
 function admissionFolders(fileService, employee, companyName) {
   const identity = `funcionario-${Number(employee.id) || 'novo'}`
-  const date = sanitizeName(employee.admissao || new Date().toISOString().slice(0,10))
+  const date = sanitizeName(admissionDate(employee) || businessDate())
   const root = path.join(fileService.documentsDir, sanitizeName(companyName || 'Empresa'), 'Funcionários', identity, sanitizeName(employee.nome || 'Colaborador'), 'Admissão', date)
   const folders = { base:root, unsigned:path.join(root,'Não assinados'), signed:path.join(root,'Assinados'), general:path.join(root,'Documentação Geral') }
   for (const folder of Object.values(folders)) fs.mkdirSync(folder,{recursive:true})

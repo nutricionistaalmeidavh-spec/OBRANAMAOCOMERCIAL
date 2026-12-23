@@ -1,5 +1,6 @@
 import {PDFDocument,StandardFonts,rgb,type PDFFont,type PDFPage} from 'pdf-lib';
 import {employeeIdentityIssues,formatCnpj,formatCpf} from '../../desktop/electron/services/employee-identity.mjs';
+import {admissionOf,beforeAdmission} from '../../desktop/src/utils/admission';
 import {locationTree} from '../../desktop/electron/services/location-pdf-core.mjs';
 type Row=Record<string,any>;
 export type MonthlyContext={employee:Row;company:Row;cargo:Row|null;point:Row;marks:Row[];benefits:Row[]};
@@ -28,7 +29,7 @@ export function assertMonthlyIdentity({employee,company,cargo}:MonthlyContext){
 }
 /** Ficha de ponto no layout do Desktop. Só imprime marcações registradas; não cria horários. */
 export async function buildPointPdf(context:MonthlyContext){
- const {employee,company,cargo,point,marks}=context;if(!marks.length)throw Error('Registre as marcações antes de gerar a ficha de ponto.');
+ const {employee,company,cargo,point}=context,marks=context.marks.filter(row=>!beforeAdmission(employee,row.data));if(!marks.length)throw Error('Registre as marcações antes de gerar a ficha de ponto.');
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),page=doc.addPage([841.89,595.28]),margin=26,width=841.89-margin*2,title=competenceTitle(point.competencia);
  const heading='FICHA DE PONTO - '+title;page.drawText(clean(heading),{x:(841.89-bold.widthOfTextAtSize(clean(heading),16))/2,y:553,size:16,font:bold,color:ink});
  const meta=[['Empregador: '+company.razao_social,'CNPJ: '+formatCnpj(company.cnpj),'Empregado: '+employee.nome,'CPF: '+formatCpf(employee.cpf)],['Função: '+cargo?.nome,'Nº ordem: '+(employee.matricula||employee.id),'Horário: '+point.jornada_inicio+' às '+point.jornada_fim,'Intervalo: '+point.intervalo_inicio+' às '+point.intervalo_fim]],shares=[.32,.18,.32,.18];
@@ -42,10 +43,10 @@ export async function buildPointPdf(context:MonthlyContext){
  const note='Declaro que as marcações acima correspondem à jornada realizada no período.';page.drawText(note,{x:(841.89-font.widthOfTextAtSize(note,7.5))/2,y:18,size:7.5,font,color:line});
  return doc.save();
 }
-/** Um recibo por benefício, com os mesmos campos do Desktop (data no dia 5 da competência). */
+/** Um recibo por benefício, com os mesmos campos do Desktop (data no dia 5 da competência, ou na admissão se ela for depois). */
 export async function buildReceiptPdf(context:MonthlyContext){
  const {employee,company,cargo,point,benefits}=context;if(!benefits.length)return null;
- const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),margin=40,width=595.28-margin*2,title=competenceTitle(point.competencia),date=(point.competencia+'-05').split('-').reverse().join('/'),block=208;
+ const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold),margin=40,width=595.28-margin*2,title=competenceTitle(point.competencia),date=(admissionOf(employee)>point.competencia+'-05'?admissionOf(employee):point.competencia+'-05').split('-').reverse().join('/'),block=208;
  let page!:PDFPage,top=0;const start=()=>{page=doc.addPage([595.28,841.89]);const heading=clean('RECIBOS DE BENEFÍCIOS - '+title);page.drawText(heading,{x:(595.28-bold.widthOfTextAtSize(heading,14))/2,y:795,size:14,font:bold,color:ink});top=778};
  start();
  for(const item of benefits){

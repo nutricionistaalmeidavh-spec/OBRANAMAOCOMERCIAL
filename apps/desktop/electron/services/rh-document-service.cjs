@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { sanitizeName } = require('./file-service.cjs')
 const { employeeIdentityIssues } = require('./employee-identity.cjs')
-const { filterBenefitsByPolicy, receiptDocumentSelection, isActiveEmployee, pendingReceiptCredits } = require('./domain-core.cjs')
+const { admittedIn, assertAdmitted, filterBenefitsByPolicy, receiptDocumentSelection, isActiveEmployee, pendingReceiptCredits } = require('./domain-core.cjs')
 
 const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
 
@@ -22,6 +22,7 @@ class RhDocumentService {
 
   async centralContext(payload, { autoFill = true } = {}) {
     let context = await this.rh.timeDocumentContext(payload)
+    if (context?.employee) assertAdmitted(context.employee, payload.competencia)
     if (autoFill && context?.company && receiptDocumentSelection(payload, context.company.politica_recibos).point && !context.marks?.length) {
       await this.rh.timeAutoFill({ funcionario_id: payload.funcionario_id, competencia: payload.competencia, overwrite: false, expectedRevision: context?.point?.revision })
       context = await this.rh.timeDocumentContext(payload)
@@ -114,14 +115,14 @@ class RhDocumentService {
     return this.generateCentralDocuments(payload)
   }
 
-  async centralEmployees() {
+  async centralEmployees(competencia) {
     const rows = await this.dataAccess.list('funcionarios')
-    return (rows || []).filter(isActiveEmployee)
+    return (rows || []).filter(employee => isActiveEmployee(employee) && admittedIn(employee, competencia))
   }
 
   async prepareCentralEntries(payload, employeeIds = null) {
     const selected = employeeIds ? new Set(employeeIds.map(Number)) : null
-    const employees = (await this.centralEmployees()).filter(employee => !selected || selected.has(Number(employee.id)))
+    const employees = (await this.centralEmployees(payload.competencia)).filter(employee => !selected || selected.has(Number(employee.id)))
     const entries = []
     for (const employee of employees) {
       try { entries.push(await this.printableCentralEntry(employee.id, payload.competencia, payload.paymentDate, payload)) }
@@ -135,8 +136,8 @@ class RhDocumentService {
       const state = this.state()
       if (state === 'central-ready') return this.blocked()
       const employees = state === 'local' || state === 'migration-required'
-        ? this.localTime.employeeIdsForDocuments()
-        : await this.centralEmployees()
+        ? this.localTime.employeeIdsForDocuments(payload.competencia)
+        : await this.centralEmployees(payload.competencia)
       const results = []
       for (const employee of employees) {
         try {
@@ -167,7 +168,7 @@ class RhDocumentService {
       return { ...printed, reprint: true, source: 'central-rh', storage: 'central' }
     }
 
-    const employees = await this.centralEmployees()
+    const employees = await this.centralEmployees(payload.competencia)
     const results = []
     for (const employee of employees) {
       try {

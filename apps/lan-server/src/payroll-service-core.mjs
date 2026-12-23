@@ -2,7 +2,7 @@ import { ConcurrencyService } from './concurrency-service.mjs'
 
 
 export function createPayrollServiceClass(domainCore) {
-const { payrollDueDate, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = domainCore
+const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = domainCore
 return class PayrollService {
   constructor({ repository, now = () => new Date().toISOString() }) {
     if (!repository?.connection) throw new Error('Repositório LAN inválido para Folha.')
@@ -92,9 +92,14 @@ return class PayrollService {
   }
 
   syncFixed(sheet, employee, cargo) {
+    // Antes da admissão não há salário nem benefício; se a data foi corrigida, sai o que ainda estava pendente.
+    if (!admittedIn(employee, sheet.competencia)) {
+      this.db.prepare("DELETE FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND origem='cargo' AND status='pendente' AND importacao_linha_id IS NULL").run(sheet.id, employee.id)
+      return
+    }
     const fixed = []
     const salary = Number(employee.salario_centavos || cargo?.salario_base_centavos || 0)
-    if (salary) fixed.push({ tipo: 'salario', descricao: 'Salário base', valor: salary, natureza: 'credito', quinzena: 1 })
+    if (salary) fixed.push({ tipo: 'salario', ...admissionSalary(employee, sheet.competencia, salary), natureza: 'credito', quinzena: 1 })
 
     const benefitMap = new Map()
     if (cargo) {
@@ -165,6 +170,7 @@ return class PayrollService {
 
   saveVariable(payload) {
     const { employee, sheet } = this.ensureSheet(payload.funcionario_id, payload.competencia)
+    assertAdmitted(employee, payload.competencia)
     const data = {
       id: payload.id,
       empresa_id: employee.empresa_id,
@@ -287,7 +293,7 @@ return class PayrollService {
     const employeeEntries = employees.map(employee => {
       const data = this.getEmployee({ funcionario_id: employee.id, competencia })
       return { employee: data.employee, cargo: data.cargo, launches: data.launches, payments: data.payments }
-    })
+    }).filter(entry => entry.launches.length || admittedIn(entry.employee, competencia))
 
     const accountWhere = ["c.deleted_at IS NULL", "c.tipo='pagar'", 'c.competencia=?']
     const accountParams = [competencia]
@@ -321,6 +327,7 @@ return class PayrollService {
     const result = []
     for (const employee of employees) {
       const data = this.getEmployee({ funcionario_id: employee.id, competencia })
+      if (!data.launches.length && !admittedIn(employee, competencia)) continue
       result.push(...payrollPendingRows({ employee, cargo: data.cargo, competencia, launches: data.launches, payments: data.payments }))
     }
     return result

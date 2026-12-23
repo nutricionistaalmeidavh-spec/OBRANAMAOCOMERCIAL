@@ -81,17 +81,18 @@ export class OperationalP1Core {
     })
     return {items,contracts,competencia,obraId}
   }
+  // Matriz e lançamento em lote só consideram dias a partir da admissão.
   timeMatrix(payload={}) {
     this.requireDomain('rh')
     const competencia=validCompetence(payload.competencia)
     const obraId=payload.obraId?requireWork(payload.obraId):null
     const empresaId=payload.empresaId?Number(payload.empresaId):null
     if(empresaId!==null&&(!Number.isSafeInteger(empresaId)||empresaId<=0))throw new Error('Empresa inválida.')
-    const conditions=["e.deleted_at IS NULL","LOWER(TRIM(COALESCE(e.status,'')))='ativo'"]
-    const args=[]
+    const conditions=["e.deleted_at IS NULL","LOWER(TRIM(COALESCE(e.status,'')))='ativo'","substr(COALESCE(e.admissao,''),1,7)<=?"]
+    const args=[competencia]
     if(obraId){conditions.push('e.obra_atual_id=?');args.push(obraId)}
     if(empresaId){conditions.push('e.empresa_id=?');args.push(empresaId)}
-    const employees=this.db.db.prepare(`SELECT e.id,e.nome,e.empresa_id,e.obra_atual_id
+    const employees=this.db.db.prepare(`SELECT e.id,e.nome,e.empresa_id,e.obra_atual_id,substr(COALESCE(e.admissao,''),1,10) AS admissao
       FROM funcionarios e WHERE ${conditions.join(' AND ')} ORDER BY e.nome,e.id LIMIT 61`).all(...args)
     const truncated=employees.length>60
     const chosen=employees.slice(0,60)
@@ -116,6 +117,7 @@ export class OperationalP1Core {
     for(const employee of chosen){
       for(let day=1;day<=lastDay;day++){
         const data=competencia+'-'+String(day).padStart(2,'0')
+        if(data<employee.admissao)continue
         const mark=index.get(employee.id+'|'+data)
         const current={id:employee.id+'|'+data,funcionario_id:employee.id,
           funcionario_nome:employee.nome,empresa_id:employee.empresa_id,obra_atual_id:employee.obra_atual_id,
@@ -167,6 +169,7 @@ export class OperationalP1Core {
         try{
           const employee=this.db.get('funcionarios',row.funcionario_id)
           if(!employee||employee.deleted_at||employee.status!=='ativo')throw new Error('Funcionário inativo ou inexistente.')
+          if(row.data<String(employee.admissao||'').slice(0,10))throw new Error('Dia anterior à admissão do funcionário.')
           if(obraId&&Number(employee.obra_atual_id)!==obraId)throw new Error('Funcionário não pertence à obra selecionada.')
           if(empresaId&&Number(employee.empresa_id)!==empresaId)throw new Error('Funcionário não pertence à empresa selecionada.')
           const point=this.db.db.prepare('SELECT * FROM pontos_mensais WHERE funcionario_id=? AND competencia=?').get(row.funcionario_id,competencia)

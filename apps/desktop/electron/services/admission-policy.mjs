@@ -4,9 +4,9 @@ const REQUIRED = Object.freeze({
   contrato_experiencia:['nome','cpf','ctps','ctps_serie','admissao','cargo_id','salario_centavos','jornada_inicio','intervalo_inicio','intervalo_fim','jornada_fim','experiencia_dias','experiencia_fim'],
   ficha_registro:['nome','cpf','rg','rg_orgao','data_nascimento','naturalidade','nacionalidade','estado_civil','pai','mae','ctps','ctps_serie','pis','endereco_logradouro','endereco_numero','endereco_bairro','endereco_cidade','endereco_uf','cep','matricula_esocial','admissao','cargo_id','salario_centavos','fgts_optante','fgts_opcao_em'],
   ordem_servico:['nome','cpf','admissao','cargo_id'],
-  vale_transporte:['nome','cpf','ctps','ctps_serie','cargo_id','endereco_logradouro','endereco_numero','endereco_bairro','endereco_cidade','endereco_uf','cep','vale_transporte_opcao'],
+  vale_transporte:['nome','cpf','admissao','ctps','ctps_serie','cargo_id','endereco_logradouro','endereco_numero','endereco_bairro','endereco_cidade','endereco_uf','cep','vale_transporte_opcao'],
   ficha_epi:['nome','cargo_id','admissao'],
-  carta_sindical:['nome','ctps','ctps_serie']
+  carta_sindical:['nome','admissao','ctps','ctps_serie']
 })
 
 function hasValue(value){if(value===0||value===false)return true;return value!==null&&value!==undefined&&String(value).trim()!==''}

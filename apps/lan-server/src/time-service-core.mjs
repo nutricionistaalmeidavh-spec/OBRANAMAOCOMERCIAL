@@ -37,7 +37,7 @@ function monthDays(competence) {
 }
 
 export function createTimeServiceClass(domainCore) {
-const { isActiveEmployee, receiptBenefitCredits } = domainCore
+const { admissionDate, isActiveEmployee, receiptBenefitCredits } = domainCore
 return class TimeService {
   constructor({ repository }) {
     if (!repository?.connection) throw new Error('Repositório LAN inválido para Ponto.')
@@ -94,6 +94,7 @@ return class TimeService {
       `)
 
       for (const day of monthDays(point.competencia)) {
+        if (day.data < admissionDate(employee)) continue
         if (!overwrite && exists.get(employee.empresa_id, point.id, day.data)) continue
         const weekend = day.weekday === 0 ? 'domingo' : day.weekday === 6 ? 'sabado' : null
         const values = weekend
@@ -133,6 +134,7 @@ return class TimeService {
       `)
 
       for (const row of payload.marks || []) {
+        if (row.data < admissionDate(employee)) continue
         const tipo = ALLOWED_TYPES.has(row.tipo) ? row.tipo : 'trabalho'
         const values = tipo === 'trabalho'
           ? [cleanTime(row.entrada), cleanTime(row.intervalo_saida), cleanTime(row.intervalo_entrada), cleanTime(row.saida)]
