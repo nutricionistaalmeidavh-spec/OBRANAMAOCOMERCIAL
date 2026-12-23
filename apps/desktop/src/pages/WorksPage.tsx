@@ -165,6 +165,7 @@ export default function WorksPage() {
               <div><dt>Pago</dt><dd>{overviewAvailable('finance')?brl(totalPago):'—'}</dd></div>
               <div><dt>Medido</dt><dd>{overviewAvailable('medicoes')?brl(selectedOverview?.medido_centavos || 0):'—'}</dd></div>
             </dl>
+            {selectedWork?.observacoes && <p className="works-notes"><strong>Observações</strong>{selectedWork.observacoes}</p>}
           </>}
           <div className="works-shortcuts">
             <WorkShortcut icon={<BriefcaseBusiness size={18}/>} title="Etapas e subetapas" metric={`${frontCount} ${frontCount === 1 ? 'etapa' : 'etapas'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>

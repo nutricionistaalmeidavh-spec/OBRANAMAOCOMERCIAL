@@ -27,6 +27,12 @@
 .payroll-expense-links { margin-top: 12px; }
 .payroll-review-table { margin: 12px 0; max-height: 42vh; overflow: auto; }
 
+.company-expenses-card.payroll-review-card { padding: 18px; }
+.payroll-cost { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; padding: 0 0 16px; }
+.payroll-cost dt { color: #5b6881; font-size: 13px; }
+.payroll-cost dd { margin: 2px 0 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.payroll-cost div:last-child dd { font-weight: 700; }
+
 /* Folha da pessoa */
 .payroll-overview-filter .field-wide { grid-column: 2 / -1; }
 .payroll-period-header .status { display: inline-flex; align-items: center; flex: none; }

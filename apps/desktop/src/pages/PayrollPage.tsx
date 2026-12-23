@@ -307,7 +307,13 @@ export default function PayrollPage(){
     const total = expenses.reduce((sum, row) => sum + row.valor_centavos, 0)
     const financeHref = '/financeiro?' + new URLSearchParams({ tipo: 'pagar', competencia, empresa: empresaId, obra: obraId })
     const financeLink = <Link className="button button-secondary" to={financeHref}>Abrir contas a pagar</Link>
+    const staffCost = Number(data.totals?.custo_funcionarios_centavos || 0)
     return <Card className="company-expenses-card payroll-review-card">
+      <dl className="payroll-cost">
+        <div><dt>Folha com encargos</dt><dd>{brl(staffCost)}</dd></div>
+        <div><dt>Despesas da empresa</dt><dd>{brl(total)}</dd></div>
+        <div><dt>Custo total da competência</dt><dd>{brl(staffCost + total)}</dd></div>
+      </dl>
       <div className="section-heading">
         <div><h2>Despesas e encargos da competência</h2><p>{competenceLabel(competencia)} · valores de contas a pagar, excluída a própria folha.</p></div>
         <strong>{brl(total)}</strong>
