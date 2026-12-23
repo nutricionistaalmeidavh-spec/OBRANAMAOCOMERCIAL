@@ -432,7 +432,7 @@ function createReceivedNotesService(db, { audit = () => {} } = {}) {
       itens:db.prepare('SELECT c.id,c.descricao,c.competencia,c.vencimento,c.valor_centavos'+where+' ORDER BY c.competencia DESC,c.id DESC LIMIT ? OFFSET ?').all(obraId,limit,offset) }
   }
   /** Põe etapa e subetapa em despesas já lançadas. Valor, pagamento e vencimento não mudam. */
-  const classify = payload => {
+  const classify = (payload, actor=null) => {
     const obraId=positiveId(payload?.obra_id,'Obra')
     row('obras',obraId,'Obra')
     const frontId=positiveId(payload?.frente_id,'Etapa'),subId=optionalId(payload?.subfrente_id,'Subetapa')
@@ -440,7 +440,9 @@ function createReceivedNotesService(db, { audit = () => {} } = {}) {
     if (subId&&Number(sameWork('subfrentes_obra',subId,obraId,'Subetapa').frente_id)!==frontId) throw new Error('A subetapa deve pertencer à etapa selecionada.')
     if (!Array.isArray(payload.conta_ids)||!payload.conta_ids.length||payload.conta_ids.length>100) throw new Error('Selecione de 1 a 100 despesas.')
     const ids=[...new Set(payload.conta_ids.map(id=>positiveId(id,'Conta')))]
-    const versioned=!!db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='record_revisions'").get()
+    const present=name=>!!db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name=?").get(name)
+    // O Desktop local registra na auditoria dele; servidor da empresa e web, nesta tabela.
+    const versioned=present('record_revisions'),logged=present('conta_classificacoes')
     db.exec('BEGIN IMMEDIATE')
     try {
       for (const id of ids) {
@@ -448,6 +450,7 @@ function createReceivedNotesService(db, { audit = () => {} } = {}) {
         db.prepare('UPDATE contas SET frente_id=?,subfrente_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(frontId,subId,id)
         // Quem estiver com esta conta aberta precisa recarregar antes de salvar por cima.
         if (versioned) db.prepare("UPDATE record_revisions SET revision=revision+1 WHERE resource_type='contas' AND resource_id=?").run(String(id))
+        if (logged) db.prepare('INSERT INTO conta_classificacoes(conta_id,obra_id,frente_id,subfrente_id,ator) VALUES(?,?,?,?,?)').run(id,obraId,frontId,subId,actor?String(actor).slice(0,200):null)
         audit('contas',id,'classificar',{ frente_id:frontId,subfrente_id:subId })
       }
       db.exec('COMMIT')

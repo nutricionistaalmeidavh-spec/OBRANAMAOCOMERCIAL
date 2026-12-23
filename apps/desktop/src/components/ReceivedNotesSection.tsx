@@ -13,7 +13,7 @@ import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, toCents, today } from '../utils/format'
 
 type NoteItem = { id?:number; descricao:string; quantidade:string; unidade:string; valor_unitario:string; frente_id:string; subfrente_id:string; pedido_item_id:string; material_id?:string; material_label?:string; servico?:boolean }
-type NoteForm = { id?:number; revision?:number; fornecedor_id:string; numero:string; serie:string; emissao:string; data_recebimento:string; pedido_compra_id:string; conta_id:string; observacoes:string; itens:NoteItem[] }
+type NoteForm = { id?:number; revision?:number; documento_id?:number|null; fornecedor_id:string; numero:string; serie:string; emissao:string; data_recebimento:string; pedido_compra_id:string; conta_id:string; observacoes:string; itens:NoteItem[] }
 const emptyItem=():NoteItem=>({descricao:'',quantidade:'1',unidade:'un',valor_unitario:'',frente_id:'',subfrente_id:'',pedido_item_id:''})
 const blank=():NoteForm=>({fornecedor_id:'',numero:'',serie:'',emissao:today(),data_recebimento:today(),pedido_compra_id:'',conta_id:'',observacoes:'',itens:[emptyItem()]})
 
@@ -30,6 +30,10 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
   const [pendingAttachment,setPendingAttachment]=useState<number|null>(null)
   const [reportRevision,setReportRevision]=useState(0)
   const [itemGrid,setItemGrid]=useState(false)
+  const [file,setFile]=useState<File|null>(null)
+  const [supplier,setSupplier]=useState<{nome:string;documento:string;telefone:string;email:string}|null>(null)
+  const [supplierBusy,setSupplierBusy]=useState(false)
+  const [supplierError,setSupplierError]=useState('')
   const [history,setHistory]=useState<{numero:string;versions:any[]}|null>(null)
   const [itemImportBusy,setItemImportBusy]=useState(false)
   const works=useAsync(()=>obraId?window.fluxoDre.obras.list():Promise.resolve([]),[obraId])
@@ -89,7 +93,7 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
     })
   }
   function open(){
-    setItemGrid(false);setManualMode(false);setManualReview(null);setMaterialQuery('')
+    setItemGrid(false);setManualMode(false);setManualReview(null);setMaterialQuery('');setFile(null)
     setError('')
     setForm(blank())
   }
@@ -100,7 +104,7 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
       open()
       const text=(value:unknown)=>value===null||value===undefined?'':String(value)
       setForm({
-        id:Number(note.id),revision:Number(note.revision),fornecedor_id:text(note.fornecedor_id),numero:text(note.numero),serie:text(note.serie),
+        id:Number(note.id),revision:Number(note.revision),documento_id:note.documento_id||null,fornecedor_id:text(note.fornecedor_id),numero:text(note.numero),serie:text(note.serie),
         emissao:text(note.emissao),data_recebimento:text(note.data_recebimento),pedido_compra_id:text(note.pedido_compra_id),conta_id:text(note.conta_id),observacoes:text(note.observacoes),
         itens:note.itens.map((item:any)=>({id:Number(item.id),descricao:text(item.descricao),quantidade:text(item.quantidade),unidade:text(item.unidade)||'un',
           valor_unitario:(Number(item.valor_unitario_centavos)/100).toFixed(2).replace('.',','),frente_id:text(item.frente_id),subfrente_id:text(item.subfrente_id),pedido_item_id:text(item.pedido_item_id)}))
@@ -159,25 +163,42 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
       notes.reload()
       summary.reload()
       setReportRevision(value=>value+1)
-      setPendingAttachment(form.id?null:created.id)
+      if(file&&!created.documento_id)await attach(created.id,file)
+      else setPendingAttachment(form.id?null:created.id)
     }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a nota.')}
     finally{setSaving(false)}
   }
-  async function attach(id:number){
+  async function saveSupplier(event:FormEvent){
+    event.preventDefault()
+    if(!supplier||!work||supplierBusy)return
+    const name=supplier.nome.trim(),digits=(value:unknown)=>String(value||'').replace(/\D/g,'')
+    const known=suppliers.data?.find((item:any)=>(!item.empresa_id||Number(item.empresa_id)===Number(work.empresa_id))&&(String(item.nome).trim().toLowerCase()===name.toLowerCase()||(digits(supplier.documento)&&digits(item.documento)===digits(supplier.documento))))
+    if(known){setSupplierError('Este fornecedor já está cadastrado como '+known.nome+'.');return}
+    setSupplierBusy(true);setSupplierError('')
+    try{
+      const saved=await window.fluxoDre.fornecedores.save({empresa_id:Number(work.empresa_id),nome:name,documento:supplier.documento.trim()||null,telefone:supplier.telefone.trim()||null,email:supplier.email.trim()||null})
+      await suppliers.reload()
+      setForm(current=>current?{...current,fornecedor_id:String(saved.id),pedido_compra_id:'',conta_id:''}:null)
+      setSupplier(null)
+    }catch(e){setSupplierError(e instanceof Error?e.message:'Não foi possível cadastrar o fornecedor.')}
+    finally{setSupplierBusy(false)}
+  }
+  async function attach(id:number,chosen:File|null=null){
     if(!obraId||!work)return
     setError('')
     try{
       const note=await window.fluxoDre.compras.notas.get(id)
-      const document=await window.fluxoDre.documentos.importForWork({
+      const data={
         obra_id:Number(note.obra_id),categoria:'nota_fiscal',title:'Nota recebida '+note.numero,
         frente_id:note.itens.find((item:any)=>item.frente_id&&(!item.obra_id||Number(item.obra_id)===Number(note.obra_id)))?.frente_id||null
-      })
+      }
+      const document=await (chosen?window.fluxoDre.documentos.uploadForWork(data,chosen):window.fluxoDre.documentos.importForWork(data))
       if(!document)return
       await window.fluxoDre.compras.notas.attach(id,document.id)
       setPendingAttachment(null)
       setNotice('Documento anexado à nota recebida. Os dados continuam vinculados ao mesmo registro.')
       notes.reload()
-    }catch(e){setError(e instanceof Error?e.message:'Não foi possível anexar o arquivo.')}
+    }catch(e){if(chosen)setPendingAttachment(id);setError((chosen?'A nota foi salva, mas o anexo não entrou. ':'')+(e instanceof Error?e.message:'Não foi possível anexar o arquivo.'))}
   }
   async function openAttachment(documentId:number) {
     setError('')
@@ -217,6 +238,7 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
       <form onSubmit={submit}>
         <div className="modal-body form-grid">
           <Field label="Fornecedor" required wide><select required value={form?.fornecedor_id||''} onChange={e=>setForm({...form!,fornecedor_id:e.target.value,pedido_compra_id:'',conta_id:''})}><option value="">Selecione o fornecedor</option>{suppliers.data?.filter((supplier:any)=>!supplier.empresa_id||Number(supplier.empresa_id)===Number(work?.empresa_id)).map((supplier:any)=><option value={supplier.id} key={supplier.id}>{supplier.nome}</option>)}</select></Field>
+          <div className="field-wide" style={{marginTop:-6}}><Button type="button" variant="secondary" icon={<Plus size={15}/>} onClick={()=>{setSupplierError('');setSupplier({nome:'',documento:'',telefone:'',email:''})}}>Novo fornecedor</Button></div>
           <Field label="Número da nota" required><input required value={form?.numero||''} onChange={e=>setForm({...form!,numero:e.target.value})}/></Field>
           <Field label="Série"><input value={form?.serie||''} onChange={e=>setForm({...form!,serie:e.target.value})}/></Field>
           <Field label="Emissão" required><input required type="date" value={form?.emissao||''} onChange={e=>setForm({...form!,emissao:e.target.value})}/></Field>
@@ -257,6 +279,7 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
             </div>)}
             <Button type="button" variant="secondary" icon={<Plus size={15}/>} onClick={()=>setForm(current=>current?{...current,itens:[...current.itens,emptyItem()]}:null)}>Adicionar item</Button>
           </div>
+          {!form?.documento_id&&<Field label="Anexo (PDF ou imagem)" wide hint="Entra junto quando a nota for salva. Até 25 MB."><input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files?.[0]||null)}/></Field>}
           <Field label="Observações" wide><textarea value={form?.observacoes||''} onChange={e=>setForm({...form!,observacoes:e.target.value})}/></Field>
           <div className="field-wide"><strong>Total da nota: {brl(Math.round(amount))}</strong><p style={{fontSize:12,color:'#647084'}}>{manualMode?'A próxima etapa permite conferir rateio, recebimentos e parcelas. Nenhum registro será criado antes da confirmação.':'Salvar a nota não gera contas ou entrada de estoque. Vincule apenas registros já existentes.'}</p></div>
           {error&&<p role="alert" className="field-wide" style={{color:'#b42318'}}>{error}</p>}
@@ -264,7 +287,14 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
         <FormActions onCancel={()=>setForm(null)} submitLabel={manualMode?'Conferir integração':form?.id?'Salvar correção':'Salvar nota recebida'} loading={saving}/>
       </form>
     </Modal>
-    {manualReview&&obraId&&<Modal open title="Conferir compra manual integrada" size="lg" onClose={()=>!reviewBusy&&setManualReview(null)}><div className="modal-body"><NfeCommitPanel obraId={obraId} preview={manualReview.preview} recognition={manualReview.recognition} manual={manualReview.source} initialScopes={manualReview.scopes} onBusyChange={setReviewBusy} onImported={result=>{setManualReview(null);setForm(null);setNotice('Nota manual integrada. Recebimentos e contas registrados conforme conferência.');setPendingAttachment(result?.nota_id??null);void notes.reload();void summary.reload();setReportRevision(v=>v+1)}}/></div></Modal>}
+    {manualReview&&obraId&&<Modal open title="Conferir compra manual integrada" size="lg" onClose={()=>!reviewBusy&&setManualReview(null)}><div className="modal-body"><NfeCommitPanel obraId={obraId} preview={manualReview.preview} recognition={manualReview.recognition} manual={manualReview.source} initialScopes={manualReview.scopes} onBusyChange={setReviewBusy} onImported={result=>{setManualReview(null);setForm(null);setNotice('Nota manual integrada. Recebimentos e contas registrados conforme conferência.');if(file&&result?.nota_id)void attach(result.nota_id,file);else setPendingAttachment(result?.nota_id??null);void notes.reload();void summary.reload();setReportRevision(v=>v+1)}}/></div></Modal>}
+    <Modal open={!!supplier} title="Novo fornecedor" onClose={()=>!supplierBusy&&setSupplier(null)}><form onSubmit={saveSupplier}><div className="modal-body form-grid">
+      <Field label="Nome" required wide><input required autoFocus value={supplier?.nome||''} onChange={e=>setSupplier({...supplier!,nome:e.target.value})}/></Field>
+      <Field label="CPF ou CNPJ"><input value={supplier?.documento||''} onChange={e=>setSupplier({...supplier!,documento:e.target.value})}/></Field>
+      <Field label="Telefone"><input value={supplier?.telefone||''} onChange={e=>setSupplier({...supplier!,telefone:e.target.value})}/></Field>
+      <Field label="E-mail" wide><input type="email" value={supplier?.email||''} onChange={e=>setSupplier({...supplier!,email:e.target.value})}/></Field>
+      {supplierError&&<p role="alert" className="field-wide" style={{color:'#b42318'}}>{supplierError}</p>}
+    </div><FormActions onCancel={()=>setSupplier(null)} submitLabel="Cadastrar fornecedor" loading={supplierBusy}/></form></Modal>
     <Modal open={!!history} title={'Versões anteriores da nota '+(history?.numero||'')} onClose={()=>setHistory(null)} size="lg"><div className="modal-body">
       {history?.versions.map((version:any)=><section key={version.revision} style={{marginBottom:18}}>
         <h3>Versão {version.revision} — trocada em {new Date(version.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</h3>

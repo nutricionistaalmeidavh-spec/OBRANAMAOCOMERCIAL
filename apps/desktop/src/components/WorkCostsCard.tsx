@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import HelpTip from './HelpTip'
 import { Button, Card, Empty, Field, Loading } from './ui'
 import { useAsync } from '../hooks/useAsync'
@@ -19,10 +20,14 @@ export default function WorkCostsCard({obraId,revision=0}:{obraId:number|null;re
   const [error,setError]=useState('')
   const [message,setMessage]=useState('')
   useEffect(()=>{setOpen(false);setPage(0);setSelected([]);setStage('');setSubstage('');setError('');setMessage('')},[obraId])
+  const { search }=useLocation(),box=useRef<HTMLDivElement>(null)
   const costs=useAsync(()=>obraId?window.fluxoDre.compras.notas.costs({obra_id:obraId}):Promise.resolve(null),[obraId,revision,version])
   const missing=useAsync(()=>open&&obraId?window.fluxoDre.compras.notas.unclassified({obra_id:obraId,limit:PAGE,offset:page*PAGE}):Promise.resolve(null),[open,obraId,page,version])
   const stages=useAsync(()=>open&&obraId?window.fluxoDre.frentes.list({obra_id:obraId}):Promise.resolve([]),[open,obraId])
   const substages=useAsync(()=>open&&obraId?window.fluxoDre.subfrentes.list({obra_id:obraId}):Promise.resolve([]),[open,obraId])
+  // Atalho da tela Obras: abre Compras já nos custos.
+  const ready=!!costs.data
+  useEffect(()=>{if(ready&&new URLSearchParams(search).get('foco')==='custos')box.current?.scrollIntoView({block:'start'})},[ready,search])
   if(!obraId)return null
   const totals=costs.data?.totais
   const rows=missing.data?.itens||[]
@@ -38,7 +43,7 @@ export default function WorkCostsCard({obraId,revision=0}:{obraId:number|null;re
     finally{setSaving(false)}
   }
   const goTo=(next:number)=>{setSelected([]);setPage(next)}
-  return <Card style={{marginTop:14}}>
+  return <div ref={box} style={{scrollMarginTop:16}}><Card style={{marginTop:14}}>
     <div className="card-header">
       <div className="help-heading"><h2>Custos da obra por etapa</h2><HelpTip label="Como o custo é somado" text="Soma as contas a pagar e as notas só documentais. Quando a nota está ligada a uma conta, a compra conta uma vez só. Inclui o que ainda não foi pago."/></div>
       {!!totals?.contas_sem_etapa&&<Button variant="secondary" onClick={()=>setOpen(value=>!value)}>{open?'Fechar classificação':'Classificar '+plural(totals.contas_sem_etapa,'despesa sem etapa','despesas sem etapa')}</Button>}
@@ -83,5 +88,5 @@ export default function WorkCostsCard({obraId,revision=0}:{obraId:number|null;re
         {!!costs.data.divergencias.length&&<p role="status" style={{fontSize:13,marginTop:10}}>{plural(costs.data.divergencias.length,'conta tem','contas têm')} valor diferente das notas ligadas a ela.</p>}
       </>:<Empty title="Nenhum custo registrado" description="Lance contas a pagar ou notas recebidas nesta obra."/>)}
     </div>
-  </Card>
+  </Card></div>
 }

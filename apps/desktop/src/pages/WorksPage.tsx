@@ -1,4 +1,4 @@
-import { ArrowRight, BriefcaseBusiness, CalendarClock, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
+import { Coins, ArrowRight, BriefcaseBusiness, CalendarClock, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, Confirm, Empty, Field, FormActions, Kpi, Loading, Modal, PageHeader, Status } from '../components/ui'
@@ -120,7 +120,7 @@ export default function WorksPage() {
   const frontCount = selectedOverview?.frentes?.length || 0
   const stageCount = selectedOverview?.cronograma?.length || 0
   const rdoCount = selectedOverview?.rdos?.length || 0
-  const pendingCount = selectedOverview?.pendências?.length || 0
+  const pendingCount = selectedOverview?.pendencias?.length || 0
   const totalContratado = selectedOverview?.frentes?.reduce((sum: number, item: any) => sum + Number(item.contratado_centavos || 0), 0) || 0
   const totalPago = selectedOverview?.frentes?.reduce((sum: number, item: any) => sum + Number(item.pago_centavos || 0), 0) || 0
   const overviewPartial = selectedOverview?.serverPartial === true
@@ -179,6 +179,7 @@ export default function WorksPage() {
         <OperationCard icon={<BriefcaseBusiness size={22}/>} title="Etapas e subetapas" text="Organize os serviços da obra em etapas, subetapas e checklists." metric={`${frontCount} etapas`} detail={`${selectedOverview?.frentes?.filter((front: any) => front.status === 'ativa').length || 0} ativas`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>
         <OperationCard icon={<CalendarClock size={22}/>} title="Planejamento" text="Etapas, Curva S, previsto x realizado e caixa por obra." metric={`${stageCount} etapas`} detail={selectedOverview?.cronograma?.[0] ? `Próxima: ${selectedOverview.cronograma[0].nome}` : 'Sem etapas'} disabled={!selectedId||!moduleActive('planning')} disabledReason={serverMode&&!moduleActive('planning')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/planejamento?obra=${selectedId}`)}/>
         <OperationCard icon={<NotebookPen size={22}/>} title="Diário de obra" text="RDOs, equipe, equipamentos, ocorrências, anexos e pendências." metric={`${rdoCount} RDOs`} detail={pendingCount ? `${pendingCount} pendências abertas` : 'Sem pendências'} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/rdo?obra=${selectedId}`)}/>
+        <OperationCard icon={<Coins size={22}/>} title="Custos por etapa" text="Contas e notas somadas por etapa, comparadas com o orçado." metric="Abrir custos" detail="Pago e a pagar" disabled={!selectedId||!moduleActive('finance')} disabledReason={serverMode&&!moduleActive('finance')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/compras?obra=${selectedId}&foco=custos`)}/>
         <OperationCard icon={<HardHat size={22}/>} title="Obra 360" text="Resumo financeiro e operacional da obra." metric={overviewAvailable('medicoes')?brl(selectedOverview?.medido_centavos || 0):'—'} detail={selectedOverview?.serverPartial?'Resumo disponível':'Medições da obra'} disabled={!selectedId||!moduleActive('core')} disabledReason={serverMode&&!moduleActive('core')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/obras/${selectedId}`)}/>
       </div>
     </> : <Card><Empty title="Nenhuma obra cadastrada" description="Cadastre a primeira obra para organizar orçamento, medições e resultado." action={<Button onClick={() => open()}>Cadastrar obra</Button>}/></Card>}

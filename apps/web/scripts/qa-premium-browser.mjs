@@ -59,11 +59,17 @@ try{
  await costs.getByRole('button',{name:'Classificar 1 despesa',exact:true}).click();await costs.getByText('1 despesa classificada.').waitFor();
  await costs.getByRole('row',{name:/Hidráulica/}).waitFor();assert.equal(await costs.getByRole('button',{name:/sem etapa/}).count(),0);
  await page.getByRole('button',{name:'Cadastrar nota recebida'}).click();
- const noteForm=page.locator('.modal').last();
- await field(noteForm,'Fornecedor').selectOption({label:'Fornecedor QA'});await field(noteForm,'Número da nota').fill('QA-55');
+ const noteForm=page.getByRole('dialog',{name:/nota recebida$/});
+ // Fornecedor cadastrado sem sair da nota; repetido é recusado; o anexo escolhido entra ao salvar.
+ await noteForm.getByRole('button',{name:'Novo fornecedor'}).click();const supplierForm=page.getByRole('dialog',{name:'Novo fornecedor'});
+ await field(supplierForm,'Nome').fill('fornecedor qa');await supplierForm.getByRole('button',{name:'Cadastrar fornecedor'}).click();await supplierForm.getByText('Este fornecedor já está cadastrado como Fornecedor QA.').waitFor();
+ await field(supplierForm,'Nome').fill('Hidráulica Nova QA');await page.screenshot({path:'qa-artifacts/premium-browser/nota-fornecedor.png'});await supplierForm.getByRole('button',{name:'Cadastrar fornecedor'}).click();await supplierForm.waitFor({state:'detached'});
+ await page.waitForFunction(()=>[...document.querySelectorAll('.modal select')].some(node=>node.selectedOptions[0]?.textContent==='Hidráulica Nova QA'));
+ await noteForm.locator('input[type="file"]').setInputFiles({name:'nota-qa.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 nota QA')});
+ await field(noteForm,'Número da nota').fill('QA-55');
  await field(noteForm,'Descrição').fill('Tubo QA');await field(noteForm,'Preço unitário \\(R\\$\\)').fill('10,00');await field(noteForm,'Etapa').selectOption({label:'Hidráulica'});
- await noteForm.getByRole('button',{name:'Salvar nota recebida'}).click();await costs.getByText(/1 nota não está ligada a uma conta/).waitFor();
- await page.getByRole('button',{name:'Editar nota QA-55'}).click();await noteForm.getByRole('heading',{name:'Editar nota recebida'}).waitFor();
+ await page.screenshot({path:'qa-artifacts/premium-browser/nota-nova.png'});await noteForm.getByRole('button',{name:'Salvar nota recebida'}).click();await page.getByText(/^Documento anexado à nota recebida/).waitFor();await page.getByRole('button',{name:'Abrir documento'}).waitFor();await costs.getByText(/1 nota não está ligada a uma conta/).waitFor();
+ await page.getByRole('button',{name:'Editar nota QA-55'}).click();await noteForm.getByRole('heading',{name:'Editar nota recebida'}).waitFor();assert.equal(await noteForm.locator('input[type="file"]').count(),0,'nota com documento não troca o anexo');
  await field(noteForm,'Preço unitário \\(R\\$\\)').fill('12,00');await field(noteForm,'Vincular conta existente').selectOption({index:1});
  await page.screenshot({path:'qa-artifacts/premium-browser/nota-editar.png'});
  await noteForm.getByRole('button',{name:'Salvar correção'}).click();await page.getByText('Nota QA-55 corrigida.').waitFor();
@@ -72,6 +78,12 @@ try{
  await page.getByRole('button',{name:'Histórico da nota QA-55'}).click();await page.getByRole('heading',{name:/^Versão 1/}).waitFor();
  await page.screenshot({path:'qa-artifacts/premium-browser/nota-historico.png'});await page.keyboard.press('Escape');
  const closeModal=page.locator('.modal').last().getByRole('button',{name:/Fechar/});if(await closeModal.count())await closeModal.first().click();
+ // Atalho em Obras e os mesmos custos no Obra 360.
+ await page.getByRole('link',{name:'Obras',exact:true}).click();await page.locator('.work-card',{hasText:'Custos por etapa'}).first().click();await costs.getByRole('row',{name:/Hidráulica/}).waitFor();
+ await page.waitForFunction(()=>{const node=[...document.querySelectorAll('h2')].find(item=>item.textContent==='Custos da obra por etapa');const top=node?.getBoundingClientRect().top;return top>=0&&top<innerHeight});
+ await page.getByRole('link',{name:'Obras',exact:true}).click();await page.locator('.work-card',{hasText:'Obra 360'}).first().click();await page.getByRole('heading',{name:'Resultado por etapa'}).waitFor();await costs.getByRole('row',{name:/Hidráulica/}).waitFor();
+ const pending=page.locator('table').filter({hasText:'Pend.'}).getByRole('row',{name:/Hidráulica/}).locator('td').last();assert.match(await pending.textContent(),/^\d+$/);
+ await page.screenshot({path:'qa-artifacts/premium-browser/obra-360.png',fullPage:true});
  await page.getByRole('link',{name:'Contas',exact:true}).click();await page.getByText(/· Hidráulica/).waitFor();
  await page.getByTitle('Editar').first().click();assert.equal(await field(page.locator('.modal').last(),'Etapa').evaluate(node=>node.selectedOptions[0].textContent),'Hidráulica');
  await page.screenshot({path:'qa-artifacts/premium-browser/conta-etapa.png'});await page.locator('.modal').last().getByRole('button',{name:'Cancelar'}).click();
@@ -82,7 +94,7 @@ try{
  await page.getByRole('button',{name:'Enviar documento',exact:true}).click();
  await page.getByText('Documento vinculado com sucesso.').waitFor();
  await page.getByRole('cell',{name:'Documento navegador QA'}).waitFor();
- const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar',exact:true}).click();const download=await downloadPromise;
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('row').filter({hasText:'Documento navegador QA'}).getByRole('button',{name:'Baixar',exact:true}).click();const download=await downloadPromise;
  assert.equal(download.suggestedFilename(),'evidencia.txt');
  await page.screenshot({path:'qa-artifacts/premium-browser/documentos.png',fullPage:true});
  await page.getByRole('link',{name:'Importar cadastros',exact:true}).click();

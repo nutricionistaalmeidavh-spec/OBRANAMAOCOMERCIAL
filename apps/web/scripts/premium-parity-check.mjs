@@ -155,6 +155,8 @@ test('custos por etapa: conta, classificação em lote, nota corrigida e consoli
   assert.equal(call('sem etapa','unclassified',[query],'GET','/unclassified',query).ok,true);
   const wrong={obra_id:p.work,conta_ids:[1],frente_id:foreign},right={obra_id:p.work,conta_ids:[1],frente_id:stage,subfrente_id:sub};
   assert.ok(call('etapa errada','classify',[wrong],'POST','/classify',wrong).erro);assert.ok(call('classificar','classify',[right],'POST','/classify',right).ok);assert.ok(call('classificar de novo','classify',[right],'POST','/classify',right).erro);
+  assert.deepEqual(p.cloud.db.prepare('SELECT conta_id,ator FROM conta_classificacoes').all().map(row=>({...row})),[{conta_id:1,ator:'web:paridade'}]);
+  assert.equal(p.desktop.db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade='contas' AND acao='criar'").get().n,2);
   p.table('contas','SELECT descricao,frente_id,subfrente_id,valor_centavos,status FROM contas ORDER BY id');
   const note={empresa_id:p.company,obra_id:p.work,fornecedor_id:supplier,numero:'55',emissao:'2026-12-10',conta_id:1,itens:[{descricao:'Tubo',quantidade:2,valor_unitario_centavos:1000,frente_id:stage}]};
   const pick=row=>[row.id,row.valor_total_centavos,row.revision,row.editavel];

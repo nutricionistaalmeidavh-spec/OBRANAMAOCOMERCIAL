@@ -709,7 +709,7 @@ export function createLanServer({ serverVersion = LAN_SERVER_VERSION, repository
         authorizeAction(context,{domain:'finance',action:isEdit?'edit':isWrite?'create':'view'})
         if (url.pathname==='/api/v1/received-notes/classify') {
           if (request.method!=='POST') return methodNotAllowed(response,['POST'])
-          return sendJson(response,200,receivedNotes.classify(await readJson(request)))
+          return sendJson(response,200,receivedNotes.classify(await readJson(request),context.member?.memberId||context.device?.id))
         }
         if (url.pathname==='/api/v1/received-notes/costs' || url.pathname==='/api/v1/received-notes/unclassified') {
           if (request.method!=='GET') return methodNotAllowed(response,['GET'])

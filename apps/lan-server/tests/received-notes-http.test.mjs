@@ -117,6 +117,7 @@ test('servidor próprio: custo por etapa, classificação em lote e correção d
     assert.equal((await call('GET','/unclassified?obra_id='+f.work.id)).data.total,1)
     const classified=await call('POST','/classify',{obra_id:f.work.id,conta_ids:[bill.id],frente_id:f.stage.id,subfrente_id:f.substage.id})
     assert.deepEqual(classified,{status:200,data:{atualizadas:1}})
+    assert.deepEqual({...f.repository.connection().prepare('SELECT conta_id,frente_id,subfrente_id,ator FROM conta_classificacoes').get()},{conta_id:bill.id,frente_id:f.stage.id,subfrente_id:f.substage.id,ator:'member-test'})
     // Quem estava com a conta aberta não pode apagar a etapa ao salvar por cima.
     const stale=await fetch(f.base+'/api/v1/contas/'+bill.id,{method:'PUT',headers:headers(),body:JSON.stringify({expectedRevision:bill.revision,data:{frente_id:null,subfrente_id:null}})})
     assert.equal(stale.status,409)

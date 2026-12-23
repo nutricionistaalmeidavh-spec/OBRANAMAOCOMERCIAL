@@ -34,3 +34,15 @@ CREATE VIEW v_financeiro_pagamentos_apropriados AS
  MIN(p.prior+p.valor_centavos,r.prior+r.valor_centavos)-MAX(p.prior,r.prior)
  FROM pay p JOIN allocation r ON r.conta_id=p.conta_id JOIN contas c ON c.id=p.conta_id
  WHERE MIN(p.prior+p.valor_centavos,r.prior+r.valor_centavos)>MAX(p.prior,r.prior);
+
+-- Quem pôs a etapa em cada despesa. Fica só nesta base e sem vínculo, para sobreviver à exclusão da conta.
+CREATE TABLE IF NOT EXISTS conta_classificacoes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  conta_id INTEGER NOT NULL,
+  obra_id INTEGER NOT NULL,
+  frente_id INTEGER NOT NULL,
+  subfrente_id INTEGER,
+  ator TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_conta_classificacoes_conta ON conta_classificacoes(conta_id,id);

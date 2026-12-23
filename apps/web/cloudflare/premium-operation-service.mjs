@@ -74,7 +74,7 @@ read('received-notes/report','finance','notes','report');
 post('received-notes','finance','create','notes','create');
 read('received-notes/costs','finance','notes','costs');
 read('received-notes/unclassified','finance','notes','unclassified');
-post('received-notes/classify','finance','edit','notes','classify');
+post('received-notes/classify','finance','edit','notes','classify',{actor:true});
 for(const [path,fn] of [['bank-accounts','listAccounts'],['bank-balances','listManualBalances'],['bank-imports','listImports'],['bank-transactions','listTransactions'],['works','listWorks'],['planned-banks','listPlannedAccounts'],['bank-reconciliation/suggestions','suggestReconciliation'],['bank-reconciliation','listReconciliations'],['cash-flow','cashFlow'],['bank-period/audit','auditPeriod'],['bank-period/status','periodStatus'],['bank-period/events','periodEvents'],['cash-report','cashReport'],['forecast-snapshots','listForecasts']])
   read('finance/'+path,'finance','bank',fn);
 for(const [path,fn,action] of [['bank-accounts','saveAccount','create'],['bank-balances','recordManualBalance','approve'],['bank-imports/preview','previewImport','view'],['bank-imports/confirm','confirmImport','create'],['planned-banks','assignPlannedBank','edit'],['bank-reconciliation/confirm','confirmReconciliation','approve'],['bank-reconciliation/reverse','reverseReconciliation','approve'],['bank-period/close','closePeriod','approve'],['bank-period/reopen','reopenPeriod','approve'],['forecast-snapshots','captureForecast','approve'],['cash-simulate','simulateCashFlow','view']])
