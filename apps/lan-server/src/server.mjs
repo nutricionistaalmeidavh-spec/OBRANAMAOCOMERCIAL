@@ -698,14 +698,24 @@ export function createLanServer({ serverVersion = LAN_SERVER_VERSION, repository
         return sendJson(response, 200, measurements.save(body))
       }
 
-      if (url.pathname === '/api/v1/received-notes' || url.pathname === '/api/v1/received-notes/summary' || url.pathname === '/api/v1/received-notes/report' || /^\/api\/v1\/received-notes\/\d+(?:\/attach)?$/.test(url.pathname)) {
+      if (url.pathname === '/api/v1/received-notes' || url.pathname === '/api/v1/received-notes/summary' || /^\/api\/v1\/received-notes\/(?:report|costs|unclassified|classify|\d+(?:\/(?:attach|history))?)$/.test(url.pathname)) {
         if (!receivedNotes) return sendJson(response,503,{error:'notes_unavailable',message:'Arquivo de notas recebidas indisponível.'})
         const context=await authenticateLanRequest(request,security)
-        const isWrite=request.method==='POST'
+        const isWrite=request.method==='POST'||request.method==='PUT'
         const financeModules=Array.isArray(context.member?.modules)?context.member.modules:[]
         const hasFinance=context.member?.role==='admin'||financeModules.includes('finance')||(!isWrite&&financeModules.includes('dre'))
         if(!hasFinance) return sendJson(response,403,{error:'forbidden',message:'Acesso ao módulo Financeiro não autorizado.'})
-        authorizeAction(context,{domain:'finance',action:isWrite?'create':'view'})
+        const isEdit=request.method==='PUT'||url.pathname==='/api/v1/received-notes/classify'
+        authorizeAction(context,{domain:'finance',action:isEdit?'edit':isWrite?'create':'view'})
+        if (url.pathname==='/api/v1/received-notes/classify') {
+          if (request.method!=='POST') return methodNotAllowed(response,['POST'])
+          return sendJson(response,200,receivedNotes.classify(await readJson(request),context.member?.memberId||context.device?.id))
+        }
+        if (url.pathname==='/api/v1/received-notes/costs' || url.pathname==='/api/v1/received-notes/unclassified') {
+          if (request.method!=='GET') return methodNotAllowed(response,['GET'])
+          const query=Object.fromEntries(['obra_id','limit','offset'].filter(key=>url.searchParams.has(key)).map(key=>[key,url.searchParams.get(key)]))
+          return sendJson(response,200,url.pathname.endsWith('/costs')?receivedNotes.costs(query):receivedNotes.unclassified(query))
+        }
         if (url.pathname==='/api/v1/received-notes') {
           if (request.method==='GET') return sendJson(response,200,receivedNotes.list(Number(url.searchParams.get('obra_id'))))
           if (request.method==='POST') return sendJson(response,201,receivedNotes.create(await readJson(request)))
@@ -728,7 +738,12 @@ export function createLanServer({ serverVersion = LAN_SERVER_VERSION, repository
           const body=await readJson(request)
           return sendJson(response,200,receivedNotes.attach(id,body.documento_id))
         }
-        if (request.method!=='GET') return methodNotAllowed(response,['GET'])
+        if (parts[5]==='history') {
+          if (request.method!=='GET') return methodNotAllowed(response,['GET'])
+          return sendJson(response,200,receivedNotes.history(id))
+        }
+        if (request.method==='PUT') return sendJson(response,200,receivedNotes.update(id,await readJson(request)))
+        if (request.method!=='GET') return methodNotAllowed(response,['GET','PUT'])
         return sendJson(response,200,receivedNotes.read(id))
       }
 

@@ -14,7 +14,7 @@ import BankQuickSummary from '../../pages/BankQuickSummary'
 const percentage = (value: number, total: number) => total > 0 ? Math.max(0, Math.min(100, (value / total) * 100)) : 0
 
 export default function DashboardPage() {
-  const { competencia, setCompetencia, empresaId } = useWorkContext()
+  const { competencia, empresaId } = useWorkContext()
   const { data, loading, error, reload } = useAsync(() => window.fluxoDre.relatorios.dashboard({ competencia, empresa_id:empresaId || undefined }), [competencia, empresaId])
 
   const financeLink = (tipo: string, status = '') => `/financeiro?${new URLSearchParams({tipo,status,competencia,empresa:empresaId,obra:''})}`
@@ -28,7 +28,6 @@ export default function DashboardPage() {
       </div>
       <div className="command-header-actions">
         {data?.vencidos > 0 && <div className="command-alert"><CircleAlert size={17}/><div><span>Atenção</span><strong>{brl(data.vencidos)} vencidos</strong></div></div>}
-        <label className="field command-period"><span>Período fiscal</span><input type="month" value={competencia} onChange={(event) => setCompetencia(event.target.value)}/></label>
         <button className="icon-button command-refresh" onClick={reload} title="Atualizar dados" aria-label="Atualizar dados"><RefreshCw size={16}/></button>
       </div>
     </header>

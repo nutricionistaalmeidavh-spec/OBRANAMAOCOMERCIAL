@@ -27,7 +27,7 @@ export function analyzeDre(rows:DreRow[], year:string) {
 export default function DrePage() {
   const [mode, setMode] = useState('mensal')
   const [analysisBasis,setAnalysisBasis]=useState('competencia')
-  const { competencia, setCompetencia, empresaId, obraId } = useWorkContext()
+  const { competencia, empresaId, obraId } = useWorkContext()
   const [ano, setAno] = useState(String(new Date().getFullYear()))
   const { data = [], loading, error, reload } = useAsync(() => window.fluxoDre.relatorios.dre(mode === 'mensal' ? { competencia, empresa_id:empresaId || undefined, obra_id:obraId || undefined } : { ano, empresa_id:empresaId || undefined, obra_id:obraId || undefined }), [mode, competencia, ano, empresaId, obraId])
   const totals = useMemo(() => (data || []).reduce((acc:any, row:any) => { acc[row.tipo] = (acc[row.tipo] || 0) + Number(row.valor||0); acc[row.tipo+'Realizado'] = (acc[row.tipo+'Realizado'] || 0) + Number(row.valor_realizado||0); return acc }, {pagar:0, receber:0, pagarRealizado:0, receberRealizado:0}), [data])
@@ -52,7 +52,7 @@ export default function DrePage() {
       <div><span className="command-eyebrow">Resultado financeiro</span><h1>Demonstrativo de resultado</h1><p>Receitas, despesas e resultado operacional por competência.</p></div>
       <div className="command-header-actions"><Button variant="secondary" icon={<Download size={16}/>} onClick={exportCsv}>Exportar CSV</Button></div>
     </header>
-    <div className="command-filter-band"><Segmented value={mode} onChange={setMode} options={[{value:'mensal',label:'Mensal'},{value:'anual',label:'Anual'}]}/>{mode === 'mensal' ? <Field label="Competência"><input type="month" value={competencia} onChange={(event) => setCompetencia(event.target.value)}/></Field> : <Field label="Ano"><input type="number" min="2020" max="2100" value={ano} onChange={(event) => setAno(event.target.value)}/></Field>}</div>
+    <div className="command-filter-band"><Segmented value={mode} onChange={setMode} options={[{value:'mensal',label:'Mensal'},{value:'anual',label:'Anual'}]}/>{mode === 'mensal' ? null : <Field label="Ano"><input type="number" min="2020" max="2100" value={ano} onChange={(event) => setAno(event.target.value)}/></Field>}</div>
     {loading ? <Card><Loading/></Card> : error ? <Card><ErrorState error={error} retry={reload}/></Card> : <>
       <div className="command-kpi-grid command-kpi-grid-three"><Card className="command-kpi command-kpi-positive"><div className="command-kpi-heading"><TrendingUp size={17}/><span>Receitas operacionais</span></div><strong>{brl(totals.receber)}</strong><small>Realizado {brl(totals.receberRealizado)}</small></Card><Card className="command-kpi command-kpi-negative"><div className="command-kpi-heading"><TrendingDown size={17}/><span>Despesas operacionais</span></div><strong>{brl(totals.pagar)}</strong><small>Realizado {brl(totals.pagarRealizado)}</small></Card><Card className={`command-kpi ${result >= 0 ? 'command-kpi-primary' : 'command-kpi-negative'}`}><div className="command-kpi-heading"><span>Resultado operacional</span></div><strong>{brl(result)}</strong><small>Realizado {brl(resultRealizado)}</small></Card></div>
       <Card className="command-panel dre-command-panel"><div className="card-header command-card-header"><div><span className="command-eyebrow">Demonstrativo</span><h2>{mode === 'mensal' ? competenceLabel(competencia) : ano}</h2></div><span className={`status ${result >= 0 ? 'status-success' : 'status-danger'}`}>{result >= 0 ? 'Resultado positivo' : 'Resultado negativo'}</span></div>

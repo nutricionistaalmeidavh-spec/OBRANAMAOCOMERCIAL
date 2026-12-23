@@ -7,6 +7,7 @@ import { nodeSqlitePort } from './sqlite-port.mjs'
 import { LanRepository } from '../../apps/lan-server/src/repository.mjs'
 import server from './tenant-sync-server.cjs'
 import clientModule from './tenant-sync-client.cjs'
+import domain from './index.cjs'
 const { TenantSyncClient } = clientModule
 let ids = 0
 const uuid = () => 'uid-0000-' + String(++ids).padStart(4, '0')
@@ -261,4 +262,24 @@ test('colunas novas: a web atualizada recebe os valores e o Desktop atualizado n
   assert.equal(one(p.local, 'SELECT regiao r FROM obras WHERE id=?', s.work).r, 'Sul')
   assert.equal(client.pendingCount(), 0)
   client.requeue('obras', [s.work]); assert.equal(client.collect().changes.length, 1)
+})
+test('etapa, subetapa e histórico de nota chegam ao outro lado mesmo com números diferentes', () => {
+  const p = pair(), s = seed(p.local); p.sync()
+  // Um cadastro só na web desloca os números das etapas criadas depois.
+  run(p.cloud, "INSERT INTO frentes_obra(obra_id,nome) VALUES(?,'Só da web')", s.work)
+  const stage = run(p.local, "INSERT INTO frentes_obra(obra_id,nome) VALUES(?,'Hidráulica')", s.work), sub = run(p.local, "INSERT INTO subfrentes_obra(obra_id,frente_id,nome) VALUES(?,?,'Prumadas')", s.work, stage)
+  p.local.prepare('UPDATE contas SET frente_id=?,subfrente_id=? WHERE id=?').run(stage, sub, s.bill)
+  const supplier = run(p.local, "INSERT INTO fornecedores(empresa_id,nome) VALUES(?,'Fornecedor')", s.company)
+  const service = db => domain.createReceivedNotesService(db)
+  const note = service(p.local).create({ empresa_id: s.company, obra_id: s.work, fornecedor_id: supplier, numero: '7', emissao: '2026-12-10', itens: [{ descricao: 'Tubo', quantidade: 1, valor_unitario_centavos: 1000, frente_id: stage, subfrente_id: sub }] })
+  p.sync(); p.sync()
+  const remote = one(p.cloud, "SELECT f.id,f.nome etapa,x.nome subetapa FROM contas c JOIN frentes_obra f ON f.id=c.frente_id JOIN subfrentes_obra x ON x.id=c.subfrente_id")
+  assert.deepEqual([remote.etapa, remote.subetapa], ['Hidráulica', 'Prumadas']); assert.notEqual(remote.id, stage)
+  const [copy] = service(p.cloud).list(s.work), open = service(p.cloud).read(copy.id)
+  service(p.cloud).update(copy.id, { ...open, itens: open.itens.map(item => ({ ...item, valor_unitario_centavos: 1500 })), valor_total_centavos: undefined })
+  p.sync(); p.sync()
+  const back = service(p.local).read(note.id)
+  assert.deepEqual([back.valor_total_centavos, back.revision, back.itens[0].frente_id, service(p.local).history(note.id)[0].valor_total_centavos], [1500, 2, stage, 1000])
+  assert.deepEqual(service(p.local).costs({ obra_id: s.work }).totais, service(p.cloud).costs({ obra_id: s.work }).totais)
+  assert.deepEqual(p.verify(), [])
 })

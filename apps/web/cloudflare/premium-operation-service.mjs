@@ -72,6 +72,9 @@ read('received-notes','finance','notes','list',{queryId:'obra_id'});
 read('received-notes/summary','finance','notes','summary',{queryId:'obra_id'});
 read('received-notes/report','finance','notes','report');
 post('received-notes','finance','create','notes','create');
+read('received-notes/costs','finance','notes','costs');
+read('received-notes/unclassified','finance','notes','unclassified');
+post('received-notes/classify','finance','edit','notes','classify',{actor:true});
 for(const [path,fn] of [['bank-accounts','listAccounts'],['bank-balances','listManualBalances'],['bank-imports','listImports'],['bank-transactions','listTransactions'],['works','listWorks'],['planned-banks','listPlannedAccounts'],['bank-reconciliation/suggestions','suggestReconciliation'],['bank-reconciliation','listReconciliations'],['cash-flow','cashFlow'],['bank-period/audit','auditPeriod'],['bank-period/status','periodStatus'],['bank-period/events','periodEvents'],['cash-report','cashReport'],['forecast-snapshots','listForecasts']])
   read('finance/'+path,'finance','bank',fn);
 for(const [path,fn,action] of [['bank-accounts','saveAccount','create'],['bank-balances','recordManualBalance','approve'],['bank-imports/preview','previewImport','view'],['bank-imports/confirm','confirmImport','create'],['planned-banks','assignPlannedBank','edit'],['bank-reconciliation/confirm','confirmReconciliation','approve'],['bank-reconciliation/reverse','reverseReconciliation','approve'],['bank-period/close','closePeriod','approve'],['bank-period/reopen','reopenPeriod','approve'],['forecast-snapshots','captureForecast','approve'],['cash-simulate','simulateCashFlow','view']])
@@ -141,10 +144,12 @@ export function parsePremiumOperation(input){
   if(!service&&(match=path.match(/^\/api\/v1\/finance\/bank-accounts\/(\d+)$/))&&method==='PATCH'){
     id=pos(match[1]);service={domain:'finance',action:'edit',service:'bank',fn:'saveAccount',injectId:true,injectActor:true};
   }
-  if(!service&&(match=path.match(/^\/api\/v1\/received-notes\/(\d+)(\/attach)?$/))){
+  if(!service&&(match=path.match(/^\/api\/v1\/received-notes\/(\d+)(\/attach|\/history)?$/))){
     id=pos(match[1]);
-    if(method==='GET'&&!match[2])service={domain:'finance',action:'view',service:'notes',fn:'get',routeId:true};
-    if(method==='POST'&&match[2])service={domain:'finance',action:'edit',service:'notes',fn:'attach',attach:true};
+    if(method==='GET'&&!match[2])service={domain:'finance',action:'view',service:'notes',fn:'read',routeId:true};
+    if(method==='GET'&&match[2]==='/history')service={domain:'finance',action:'view',service:'notes',fn:'history',routeId:true};
+    if(method==='PUT'&&!match[2])service={domain:'finance',action:'edit',service:'notes',fn:'update',updateId:true};
+    if(method==='POST'&&match[2]==='/attach')service={domain:'finance',action:'edit',service:'notes',fn:'attach',attach:true};
   }
   if(service){
     const action=service.createOrEdit?(body.id?'edit':'create'):service.action;
@@ -210,6 +215,7 @@ function executeService(op,scope,repo,db){
   if(s.queryLimit)return method(smallInt(op.query.limit??12,1,200));
   if(s.payment)return method(op.id,body.payment||{},body.requestId);
   if(s.routeId)return method(op.id);
+  if(s.updateId)return method(op.id,body);
   if(s.attach)return method(op.id,pos(body.documento_id));
   if(s.catalog){const work=repo.get('obras',pos(op.query.obra_id));if(!work||work.deleted_at)fail('Obra não encontrada',404);return method({companyId:work.empresa_id,workId:work.id})}
   if(s.bodyKey){const result=method(s.bodyKey==='competencia'?body[s.bodyKey]:pos(body[s.bodyKey]));return s.wrapOk?{ok:result}:result}
