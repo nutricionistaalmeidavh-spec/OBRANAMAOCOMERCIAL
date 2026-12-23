@@ -9,7 +9,8 @@ if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   exit 1
 fi
 
-if systemctl list-unit-files --type=service 2>/dev/null | grep -q "^$SERVICE_NAME"; then
+# Sem pipe: com pipefail, "systemctl | grep -q" podia falhar mesmo com o serviço instalado.
+if [[ -f "$UNIT_PATH" ]]; then
   systemctl disable --now obra-na-mao-server.service || true
 fi
 rm -f "$UNIT_PATH"

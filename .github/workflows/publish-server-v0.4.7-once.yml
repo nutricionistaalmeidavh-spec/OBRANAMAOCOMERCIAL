@@ -180,7 +180,8 @@ jobs:
           sudo env PACKAGE_DIR="$package_dir" READY_TIMEOUT_SECONDS=60 bash apps/lan-server/packaging/linux/install.sh
           test "$(read_id)" = "$id_old"
           sudo test -f /var/lib/obra-na-mao/ci-sentinel
-          curl -fsS http://127.0.0.1:4732/version | grep -F "$VERSION"
+          running="$(curl -fsS http://127.0.0.1:4732/version)"
+          [[ "$running" == *"\"serverVersion\":\"$VERSION\""* ]] || { echo "::error::Old server still running after upgrade: $running"; exit 1; }
           sudo systemctl is-active --quiet obra-na-mao-server.service
           sudo test -f /opt/obra-na-mao/server/platform/config-wizard.mjs
           sudo test -x /opt/obra-na-mao/server/platform/configure-server.sh

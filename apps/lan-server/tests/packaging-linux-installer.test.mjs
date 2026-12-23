@@ -34,7 +34,7 @@ test('install and upgrade replace only runtime while preserving config and persi
 test('Linux installer reloads systemd, enables service and uses bundled Node for readiness', () => {
   const install = read('install.sh')
   assert.match(install, /systemctl\s+daemon-reload/i)
-  assert.match(install, /systemctl\s+enable\s+--now\s+obra-na-mao-server\.service/i)
+  assert.match(install, /systemctl\s+enable\s+obra-na-mao-server\.service\s[\s\S]*systemctl\s+restart\s+obra-na-mao-server\.service/i)
   assert.match(install, /\/ready/i)
   assert.match(install, /runtime\/node/i)
   assert.match(install, /(não ficou ready|not ready|readiness)/i)
@@ -72,4 +72,10 @@ test('Linux installation includes browser setup wizard without installing paid s
   assert.match(install, /configure-server\.sh/)
   assert.match(configure, /runtime\/node/)
   assert.doesNotMatch(configure, /\b(curl|wget|npm)\b/)
+})
+
+test('Linux update always replaces the running server', () => {
+  const script = read('install.sh'), uninstall = read('uninstall.sh')
+  // pipefail + grep -q derruba o systemctl com SIGPIPE e o serviço antigo continuava rodando.
+  for (const text of [script, uninstall]) assert.doesNotMatch(text, /^[^#\n]*systemctl[^\n]*\|\s*grep -q/m)
 })
