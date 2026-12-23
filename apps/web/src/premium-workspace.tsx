@@ -97,7 +97,7 @@ function Topbar(){
 function ScreenBoundary({children}:{children:React.ReactNode}){return <ErrorBoundary key={useLocation().pathname}>{children}</ErrorBoundary>}
 /** Listas viram cartões no celular: cada célula recebe o nome da sua coluna. Planilhas e tabelas com campos ficam como estão. */
 export function labelTables(host:HTMLElement){
- const apply=()=>{for(const table of host.querySelectorAll('table')){
+ const apply=()=>{for(const table of host.querySelectorAll('table:not([data-own-cards])')){
   const heads=[...table.querySelectorAll('thead tr')],names=[...(heads[0]?.children||[])].map(cell=>(cell.textContent||'').trim()),rows=[...table.querySelectorAll('tbody tr')];
   const simple=heads.length===1&&names.length>=4&&rows.length>0&&!table.querySelector('tbody :is(input,select,textarea)')&&rows.every(row=>row.children.length===names.length);
   if(!simple){if(table.hasAttribute('data-cards'))table.removeAttribute('data-cards');continue}

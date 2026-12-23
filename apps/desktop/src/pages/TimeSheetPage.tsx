@@ -223,7 +223,7 @@ export default function TimeSheetPage(){
             </select></Field>
           </div>
         </div>
-        <div className="modal-footer">
+        <div className="form-actions">
           <Button type="button" variant="secondary" disabled={busy} onClick={()=>void finishGeneration(false)}>Gerar sem dar baixa</Button>
           <Button type="submit" disabled={busy||!paymentDate||paymentDate>today()||!paymentMethod}>Dar baixa e gerar PDFs</Button>
         </div>

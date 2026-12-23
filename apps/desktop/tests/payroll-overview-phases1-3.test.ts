@@ -16,17 +16,17 @@ describe('payroll overview phases 1-3',()=>{
     expect(source).toContain('async overview(payload)')
   })
 
-  it('makes Visão geral the first payroll tab and renders the spreadsheet matrix',()=>{
+  it('abre a Folha nas pessoas e mantém a planilha completa em outra aba',()=>{
     const page=read('../src/pages/PayrollPage.tsx')
-    expect(page).toContain("useState('overview')")
-    expect(page).toContain("value:'overview',label:'Visão geral'")
+    expect(page).toContain("useState('pessoas')")
+    expect(page).toContain("value:'overview',label:'Planilha completa'")
     expect(page).toContain('payroll-overview-table')
     expect(page).toContain('Remuneração')
     expect(page).toContain('Benefícios')
     expect(page).toContain('Descontos')
     expect(page).toContain('Encargos')
-    expect(page).toContain('Despesas da empresa')
-    expect(page).toContain('TOTAL DA COMPETÊNCIA')
+    expect(page).toContain('Encargos e despesas da empresa')
+    expect(page).toContain('Total da folha')
   })
 
 

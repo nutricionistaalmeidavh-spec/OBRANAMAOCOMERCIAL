@@ -1,63 +1,136 @@
 import { Link } from 'react-router-dom'
-import { financialMargin } from '../../utils/ux'
-import { useWorkContext } from '../../hooks/useWorkContext'
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import {
-  BanknoteArrowDown, BanknoteArrowUp, BriefcaseBusiness, CircleAlert,
-  HardHat, Landmark, RefreshCw, Scale,
-} from 'lucide-react'
+import { Area, AreaChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CheckCircle2, RefreshCw } from 'lucide-react'
 import { Card, Empty, ErrorState, Loading } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
-import { brl, competenceLabel } from '../../utils/format'
-import BankQuickSummary from '../../pages/BankQuickSummary'
+import { useWorkContext } from '../../hooks/useWorkContext'
+import { ROUTES } from '../../routes/registry'
+import { brDate, brl, monthName, today } from '../../utils/format'
+import { financialMargin } from '../../utils/ux'
+import './painel.css'
 
-const percentage = (value: number, total: number) => total > 0 ? Math.max(0, Math.min(100, (value / total) * 100)) : 0
+type Action = { key: string; title: string; detail: string; to: string; label: string; urgent?: boolean }
+type CashDay = { date: string; projectedBalanceCents: number }
+type Waiting = { quantidade: number; obras: number; obra_id: number | null; obra_nome: string | null }
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const percent = (value: number | null) => value === null ? '—' : `${value.toFixed(1).replace('.', ',')}%`
+const shortDate = (value: string) => brDate(value).slice(0, 5)
+const place = (item: Waiting) => item.obras > 1 ? `${item.obra_nome} e mais ${plural(item.obras - 1, 'obra', 'obras')}` : item.obra_nome || ''
+// Quem não tem acesso à área, ou usa uma versão sem ela, vê o Painel sem o item.
+const optional = async <T,>(read: () => Promise<T> | undefined, fallback: T): Promise<T> => { try { return await read() ?? fallback } catch { return fallback } }
+
+function Bar({ value, tone = '' }: { value: number | null; tone?: string }) {
+  return <span className="painel-bar"><span className="painel-bar-track"><i className={tone} style={{ width: `${Math.max(0, Math.min(100, value || 0))}%` }}/></span><b>{value === null ? '—' : `${Math.round(value)}%`}</b></span>
+}
+
+function CashCard({ companyId, companyName, version }: { companyId: number; companyName: string; version: number }) {
+  const cash = useAsync<any>(() => companyId ? window.fluxoDre.bancos.cashFlow({ empresaId: companyId, asOf: today(), horizonDays: 30 }) : Promise.resolve(null), [companyId, version])
+  const data = cash.data?.hasBankBalance ? cash.data : null
+  const points = data ? [{ date: data.asOf, projectedBalanceCents: data.realizedCents }, ...data.days as CashDay[]].map(day => ({ date: day.date, saldo: day.projectedBalanceCents / 100 })) : []
+  const lowest = points.reduce<{ date: string; saldo: number } | null>((low, point) => !low || point.saldo < low.saldo ? point : low, null)
+  const dips = lowest && lowest.date !== points[0].date
+  return <Card className="painel-cash">
+    <div className="card-header"><div><h2>Caixa nos próximos 30 dias</h2>{companyName && <span>{companyName}</span>}</div>{data && <Link to={ROUTES.cashFlow}>Abrir fluxo</Link>}</div>
+    {cash.loading ? <Loading label="Consultando o caixa..."/> : !data ? <Empty title="Informe o saldo do banco para ver o caixa" description="Com uma conta bancária e um saldo de referência, o Painel mostra se vai faltar dinheiro nos próximos 30 dias." action={<Link className="button button-secondary" to={ROUTES.bankAccounts}>Cadastrar conta bancária</Link>}/> : <div className="painel-cash-body">
+      <dl className="painel-figures">
+        <div className="is-main"><dt>Em conta hoje</dt><dd>{brl(data.realizedCents)}</dd></div>
+        <div><dt>A receber</dt><dd>{brl(data.projectedReceivablesCents)}</dd></div>
+        <div><dt>A pagar</dt><dd>{brl(data.projectedPayablesCents)}</dd></div>
+        <div><dt>Previsto em {shortDate(points[points.length - 1].date)}</dt><dd>{brl(data.projectedEndCents)}</dd></div>
+      </dl>
+      {dips && <p className={`painel-lowest ${lowest.saldo < 0 ? 'is-negative' : ''}`}><strong>{lowest.saldo < 0 ? 'Vai faltar' : 'Menor saldo:'} {brl(Math.abs(lowest.saldo) * 100)}</strong> em {shortDate(lowest.date)}</p>}
+      <div className="painel-chart" role="img" aria-label={dips ? `Saldo previsto para 30 dias, com menor valor em ${brDate(lowest.date)}` : 'Saldo previsto para 30 dias'}>
+        <ResponsiveContainer width="100%" height="100%"><AreaChart data={points} margin={{ top: 10, right: 20, left: 20, bottom: 0 }}>
+          <XAxis dataKey="date" ticks={[points[0].date, points[15].date, points[points.length - 1].date]} tickFormatter={shortDate} tick={{ fontSize: 12, fill: '#5b6881' }} axisLine={{ stroke: '#cfd9e8' }} tickLine={false} interval={0}/>
+          <YAxis hide domain={[(min: number) => Math.min(0, min), (max: number) => max * 1.05]}/>
+          <Tooltip formatter={(value: any) => [brl(Number(value) * 100), 'Saldo previsto']} labelFormatter={(label: any) => brDate(String(label))} contentStyle={{ border: '1px solid #dfe5ef', borderRadius: 10, fontSize: 13 }}/>
+          <Area type="linear" dataKey="saldo" stroke="#0b59f5" strokeWidth={2} fill="#e9f0ff" fillOpacity={1} isAnimationActive={false}/>
+          {dips && <ReferenceDot x={lowest.date} y={lowest.saldo} r={5} fill={lowest.saldo < 0 ? '#a32636' : '#b45309'} stroke="#fff" strokeWidth={2}/>}
+        </AreaChart></ResponsiveContainer>
+      </div>
+    </div>}
+  </Card>
+}
 
 export default function DashboardPage() {
   const { competencia, empresaId } = useWorkContext()
-  const { data, loading, error, reload } = useAsync(() => window.fluxoDre.relatorios.dashboard({ competencia, empresa_id:empresaId || undefined }), [competencia, empresaId])
+  const panel = useAsync(async () => ({ data: await window.fluxoDre.relatorios.dashboard({ competencia, empresa_id: empresaId || undefined }), at: Date.now() }), [competencia, empresaId])
+  const companies = useAsync<any[]>(() => window.fluxoDre.empresas.list(), [])
+  const payroll = useAsync<any>(() => optional(() => window.fluxoDre.folha?.overview?.({ competencia, empresa_id: empresaId ? Number(empresaId) : null, obra_id: null }), null), [competencia, empresaId])
+  const inbox = useAsync<any>(() => optional(() => window.fluxoDre.online?.fieldInbox?.() as Promise<any> | undefined, null), [])
 
-  const financeLink = (tipo: string, status = '') => `/financeiro?${new URLSearchParams({tipo,status,competencia,empresa:empresaId,obra:''})}`
+  const companyId = Number(empresaId || companies.data?.[0]?.id || 0)
+  const company = companies.data?.find(item => Number(item.id) === companyId)
+  const data = panel.data?.data
+  const activeWorks: any[] = data?.obras_atencao || []
+  const reload = () => { void panel.reload(); void payroll.reload(); void inbox.reload() }
+  const financeLink = (tipo: string, status = '') => `${ROUTES.finance}?${new URLSearchParams({ tipo, status, competencia, empresa: empresaId, obra: '' })}`
+
+  const actions: Action[] = []
+  const overdue = (kind: 'pagar' | 'receber', title: (count: number) => string, label: string) => {
+    const item = data?.vencidas?.[kind]
+    if (item?.quantidade) actions.push({ key: kind, urgent: kind === 'pagar', title: title(item.quantidade), detail: `${brl(item.total_centavos)}, desde ${brDate(item.desde)}`, to: financeLink(kind, 'vencido'), label })
+  }
+  overdue('pagar', count => plural(count, 'conta vencida', 'contas vencidas'), 'Pagar')
+  overdue('receber', count => plural(count, 'recebimento atrasado', 'recebimentos atrasados'), 'Cobrar')
+  for (const quinzena of [1, 2]) {
+    const people = (payroll.data?.employees || []).filter((row: any) => row.quinzenas?.[quinzena]?.pendente_centavos > 0)
+    if (people.length) actions.push({ key: `folha-${quinzena}`, title: `${quinzena}ª quinzena da folha de ${monthName(competencia)}`, detail: `${plural(people.length, 'pessoa', 'pessoas')}, ${brl(people.reduce((sum: number, row: any) => sum + row.quinzenas[quinzena].pendente_centavos, 0))}`, to: ROUTES.rhPayroll, label: 'Revisar' })
+  }
+  const phone = (inbox.data?.items || []).filter((item: any) => item.kind !== 'issue').length
+  if (phone) actions.push({ key: 'celular', title: plural(phone, 'presença do celular', 'presenças do celular'), detail: 'Aguardando conferência no ponto', to: ROUTES.rhTime, label: 'Conferir' })
+  if (data?.tarefas_atrasadas?.quantidade) actions.push({ key: 'tarefas', title: plural(data.tarefas_atrasadas.quantidade, 'tarefa atrasada', 'tarefas atrasadas'), detail: place(data.tarefas_atrasadas), to: `${ROUTES.tasks}?obra=${data.tarefas_atrasadas.obra_id}`, label: 'Ver' })
+  if (data?.medicoes_a_faturar?.quantidade) actions.push({ key: 'medicoes', title: plural(data.medicoes_a_faturar.quantidade, 'medição aprovada a faturar', 'medições aprovadas a faturar'), detail: place(data.medicoes_a_faturar), to: `${ROUTES.measurements}?obra=${data.medicoes_a_faturar.obra_id}`, label: 'Abrir' })
+
   const margin = data ? financialMargin(data.resultado, data.receitas) : null
-  return <>
+  const previous = data?.trend?.filter((row: any) => row.competencia < competencia).at(-1)
+  const previousMargin = previous ? financialMargin(previous.receitas - previous.despesas, previous.receitas) : null
+
+  return <div className="painel">
     <header className="command-header">
-      <div>
-        <h1>Painel de comando</h1>
-        <p>Caixa, resultado e execução consolidados de todas as obras da empresa no período.</p>
-      </div>
-      <div className="command-header-actions">
-        {data?.vencidos > 0 && <div className="command-alert"><CircleAlert size={17}/><div><span>Atenção</span><strong>{brl(data.vencidos)} vencidos</strong></div></div>}
-        <button className="icon-button command-refresh" onClick={reload} title="Atualizar dados" aria-label="Atualizar dados"><RefreshCw size={16}/></button>
-      </div>
+      <div><h1>Painel</h1><p>{new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()).replace(/^./, letter => letter.toUpperCase())}</p></div>
+      <div className="command-header-actions"><button className="icon-button command-refresh" onClick={reload} title="Atualizar dados" aria-label="Atualizar dados"><RefreshCw size={16}/></button></div>
     </header>
-    <BankQuickSummary empresaId={empresaId}/>
 
-    {loading ? <Card><Loading/></Card> : error ? <Card><ErrorState error={error} retry={reload}/></Card> : data && <>
-      <div className="command-kpi-grid">
-        <Card className="command-kpi command-kpi-positive"><div className="command-kpi-heading"><BanknoteArrowUp size={17}/><span>Receitas totais</span></div><strong>{brl(data.receitas)}</strong><small><Link to={financeLink('receber')}>Ver contas a receber →</Link></small><div className="metric-track"><i style={{width:'100%'}}/></div></Card>
-        <Card className="command-kpi command-kpi-negative"><div className="command-kpi-heading"><BanknoteArrowDown size={17}/><span>Despesas totais</span></div><strong>{brl(data.despesas)}</strong><small><Link to={financeLink('pagar')}>Ver contas a pagar →</Link></small><div className="metric-track"><i style={{width:`${percentage(data.despesas, data.receitas)}%`}}/></div></Card>
-        <Card className={`command-kpi ${data.resultado >= 0 ? 'command-kpi-primary' : 'command-kpi-warning'}`}><div className="command-kpi-heading"><Scale size={17}/><span>Resultado operacional</span></div><strong>{brl(data.resultado)}</strong><small>Margem {margin === null ? 'não calculável sem receita' : `${margin.toFixed(1).replace('.', ',')}%`}</small></Card>
-        <Card className="command-kpi"><div className="command-kpi-heading"><Landmark size={17}/><span>Contas pendentes</span></div><strong>{brl(data.pagar + data.receber)}</strong><small><Link to={financeLink('pagar', 'pendente')}>{brl(data.pagar)} a pagar →</Link></small><small><Link to={financeLink('receber', 'pendente')}>{brl(data.receber)} a receber →</Link></small></Card>
-        <Card className="command-kpi command-kpi-warning"><div className="command-kpi-heading"><CircleAlert size={17}/><span>Valores vencidos</span></div><strong>{brl(data.vencidos)}</strong><small><Link to={financeLink('todos', 'vencido')}>Revisar contas vencidas →</Link></small></Card>
+    {panel.loading && !data ? <Card><Loading/></Card> : panel.error ? <Card><ErrorState error={panel.error} retry={reload}/></Card> : data && <>
+      <div className="painel-top">
+        <Card className="painel-actions">
+          <div className="card-header"><div><h2>Precisa de você</h2></div>{actions.length > 0 && <span className="painel-count">{plural(actions.length, 'item', 'itens')}</span>}</div>
+          {actions.length ? <ul>{actions.map(item => <li key={item.key} className={item.urgent ? 'is-urgent' : ''}>
+            <div><strong>{item.title}</strong><span>{item.detail}</span></div><Link to={item.to} aria-label={`${item.label}: ${item.title}`}>{item.label}</Link>
+          </li>)}</ul> : payroll.loading || inbox.loading ? <Loading label="Conferindo pendências..."/> : <div className="state painel-clear"><CheckCircle2/><strong>Nada pendente agora</strong><p>Contas vencidas, folha a pagar, tarefas atrasadas e medições a faturar aparecem aqui.</p></div>}
+        </Card>
+        <CashCard companyId={companyId} companyName={!empresaId && (companies.data?.length || 0) > 1 ? company?.nome_fantasia || company?.razao_social || '' : ''} version={panel.data?.at || 0}/>
       </div>
 
-      <div className="command-dashboard-grid">
-        <Card className="command-panel command-chart-panel">
-          <div className="card-header command-card-header"><div><h2>Evolução de receitas e despesas</h2></div><div className="chart-legend"><span className="legend-positive">Receitas</span><span className="legend-negative">Despesas</span><b>{competencia.slice(0,4)}</b></div></div>
-          <div className="card-body command-chart-body">{data.trend?.length ? <ResponsiveContainer width="100%" height="100%"><AreaChart data={data.trend.map((row:any) => ({...row, receitas:row.receitas / 100, despesas:row.despesas / 100}))} margin={{top:12,right:14,left:2,bottom:0}}>
-            <defs><linearGradient id="command-revenue" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#0b59f5" stopOpacity={.18}/><stop offset="95%" stopColor="#0b59f5" stopOpacity={0}/></linearGradient><linearGradient id="command-expense" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#0c929d" stopOpacity={.14}/><stop offset="95%" stopColor="#0c929d" stopOpacity={0}/></linearGradient></defs>
-            <CartesianGrid stroke="#e5eaf2" strokeDasharray="4 4" vertical={false}/><XAxis dataKey="competencia" tickFormatter={competenceLabel} tick={{fontSize:12,fill:'#7a859b'}} axisLine={false} tickLine={false}/><YAxis tickFormatter={(value:number) => Math.abs(value) >= 1000 ? `${Math.round(value / 1000)} mil` : String(Math.round(value))} tick={{fontSize:12,fill:'#8a95a8'}} axisLine={false} tickLine={false}/><Tooltip formatter={(value:any) => brl(Number(value || 0) * 100)} labelFormatter={(label:any) => competenceLabel(String(label || ''))} contentStyle={{background:'#ffffff',border:'1px solid #dce3ed',borderRadius:12,color:'#101936',boxShadow:'0 12px 30px rgba(26,50,100,.12)'}}/><Area type="monotone" dataKey="receitas" stroke="#0b59f5" fill="url(#command-revenue)" strokeWidth={2.2}/><Area type="monotone" dataKey="despesas" stroke="#0c929d" fill="url(#command-expense)" strokeWidth={2.2}/>
-          </AreaChart></ResponsiveContainer> : <Empty title="Sem movimentação neste período" description="Importe a planilha ou registre contas para visualizar a evolução."/>}</div>
-        </Card>
+      <Card className="painel-result">
+        <div><h2>Resultado de {monthName(competencia)}</h2><Link to={ROUTES.dre}>Ver DRE</Link></div>
+        <dl className="painel-figures">
+          <div><dt>Receitas</dt><dd><Link to={financeLink('receber')}>{brl(data.receitas)}</Link></dd></div>
+          <div><dt>Despesas</dt><dd><Link to={financeLink('pagar')}>{brl(data.despesas)}</Link></dd></div>
+          <div><dt>{data.resultado < 0 ? 'Prejuízo' : 'Sobra'}</dt><dd className={data.resultado < 0 ? 'is-negative' : 'is-positive'}>{brl(data.resultado)}</dd></div>
+          <div><dt>Margem</dt><dd>{percent(margin)}</dd></div>
+          {previousMargin !== null && <div><dt>Margem em {monthName(previous.competencia)}</dt><dd>{percent(previousMargin)}</dd></div>}
+        </dl>
+      </Card>
 
-        <Card className="command-panel command-works-panel">
-          <div className="card-header command-card-header"><div><h2>Status das obras</h2></div><HardHat size={18}/></div>
-          <div className="command-contract-summary"><div><span>Contratos ativos</span><strong>{data.contratos_ativos}</strong></div><div><span>Volume contratado</span><strong>{brl(data.total_contratado)}</strong></div></div>
-          <div className="command-progress-block"><div className="progress-label"><span>Execução medida</span><strong>{percentage(data.total_medido, data.total_orcado).toFixed(1).replace('.', ',')}%</strong></div><div className="progress command-progress"><div style={{width:`${percentage(data.total_medido, data.total_orcado)}%`}}/></div><div className="progress-values"><span>Orçado {brl(data.total_orcado)}</span><span>Medido {brl(data.total_medido)}</span></div></div>
-          <div className="command-work-metrics"><div><span>Saldo a medir</span><strong>{brl(data.saldo_medir)}</strong></div><div><span>A receber</span><strong className="amount-positive">{brl(data.receber)}</strong></div></div>
-          <div className="command-info"><BriefcaseBusiness size={16}/><span>Os indicadores usam os valores consolidados dos contratos e medições cadastrados.</span></div>
-        </Card>
-      </div>
+      <Card className="painel-works">
+        <div className="card-header"><div><h2>Obras em andamento</h2></div><Link to={ROUTES.works}>{data.contratos_ativos > activeWorks.length ? `Ver as ${data.contratos_ativos} obras` : 'Todas as obras'}</Link></div>
+        {activeWorks.length ? <table data-own-cards="">
+          <thead><tr><th>Obra</th><th>Executado</th><th>Gasto do orçamento</th><th>Término</th><th>Situação</th></tr></thead>
+          <tbody>{activeWorks.map((work: any) => {
+            const ahead = /gasto à frente|custo acima/.test(work.motivo)
+            return <tr key={work.id}>
+              <th scope="row"><Link to={`/obras/${work.id}`}>{work.nome}</Link></th>
+              <td data-label="Executado"><Bar value={Number(work.percentual_fisico) || 0}/></td>
+              <td data-label="Gasto">{work.percentual_gasto == null ? <span className="painel-muted">Sem orçamento</span> : <Bar value={work.percentual_gasto} tone={ahead ? 'is-ahead' : 'is-cost'}/>}</td>
+              <td data-label="Término">{work.previsao_termino ? brDate(work.previsao_termino) : <span className="painel-muted">Sem data</span>}</td>
+              <td data-label="Situação" className={`painel-level is-${work.nivel}`}>{work.motivo ? work.motivo.split(' | ').map((reason: string, index: number) => index ? reason : reason.replace(/^./, letter => letter.toUpperCase())).join(', ') : 'Sem alertas'}</td>
+            </tr>
+          })}</tbody>
+        </table> : <Empty title="Nenhuma obra em andamento" description="Cadastre uma obra para acompanhar execução e gasto." action={<Link className="button button-secondary" to={ROUTES.works}>Abrir obras</Link>}/>}
+      </Card>
     </>}
-  </>
+  </div>
 }

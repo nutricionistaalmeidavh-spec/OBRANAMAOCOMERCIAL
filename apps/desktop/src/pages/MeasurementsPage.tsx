@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { batchEditing } from '../utils/batch-editing'
 import { Edit3, Paperclip, Plus, FileSpreadsheet } from 'lucide-react'
 import OperationalSheetGrid,{type SheetColumn,type SheetRow} from '../components/OperationalSheetGrid'
@@ -11,7 +12,8 @@ import { brDate, brl, currentCompetence, toCents, today } from '../utils/format'
 const blank = { obra_id: '', frente_id: '', contrato_id: '', empresa_id: '', numero: '', get competencia() { return currentCompetence() }, get data() { return today() }, get vencimento() { return today() }, periodo_inicio: '', periodo_fim: '', status: 'rascunho', descricao: '', retencoes: '0', descontos: '0', valor_bruto: '0', observacoes: '', itens: [] }
 
 export default function MeasurementsPage() {
-  const [work, setWork] = useState('')
+  const [params] = useSearchParams()
+  const [work, setWork] = useState(params.get('obra') || '')
   const [form, setForm] = useState<any>(null)
   const [notice, setNotice] = useState('')
   const [progressOpen,setProgressOpen]=useState(false)

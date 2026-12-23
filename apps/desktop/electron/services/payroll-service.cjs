@@ -199,7 +199,7 @@ class PayrollService {
     const benefits = this.db.db.prepare('SELECT * FROM beneficios WHERE ativo=1 ORDER BY nome COLLATE NOCASE').all()
     const employeeEntries = employees.map(employee => {
       const data = this.getEmployee({ funcionario_id: employee.id, competencia })
-      return { employee: data.employee, cargo: data.cargo, launches: data.launches }
+      return { employee: data.employee, cargo: data.cargo, launches: data.launches, payments: data.payments }
     })
 
     const accountWhere = ["c.deleted_at IS NULL", "c.tipo='pagar'", 'c.competencia=?']

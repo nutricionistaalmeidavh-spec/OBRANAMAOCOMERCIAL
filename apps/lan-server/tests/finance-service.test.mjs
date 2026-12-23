@@ -120,3 +120,43 @@ test('dashboard central mantém as chaves financeiras públicas e usa apenas o b
     assert.equal(Number(dashboard.total_medido), 0)
   } finally { f.repository.close() }
 })
+
+test('Painel: vencida vem da data, saldo desconta a baixa parcial e hoje é o dia do Brasil', () => {
+  const f = fixture()
+  try {
+    // 23/12 00:30 em UTC ainda é 22/12 às 21h30 em São Paulo.
+    f.service.now = () => Date.parse('2026-12-23T00:30:00Z')
+    const add = (descricao, vencimento, extra = {}) => account(f, { descricao, vencimento, competencia: '2026-12', valor_centavos: 10000, status: 'pendente', ...extra })
+    add('Vence hoje', '2026-12-22')
+    const partial = add('Atrasada paga em parte', '2026-12-10')
+    f.repository.connection().prepare("INSERT INTO pagamentos_conta(conta_id,valor_centavos,data) VALUES (?,4000,'2026-12-11')").run(partial.id)
+    f.repository.connection().prepare("UPDATE contas SET status='parcialmente_pago' WHERE id=?").run(partial.id)
+    add('Atrasada de novembro', '2026-11-20', { competencia: '2026-11' })
+    add('Paga', '2026-12-01', { status: 'pago' })
+    add('Folha 2026-12', '2026-12-05', { origem_tipo: 'folha_pagamento', origem_id: 1 })
+    add('A receber atrasada', '2026-12-01', { tipo: 'receber', categoria_id: f.categoryRevenue.id })
+    f.repository.save('tarefas_obra', { obra_id: f.work.id, titulo: 'Vence hoje', prazo: '2026-12-22', status: 'aberta' })
+    f.repository.save('tarefas_obra', { obra_id: f.work.id, titulo: 'Atrasada', prazo: '2026-12-21', status: 'aberta' })
+
+    const data = f.service.dashboard({ competencia: '2026-12', empresa_id: f.company.id })
+    assert.deepEqual(data.vencidas.pagar, { quantidade: 2, total_centavos: 16000, desde: '2026-11-20' })
+    assert.equal(data.vencidas.receber.quantidade, 1)
+    assert.equal(data.vencidos, 26000)
+    assert.equal(Number(data.pagar), 26000)
+    assert.equal(data.tarefas_atrasadas.quantidade, 1)
+    assert.equal(data.tarefas_atrasadas.obra_id, f.work.id)
+    assert.equal(data.medicoes_a_faturar.quantidade, 0)
+  } finally { f.repository.close() }
+})
+
+test('Painel: a obra com gasto à frente do executado pede atenção', () => {
+  const f = fixture()
+  try {
+    f.repository.connection().prepare("UPDATE obras SET percentual_fisico=40,status='em_andamento' WHERE id=?").run(f.work.id)
+    f.repository.save('itens_orcamentarios', { obra_id: f.work.id, descricao: 'Item', unidade: 'un', quantidade: 1, valor_unitario_centavos: 10000, tipo: 'material' })
+    account(f, { descricao: 'Material', valor_centavos: 7000, status: 'pendente' })
+    const work = f.service.dashboard({ empresa_id: f.company.id }).obras_atencao.find(item => item.id === f.work.id)
+    assert.equal(work.percentual_gasto, 70)
+    assert.match(work.motivo, /gasto à frente/)
+  } finally { f.repository.close() }
+})

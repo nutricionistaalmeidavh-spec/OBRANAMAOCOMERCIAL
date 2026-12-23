@@ -13,7 +13,7 @@ describe('Competência e datas dos formulários', () => {
   })
   it('a Folha tem a competência nos próprios filtros, e o topo não repete', () => {
     expect(read('components/WorkContextBar.tsx')).not.toContain('ROUTES.rhPayroll')
-    expect(months(read('pages/PayrollPage.tsx'))).toBe(3)
+    expect(months(read('pages/PayrollPage.tsx'))).toBe(1)
   })
   it('nenhuma tela calcula hoje em UTC nem guarda a data de quando o programa abriu', () => {
     for (const folder of ['pages', 'components', 'modules/command-center']) for (const file of readdirSync(new URL('../src/' + folder + '/', import.meta.url)).filter(name => name.endsWith('.tsx'))) {

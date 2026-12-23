@@ -139,7 +139,22 @@ function overviewCellProperty(key) {
   return { group, property: `${field}_centavos` }
 }
 
-function payrollOverviewEmployeeRow({ employee, cargo = null, launches = [], benefits = [] }) {
+/** Situação de cada quinzena da pessoa. Mesma conta usada na baixa: só o que está pendente entra em "a pagar". */
+function payrollFortnights(launches = [], payments = []) {
+  return Object.fromEntries([1, 2].map(quinzena => {
+    const rows = launches.filter(item => Number(item.quinzena) === quinzena)
+    const payment = payments.find(item => Number(item.quinzena) === quinzena && item.status === 'pago')
+    const settled = Boolean(payment) || (rows.length > 0 && rows.every(row => row.status === 'pago'))
+    return [quinzena, {
+      total_centavos: payment ? money(payment.valor_centavos) : payrollAmount(rows),
+      pendente_centavos: settled ? 0 : payrollAmount(rows.filter(row => row.status === 'pendente')),
+      pago: settled,
+      data: payment?.data || null
+    }]
+  }))
+}
+
+function payrollOverviewEmployeeRow({ employee, cargo = null, launches = [], benefits = [], payments = [] }) {
   const values = emptyPayrollOverviewValues()
   const sources = Object.fromEntries(PAYROLL_OVERVIEW_COLUMNS.map(item => [item.key, []]))
   const catalog = benefitMap(benefits)
@@ -165,6 +180,7 @@ function payrollOverviewEmployeeRow({ employee, cargo = null, launches = [], ben
     ...values,
     total_funcionario_centavos: totalFuncionario,
     custo_empresa_centavos: totalFuncionario + encargosTotal,
+    quinzenas: payrollFortnights(launches, payments),
     sources
   }
 }
@@ -215,6 +231,7 @@ function buildPayrollOverview({
     employee: entry.employee,
     cargo: entry.cargo,
     launches: entry.launches,
+    payments: entry.payments,
     benefits: entry.benefits || benefits
   }))
   const companyExpenses = payrollOverviewCompanyExpenseRows(accounts)
@@ -338,6 +355,90 @@ function paymentStatus(account, paid) {
   return account?.tipo === 'pagar' ? 'pago' : 'recebido'
 }
 
+
+/** Dia de hoje no Brasil. O servidor e a nuvem rodam em UTC e, depois das 21h, já estariam no dia seguinte. */
+const businessDate = (now = Date.now()) => new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+
+const ACCOUNT_OPEN = "('pendente','vencido','parcialmente_pago')"
+/**
+ * Indicadores do Painel. Regra única do Desktop, do servidor e da web:
+ * - a pagar e a receber somam o que falta, descontando as baixas já lançadas;
+ * - vencida é a conta em aberto com vencimento antes de hoje, de qualquer competência;
+ * - a conta da folha fica fora das vencidas: a quinzena pendente aparece na própria Folha.
+ */
+function financeDashboard(db, { competencia, empresa_id: companyId, now = Date.now() } = {}) {
+  const hoje = businessDate(now)
+  const values = { competencia: competencia || hoje.slice(0, 7), hoje, empresa_id: Number(companyId) || null }
+  const statement = sql => [db.prepare(sql), Object.fromEntries(Object.entries(values).filter(([key]) => sql.includes('@' + key)))]
+  const one = sql => { const [query, params] = statement(sql); return query.get(params) }
+  const many = sql => { const [query, params] = statement(sql); return query.all(params) }
+  const company = alias => values.empresa_id ? ` AND ${alias}empresa_id=@empresa_id` : ''
+  const activeWork = "o.deleted_at IS NULL AND o.status NOT IN ('concluida','cancelada')"
+  const accounts = `(SELECT c.*,MAX(0,c.valor_centavos-COALESCE((SELECT SUM(p.valor_centavos) FROM pagamentos_conta p WHERE p.conta_id=c.id),0)) saldo FROM contas c WHERE c.deleted_at IS NULL${company('c.')})`
+
+  const sums = one(`
+    SELECT
+      COALESCE(SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) receitas,
+      COALESCE(SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) despesas,
+      COALESCE(SUM(CASE WHEN tipo='pagar' AND status IN ${ACCOUNT_OPEN} THEN saldo ELSE 0 END),0) pagar,
+      COALESCE(SUM(CASE WHEN tipo='receber' AND status IN ${ACCOUNT_OPEN} THEN saldo ELSE 0 END),0) receber
+    FROM ${accounts} WHERE competencia=@competencia`)
+  const overdue = many(`
+    SELECT tipo,COUNT(*) quantidade,SUM(saldo) total_centavos,MIN(vencimento) desde
+    FROM ${accounts}
+    WHERE status IN ${ACCOUNT_OPEN} AND saldo>0 AND COALESCE(origem_tipo,'')!='folha_pagamento' AND (vencimento<@hoje OR status='vencido')
+    GROUP BY tipo`)
+  const overdueOf = tipo => {
+    const row = overdue.find(item => item.tipo === tipo)
+    return { quantidade: Number(row?.quantidade || 0), total_centavos: Number(row?.total_centavos || 0), desde: row?.desde || null }
+  }
+  const vencidas = { pagar: overdueOf('pagar'), receber: overdueOf('receber') }
+
+  const works = one(`SELECT COUNT(*) quantidade,COALESCE(SUM(o.valor_contratado_centavos),0) total FROM obras o WHERE ${activeWork}${company('o.')}`)
+  const budget = one(`SELECT COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) total FROM itens_orcamentarios i JOIN obras o ON o.id=i.obra_id WHERE i.deleted_at IS NULL${company('o.')}`)
+  const measured = Number(one(`SELECT COALESCE(SUM(m.valor_liquido_centavos),0) total FROM medicoes m JOIN obras o ON o.id=m.obra_id WHERE m.deleted_at IS NULL AND m.status!='cancelada'${company('o.')}`).total)
+  const trend = many(`
+    SELECT competencia,
+      SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END) receitas,
+      SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END) despesas
+    FROM contas WHERE deleted_at IS NULL AND substr(competencia,1,4)=substr(@competencia,1,4)${company('')}
+    GROUP BY competencia ORDER BY competencia`)
+
+  // Pendências por obra: a tela abre a obra que concentra mais itens.
+  const waiting = (table, condition) => {
+    const rows = many(`SELECT o.id obra_id,o.nome obra_nome,COUNT(*) quantidade FROM ${table} x JOIN obras o ON o.id=x.obra_id WHERE x.deleted_at IS NULL AND ${activeWork} AND ${condition}${company('o.')} GROUP BY o.id,o.nome ORDER BY quantidade DESC,o.id`)
+    return { quantidade: rows.reduce((sum, row) => sum + Number(row.quantidade), 0), obras: rows.length, obra_id: rows[0]?.obra_id ?? null, obra_nome: rows[0]?.obra_nome ?? null }
+  }
+
+  const attention = many(`
+    SELECT o.id,o.nome,o.status,o.previsao_termino,o.percentual_fisico,o.valor_contratado_centavos,
+      COALESCE((SELECT SUM(i.quantidade*i.valor_unitario_centavos) FROM itens_orcamentarios i WHERE i.obra_id=o.id AND i.deleted_at IS NULL),0) orcado_centavos,
+      COALESCE((SELECT SUM(c.valor_centavos) FROM v_financeiro_apropriacoes c WHERE c.obra_id=o.id AND c.tipo='pagar' AND c.deleted_at IS NULL AND c.status!='cancelado'),0) custo_centavos
+    FROM obras o WHERE ${activeWork}${company('o.')}
+    ORDER BY CASE WHEN o.previsao_termino IS NULL THEN 1 ELSE 0 END,o.previsao_termino,o.id`).map(work => {
+    const budgeted = Math.round(Number(work.orcado_centavos)), cost = Number(work.custo_centavos), done = Number(work.percentual_fisico) || 0
+    const spent = budgeted > 0 ? cost / budgeted * 100 : null
+    const reasons = []
+    if (work.previsao_termino && work.previsao_termino < hoje) reasons.push('prazo vencido')
+    if (spent !== null && spent > 100) reasons.push('custo acima do orçado')
+    else if (spent !== null && spent - done > 10) reasons.push('gasto à frente da obra')
+    if (budgeted > work.valor_contratado_centavos && work.valor_contratado_centavos > 0) reasons.push('orçamento acima do contrato')
+    const level = reasons.length ? (reasons.some(reason => /vencido|acima do orçado/.test(reason)) ? 'critico' : 'atencao') : 'normal'
+    return { ...work, orcado_centavos: budgeted, custo_centavos: cost, percentual_gasto: spent === null ? null : Math.round(spent), motivo: reasons.join(' | '), nivel: level }
+  })
+  const order = { critico: 0, atencao: 1, normal: 2 }
+  attention.sort((a, b) => order[a.nivel] - order[b.nivel])
+
+  return {
+    ...sums, vencidos: vencidas.pagar.total_centavos + vencidas.receber.total_centavos, vencidas,
+    resultado: Number(sums.receitas) - Number(sums.despesas),
+    contratos_ativos: works.quantidade, total_contratado: works.total, total_orcado: Math.round(Number(budget.total || 0)),
+    total_medido: measured, saldo_medir: Math.max(0, Number(works.total || 0) - measured), trend,
+    tarefas_atrasadas: waiting('tarefas_obra', "x.status NOT IN ('concluida','cancelada') AND x.prazo<@hoje AND x.prazo!=''"),
+    medicoes_a_faturar: waiting('medicoes', "x.status='aprovada'"),
+    obras_atencao: attention.slice(0, 8)
+  }
+}
 
 const RECEIVABLE_OPEN = new Set(['pendente','vencido'])
 /**
@@ -972,5 +1073,7 @@ module.exports = {
   rdoChildRows,
   rdoOccurrenceTask,
   paymentStatus,
+  businessDate,
+  financeDashboard,
   syncLinkedReceivable
 }

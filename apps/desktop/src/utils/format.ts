@@ -28,3 +28,10 @@ export const toCents = (value: string | number) => Math.round(Number(String(valu
 export const localDate = (date = new Date()) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 export const today = () => localDate()
 export const currentCompetence = () => localDate().slice(0, 7)
+/** Nome do mês da competência, para títulos: "dezembro". Outro ano aparece junto: "dezembro de 2025". */
+export const monthName = (competence: string) => {
+  const [year, month] = String(competence).split('-').map(Number)
+  if (!year || !month) return String(competence)
+  const name = new Intl.DateTimeFormat('pt-BR', { month: 'long' }).format(new Date(year, month - 1, 1))
+  return year === new Date().getFullYear() ? name : `${name} de ${year}`
+}

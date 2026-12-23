@@ -122,6 +122,10 @@ try{
  await page.getByRole('link',{name:'Folha',exact:true}).click();
  const sheet=await saveDownload(page.getByRole('button',{name:'Excel',exact:true}));assert.match(sheet.name,/visao-geral-folha-.*xlsx$/);assert.equal(sheet.bytes.subarray(0,2).toString(),'PK');
  const payrollPdf=await saveDownload(page.getByRole('button',{name:'PDF',exact:true}));assert.equal(payrollPdf.bytes.subarray(0,5).toString(),'%PDF-');await shot('folha');
+ // Folha: quinzena a pagar, desmarcar uma pessoa e sair sem registrar nada.
+ await page.getByRole('heading',{name:/^Folha de /}).waitFor();await page.getByRole('button',{name:/^Revisar e pagar 1 pessoa/}).first().click();
+ const payReview=page.getByRole('dialog',{name:/^Pagar 1ª quinzena/});await payReview.getByLabel('Data do pagamento').waitFor();await payReview.getByRole('checkbox').first().uncheck();
+ assert.ok(await payReview.getByRole('button',{name:'Registrar pagamentos'}).isDisabled(),'sem pessoa marcada não registra');await payReview.getByRole('button',{name:'Cancelar'}).click();
  await page.getByRole('link',{name:'Ponto',exact:true}).click();
  await page.getByText('Registrado no celular — conferir').waitFor();await page.getByRole('button',{name:/^Lançar|^Conferir|^Aplicar/}).first().click();await page.getByText('Registrado no celular — conferir').waitFor({state:'detached'});
  await page.getByRole('button',{name:'Matriz mensal da equipe'}).click();

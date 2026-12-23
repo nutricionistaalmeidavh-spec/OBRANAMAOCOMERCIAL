@@ -26,3 +26,81 @@
 .payroll-expense-groups summary span { margin-left: 12px; }
 .payroll-expense-links { margin-top: 12px; }
 .payroll-review-table { margin: 12px 0; max-height: 42vh; overflow: auto; }
+
+/* Folha da pessoa */
+.payroll-overview-filter .field-wide { grid-column: 2 / -1; }
+.payroll-period-header .status { display: inline-flex; align-items: center; flex: none; }
+
+/* Folha: situação das quinzenas, pessoas e detalhe ao lado */
+.payroll-batch-result { background: #f7f9fc; margin: 0 0 14px; }
+.payroll-pick { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.payroll-status { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr); gap: 14px; margin-bottom: 16px; }
+.payroll-status .card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px 18px; }
+.payroll-status .card.is-next { background: #eaf1ff; border-color: #bcd1fb; }
+.payroll-status .card > span:first-child, .payroll-status .card div > span { display: block; color: #4b5875; font-size: 13px; }
+.payroll-status strong { display: block; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.payroll-status strong.is-main { width: 100%; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.payroll-status .payroll-paid { font-size: 13px; font-weight: 600; }
+.payroll-paid { display: inline-flex; align-items: center; gap: 5px; color: #076b72; white-space: nowrap; }
+.payroll-none, .payroll-people .is-empty { color: #5b6881; }
+.payroll-none { font-size: 13px; }
+.payroll-people { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.payroll-people > .card { overflow: hidden; }
+.payroll-people > .card:only-child { grid-column: 1 / -1; }
+.payroll-people table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.payroll-people :is(th, td) { padding: 8px 10px; border-bottom: 1px solid #e8ecf3; text-align: right; }
+.payroll-people :is(th, td):first-child { padding-left: 18px; text-align: left; }
+.payroll-people :is(th, td):last-child { padding-right: 18px; }
+.payroll-people thead th { background: #f7f9fc; color: #5b6881; font-size: 12px; font-weight: 600; }
+.payroll-people tbody tr:hover { background: #f7f9fc; }
+.payroll-people tbody tr.is-selected { background: #edf3ff; }
+.payroll-people tbody th { font-weight: 400; }
+.payroll-people tbody th button { display: block; padding: 0; border: 0; background: none; color: #101936; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.payroll-people tbody th button:hover { color: #0849ca; text-decoration: underline; }
+.payroll-people tbody th small { color: #5b6881; font-size: 12px; }
+.payroll-people td strong { font-weight: 650; }
+.payroll-people .is-discount, .payroll-person .is-discount { color: #a32636; }
+.payroll-people tfoot :is(th, td) { border-bottom: 0; background: #f7f9fc; font-weight: 650; }
+.payroll-side { padding: 18px; }
+.payroll-side h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.payroll-side header p { margin: 2px 0 12px; color: #5b6881; font-size: 13px; }
+.payroll-person { display: grid; gap: 14px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.payroll-person h3 { margin: 0; color: #5b6881; font-size: 12px; font-weight: 600; }
+.payroll-person ul { margin: 0; padding: 0; list-style: none; }
+.payroll-person li { display: flex; align-items: center; gap: 8px; min-height: 36px; border-bottom: 1px solid #e8ecf3; }
+.payroll-person li > span:first-child { flex: 1; min-width: 0; }
+.payroll-person li b { font-weight: 500; }
+.payroll-person p { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.payroll-person section > p { padding-top: 8px; font-weight: 600; }
+.payroll-person .is-open { color: #0849ca; }
+.payroll-person .is-paid { color: #076b72; }
+.payroll-person .payroll-person-total { padding-top: 12px; border-top: 1px solid #cfd9e8; font-size: 14px; font-weight: 700; }
+.payroll-person .button { justify-content: center; }
+.payroll-person-links { display: flex; justify-content: space-between; gap: 12px; }
+.payroll-person-links :is(a, button) { padding: 8px 0; border: 0; background: none; color: #0849ca; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.payroll-person-links :is(a, button):hover { text-decoration: underline; }
+@media (max-width: 1180px) {
+  .payroll-people { grid-template-columns: minmax(0, 1fr); }
+  .payroll-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payroll-status .card:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .payroll-status { grid-template-columns: minmax(0, 1fr); }
+  .payroll-status .button { width: 100%; min-height: 44px; justify-content: center; }
+  .payroll-people :is(table, tbody, tfoot) { display: block; }
+  .payroll-people thead { display: none; }
+  .payroll-people tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; padding: 12px 18px; border-bottom: 1px solid #e8ecf3; }
+  .payroll-people tfoot tr { border-bottom: 0; background: #f7f9fc; }
+  .payroll-people :is(th, td), .payroll-people :is(th, td):is(:first-child, :last-child) { padding: 0; border: 0; }
+  .payroll-people th:first-child { grid-column: 1 / -1; }
+  .payroll-people tbody th button { font-size: 14px; }
+  .payroll-people tbody th button::after { position: absolute; inset: 0; content: ''; }
+  .payroll-people td { display: flex; justify-content: space-between; gap: 8px; }
+  .payroll-people td::before { color: #5b6881; font-weight: 400; content: attr(data-label); }
+  .payroll-people td.is-empty, .payroll-people td:is(:nth-child(2), :nth-child(4)), .payroll-people td:has(.payroll-none) { display: none; }
+  .payroll-people tfoot tr { grid-template-columns: minmax(0, 1fr); }
+  .payroll-people tfoot td:is(:nth-child(2), :nth-child(4)) { display: flex; }
+  .payroll-people tbody td { grid-column: 1 / -1; min-height: 24px; align-items: center; }
+  .artisys-desktop-shell .payroll-overview-filter { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .payroll-overview-filter .field:first-child, .payroll-overview-filter .field-wide { grid-column: 1 / -1; }
+}
