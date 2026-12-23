@@ -10,9 +10,9 @@ import { Button, Card, Empty, Field, FormActions, Loading, Modal, PageHeader, St
 import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, toCents, today } from '../utils/format'
 
-const requestBlank = { obra_id: '', frente_id: '', solicitante: '', descricao: '', prazo: today(), prioridade: 'normal', status: 'solicitada', observacoes: '' }
+const requestBlank = { obra_id: '', frente_id: '', solicitante: '', descricao: '', get prazo() { return today() }, prioridade: 'normal', status: 'solicitada', observacoes: '' }
 const quoteBlank = { solicitacao_id: '', fornecedor_id: '', fornecedor_nome: '', valor: '', prazo_entrega: '', condicoes: '', justificativa: '', escolhida: 0, status: 'recebida' }
-const orderBlank = { obra_id: '', frente_id: '', solicitacao_id: '', cotacao_id: '', fornecedor_id: '', empresa_id: '', descricao: '', valor: '', quantidade: '1', unidade: 'un', vencimento: today(), competencia: today().slice(0, 7) }
+const orderBlank = { obra_id: '', frente_id: '', solicitacao_id: '', cotacao_id: '', fornecedor_id: '', empresa_id: '', descricao: '', valor: '', quantidade: '1', unidade: 'un', get vencimento() { return today() }, get competencia() { return today().slice(0, 7) } }
 
 export default function ProcurementPage() {
   const routeLocation=useLocation()

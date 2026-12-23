@@ -7,7 +7,7 @@ import { useAsync } from '../hooks/useAsync'
 import { locationOptions, locationPath, locationWithDescendants } from '../utils/locations'
 import { brDate, today } from '../utils/format'
 
-const blank = { obra_id: '', frente_id: '', local_id: '', titulo: '', descricao: '', responsavel: '', prazo: today(), prioridade: 'normal', status: 'aberta', origem_tipo: 'manual' }
+const blank = { obra_id: '', frente_id: '', local_id: '', titulo: '', descricao: '', responsavel: '', get prazo() { return today() }, prioridade: 'normal', status: 'aberta', origem_tipo: 'manual' }
 
 export default function TasksPage() {
   const [params] = useSearchParams()

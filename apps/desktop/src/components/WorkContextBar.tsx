@@ -11,8 +11,9 @@ export function WorkContextBar() {
   const scoped = [ROUTES.dashboard, ROUTES.dre, ROUTES.finance].includes(route as any)
   const companies = useAsync(() => scoped?window.fluxoDre.empresas.list():Promise.resolve([]), [scoped])
   const works = useAsync(() => scoped&&route!==ROUTES.dashboard?window.fluxoDre.obras.list():Promise.resolve([]), [scoped,route])
-  if (!scoped && ![ROUTES.rhPayroll,ROUTES.rhTime].includes(route as any)) return null
-  const periodLabel = [ROUTES.rhPayroll, ROUTES.rhTime].includes(route as any) ? 'Competência' : 'Período'
+  // A Folha tem a competência junto dos próprios filtros, nas quatro abas.
+  if (!scoped && route !== ROUTES.rhTime) return null
+  const periodLabel = route === ROUTES.rhTime ? 'Competência' : 'Período'
   return <section className="work-context-bar" aria-label="Contexto de trabalho">
     {scoped && <Field label="Empresa"><select aria-label="Empresa do contexto" value={empresaId} onChange={e => update({empresaId:e.target.value})}><option value="">Todas as empresas</option>{companies.data?.map((item:any) => <option key={item.id} value={item.id}>{item.nome_fantasia || item.razao_social}</option>)}</select></Field>}
     {scoped && route !== ROUTES.dashboard && <Field label="Obra"><select aria-label="Obra do contexto" value={obraId} onChange={e => { const obra = works.data?.find((item:any) => String(item.id) === e.target.value); update({obraId:e.target.value, ...(obra ? {empresaId:String(obra.empresa_id)} : {})}) }}><option value="">Todas as obras</option>{works.data?.filter((item:any) => !empresaId || String(item.empresa_id) === empresaId).map((item:any) => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></Field>}

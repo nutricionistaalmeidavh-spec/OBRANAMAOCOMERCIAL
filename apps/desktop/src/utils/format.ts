@@ -24,5 +24,7 @@ export const competenceLabel = (value: string | number | Date) => {
 }
 
 export const toCents = (value: string | number) => Math.round(Number(String(value || 0).replace(/\./g, '').replace(',', '.')) * 100)
-export const currentCompetence = () => new Date().toISOString().slice(0, 7)
-export const today = () => new Date().toISOString().slice(0, 10)
+/** Data do aparelho, no fuso dele. `toISOString` usa UTC e, no Brasil, já devolve o dia seguinte à noite. */
+export const localDate = (date = new Date()) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+export const today = () => localDate()
+export const currentCompetence = () => localDate().slice(0, 7)

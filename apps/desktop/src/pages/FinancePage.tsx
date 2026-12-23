@@ -7,7 +7,7 @@ import { Button, Card, Confirm, Empty, Field, FormActions, Loading, Modal, PageH
 import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, currentCompetence, toCents, today } from '../utils/format'
 
-const emptyForm = { tipo:'pagar',empresa_id:'',obra_id:'',categoria_id:'',descricao:'',competencia:currentCompetence(),emissao:today(),vencimento:today(),valor:'',forma_pagamento:'PIX',status:'pendente',observacoes:'' }
+const emptyForm = { tipo:'pagar',empresa_id:'',obra_id:'',categoria_id:'',descricao:'',get competencia() { return currentCompetence() },get emissao() { return today() },get vencimento() { return today() },valor:'',forma_pagamento:'PIX',status:'pendente',observacoes:'' }
 
 export default function FinancePage() {
   const [type, setType] = useState('pagar'), [search,setSearch]=useState(''), [competencia,setCompetencia]=useState(currentCompetence())

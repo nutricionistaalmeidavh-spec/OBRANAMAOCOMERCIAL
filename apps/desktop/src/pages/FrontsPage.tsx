@@ -11,7 +11,7 @@ import { brDate, today } from '../utils/format'
 
 const frontInitial = { obra_id: '', nome: '', codigo: '', ordem: '0', status: 'ativa', observacoes: '' }
 const subInitial = { obra_id: '', frente_id: '', nome: '', codigo: '', pavimento: 'Geral', escopo: '', ordem: '0', status: 'ativa', observacoes: '' }
-const checklistInitial = { obra_id: '', frente_id: '', subfrente_id: '', pavimento: 'Geral', descricao: '', tipo: 'execucao', status: 'pendente', responsavel: '', prazo: today(), observacoes: '' }
+const checklistInitial = { obra_id: '', frente_id: '', subfrente_id: '', pavimento: 'Geral', descricao: '', tipo: 'execucao', status: 'pendente', responsavel: '', get prazo() { return today() }, observacoes: '' }
 
 export default function FrontsPage() {
   const [params] = useSearchParams()

@@ -8,7 +8,7 @@ import { Button, Card, Empty, ErrorState, Field, FormActions, Loading, Modal, Pa
 import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, currentCompetence, toCents, today } from '../utils/format'
 
-const blank = { obra_id: '', frente_id: '', contrato_id: '', empresa_id: '', numero: '', competencia: currentCompetence(), data: today(), vencimento: today(), periodo_inicio: '', periodo_fim: '', status: 'rascunho', descricao: '', retencoes: '0', descontos: '0', valor_bruto: '0', observacoes: '', itens: [] }
+const blank = { obra_id: '', frente_id: '', contrato_id: '', empresa_id: '', numero: '', get competencia() { return currentCompetence() }, get data() { return today() }, get vencimento() { return today() }, periodo_inicio: '', periodo_fim: '', status: 'rascunho', descricao: '', retencoes: '0', descontos: '0', valor_bruto: '0', observacoes: '', itens: [] }
 
 export default function MeasurementsPage() {
   const [work, setWork] = useState('')

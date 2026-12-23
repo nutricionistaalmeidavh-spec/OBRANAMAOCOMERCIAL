@@ -6,7 +6,7 @@ import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, toCents, today } from '../utils/format'
 import { isWorkAreaAvailable } from '../utils/workAvailability'
 
-const initial = { empresa_id: '', nome: '', codigo: '', cliente_id: '', endereco: '', responsavel: '', valor: '', data_inicio: today(), previsao_termino: '', status: 'planejada', observacoes: '' }
+const initial = { empresa_id: '', nome: '', codigo: '', cliente_id: '', endereco: '', responsavel: '', valor: '', get data_inicio() { return today() }, previsao_termino: '', status: 'planejada', observacoes: '' }
 type QuickRegistryKind = 'empresa' | 'cliente'
 
 const quickCompanyInitial = { razao_social: '', nome_fantasia: '', cnpj: '', telefone: '', email: '', endereco: '', observacoes: '' }
