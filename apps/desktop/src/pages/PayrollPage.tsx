@@ -400,6 +400,7 @@ export default function PayrollPage(){
             : item.count ? <span className="payroll-paid"><CheckCircle2 size={14}/>{item.lastDate ? `Paga em ${brDate(item.lastDate)}` : 'Paga'}</span> : <span className="payroll-none">Sem lançamentos</span>}
         </Card>)}
       </div>
+      {periods.every(item => item.pending.length > 0) && <div className="payroll-both"><button type="button" disabled={confirming} onClick={() => openPaymentReview(periods.flatMap(item => item.pending))}>Pagar as duas quinzenas juntas</button></div>}
       <div className="payroll-people">
         <Card>
           <table data-own-cards="">
@@ -435,17 +436,21 @@ export default function PayrollPage(){
     if(overview.loading)return <Card><Loading label="Montando a planilha..."/></Card>
     const data=overview.data
     if(!data)return <Card><Empty title="Não foi possível carregar a planilha" description="Revise a competência e tente novamente."/></Card>
-    if(!data.employees?.length)return <Card><Empty title="Sem dados nesta competência" description="A planilha é preenchida a partir da folha."/></Card>
+    if(!data.employees?.length&&!data.company_expenses?.length)return <Card><Empty title="Sem dados nesta competência" description="A planilha é preenchida a partir da folha e das contas a pagar."/></Card>
     return <Card className="payroll-overview-card">
       <div className="payroll-overview-intro"><div><h2>Planilha completa</h2><p>Clique em um valor para ver sua origem e editar variáveis pendentes. Células vazias das rubricas variáveis permitem novos lançamentos; salário, benefícios e encargos permanecem protegidos.</p></div><span>{competenceLabel(competencia)}</span></div>
       <div className="payroll-overview-wrap"><table className="payroll-overview-table" style={{zoom:tableZoom/100}}>
         <thead>
-          <tr><th rowSpan={2} className="payroll-overview-sticky">Funcionário</th>{overviewGroups.map(group=><th key={group.key} colSpan={group.columns.length} className={'overview-group '+group.key}>{group.label}</th>)}<th rowSpan={2} className="overview-total-head">Total funcionário</th><th rowSpan={2} className="overview-cost-head">Custo empresa</th></tr>
+          <tr><th rowSpan={2} className="payroll-overview-sticky">Funcionário / despesa</th>{overviewGroups.map(group=><th key={group.key} colSpan={group.columns.length} className={'overview-group '+group.key}>{group.label}</th>)}<th rowSpan={2} className="overview-total-head">Total funcionário</th><th rowSpan={2} className="overview-cost-head">Custo empresa</th></tr>
           <tr>{overviewGroups.flatMap(group=>group.columns.map(column=><th key={column.key} className={'overview-subhead '+group.key}>{column.label}</th>))}</tr>
         </thead>
         <tbody>
           {data.employees.map((row:any)=><tr key={row.funcionario_id}><th className="payroll-overview-sticky payroll-overview-person"><button type="button" className="payroll-overview-person-link" title="Abrir folha do funcionário" onClick={()=>openEmployeePayroll(row)}><strong>{row.funcionario_nome}</strong><small>{row.cargo_nome||'Sem cargo'}</small></button></th>{overviewColumns.map(column=><SmartCell key={column.key} row={row} column={column}/>)}<td className="payroll-overview-total-cell">{brl(row.total_funcionario_centavos)}</td><td className="payroll-overview-cost-cell">{brl(row.custo_empresa_centavos)}</td></tr>)}
-          <tr className="payroll-overview-total"><th className="payroll-overview-sticky">Total da folha</th>{overviewColumns.map(column=><td key={column.key}>{overviewMoney(Number(data.totals?.by_column_centavos?.[column.key]||0),column.group)}</td>)}<td>{brl(data.totals?.total_funcionarios_centavos||0)}</td><td>{brl(data.totals?.custo_funcionarios_centavos||0)}</td></tr>
+          {data.company_expenses?.length>0&&<>
+          <tr className="payroll-overview-section-row"><th colSpan={overviewColumns.length+3}>Despesas da empresa</th></tr>
+          {data.company_expenses.map((row:any)=><tr key={'expense-'+row.id}><th className="payroll-overview-sticky payroll-overview-person"><strong>{row.descricao}</strong><small>{row.categoria_nome||'Outras despesas'}</small></th><td colSpan={overviewColumns.length} className="payroll-overview-company-space">Conta a pagar da competência</td><td className="payroll-overview-empty">—</td><td><button className="payroll-overview-cell payroll-overview-company-cell" onClick={()=>openCompanyExpenseDetail(row)} title="Ver origem do valor">{brl(row.valor_centavos)}</button></td></tr>)}
+          </>}
+          <tr className="payroll-overview-total"><th className="payroll-overview-sticky">Total da competência</th>{overviewColumns.map(column=><td key={column.key}>{overviewMoney(Number(data.totals?.by_column_centavos?.[column.key]||0),column.group)}</td>)}<td>{brl(data.totals?.total_funcionarios_centavos||0)}</td><td>{brl(data.totals?.custo_competencia_centavos||0)}</td></tr>
         </tbody>
       </table></div>
     </Card>
@@ -483,14 +488,14 @@ export default function PayrollPage(){
     {message&&<div className="success-box" style={{marginTop:14}}>{message}</div>}
     <PayrollImportModal open={importModal} onClose={()=>setImportModal(false)} competencia={competencia} empresaId={importCompanyId} obraId={obraId} onImported={()=>setVersion(value=>value+1)}/>
     <Modal open={!!cellDetail} title="Origem do valor" onClose={()=>setCellDetail(null)} size="sm">{cellDetail&&<div className="modal-body payroll-source-detail"><div className="payroll-source-heading"><span className="payroll-source-icon"><Info size={18}/></span><div><strong>{cellDetail.title}</strong><small>{cellDetail.subtitle}</small></div><b>{brl(cellDetail.group==='descontos'?-Math.abs(cellDetail.value):cellDetail.value)}</b></div><div className="payroll-source-list">{cellDetail.sources?.length?cellDetail.sources.map((source:any,index:number)=><div className="payroll-source-row" key={(source.kind||'source')+'-'+(source.id||index)}><div><strong>{source.kind==='conta'?'Conta a pagar':'Lançamento da folha'} #{source.id||'—'}</strong><small>{source.origem?('Origem: '+source.origem):'Origem registrada no lançamento'}{source.importacao_linha_id?(' · linha importada #'+source.importacao_linha_id):''}</small></div>{source.kind==='folha_lancamento'&&source.origem==='variavel'&&<Button variant="secondary" onClick={()=>void editMatrixSource(source)}>Editar variável</Button>}</div>):<div className="notice">Nenhuma referência de origem foi encontrada para este valor.</div>}</div><div className="payroll-source-actions">{cellDetail.kind==='employee'?<Button variant="secondary" onClick={()=>{setEmployee(String(cellDetail.employeeId));setTab('funcionarios');setCellDetail(null)}}>Abrir funcionário</Button>:<Link className="button button-secondary" to={'/financeiro?' + new URLSearchParams({ tipo: 'pagar', competencia, empresa: empresaId, obra: obraId })} onClick={()=>setCellDetail(null)}>Abrir contas a pagar</Link>}</div></div>}</Modal>
-    <Modal open={!!review} title={review?`Pagar ${review.rows[0]?.quinzena}ª quinzena de ${monthName(review.competencia)}`:'Pagar quinzena'} size="lg" onClose={() => { if (!confirming) setReview(null) }}>
+    <Modal open={!!review} title={review?`Pagar ${new Set(review.rows.map(row=>row.quinzena)).size>1?'as duas quinzenas':`${review.rows[0]?.quinzena}ª quinzena`} de ${monthName(review.competencia)}`:'Pagar quinzena'} size="lg" onClose={() => { if (!confirming) setReview(null) }}>
       {review && <form onSubmit={confirmBatch}>
         <div className="modal-body">
           <p>Registre aqui o que já foi pago. O sistema não faz a transferência. A data e a forma valem para todas as pessoas marcadas.</p>
-          <strong aria-live="polite">{people(chosen.length)}, {brl(paymentTotal(chosen))}</strong>
+          <strong aria-live="polite">{people(new Set(chosen.map(row => row.funcionario_id)).size)}, {brl(paymentTotal(chosen))}</strong>
           <div className="table-wrap payroll-review-table"><table className="data-table">
             <thead><tr><th>Pessoa</th><th className="number">Valor</th></tr></thead>
-            <tbody>{review.rows.map(row => <tr key={paymentKey(row)}><td><label className="payroll-pick"><input type="checkbox" checked={!excluded.includes(paymentKey(row))} disabled={confirming} onChange={event => setExcluded(event.target.checked ? excluded.filter(key => key !== paymentKey(row)) : [...excluded, paymentKey(row)])}/>{row.funcionario_nome}</label></td><td className="number">{brl(row.valor_centavos)}</td></tr>)}</tbody>
+            <tbody>{review.rows.map(row => <tr key={paymentKey(row)}><td><label className="payroll-pick"><input type="checkbox" checked={!excluded.includes(paymentKey(row))} disabled={confirming} onChange={event => setExcluded(event.target.checked ? excluded.filter(key => key !== paymentKey(row)) : [...excluded, paymentKey(row)])}/><span>{row.funcionario_nome}{new Set(review.rows.map(item => item.quinzena)).size > 1 && <small>{row.quinzena}ª quinzena</small>}</span></label></td><td className="number">{brl(row.valor_centavos)}</td></tr>)}</tbody>
           </table></div>
           <div className="form-grid">
             <Field label="Data do pagamento" required><input type="date" required max={today()} value={paymentDate} disabled={confirming} onChange={event => setPaymentDate(event.target.value)}/></Field>

@@ -15,6 +15,7 @@ const quickClientInitial = { nome: '', documento: '', telefone: '', email: '', o
 export default function WorksPage() {
   const navigate = useNavigate()
   const works = useAsync(() => window.fluxoDre.obras.list(), [])
+  const portfolio = useAsync<any>(() => window.fluxoDre.relatorios.dashboard({}).catch(() => null), [works.data])
   const companies = useAsync(() => window.fluxoDre.empresas.list(), [])
   const clients = useAsync(() => window.fluxoDre.clientes.list(), [])
   const storage = useAsync(() => window.fluxoDre.storage.state(), [])
@@ -121,6 +122,11 @@ export default function WorksPage() {
   const choose = (id: unknown) => { setSelectedId(String(id)); if (window.matchMedia('(max-width:1180px)').matches) document.getElementById('resumo-obra')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   const preparing = 'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.'
   const selectedOverview = overview.data
+  const activeFronts = selectedOverview?.frentes?.filter((front: any) => front.status === 'ativa').length || 0
+  const nextStage = selectedOverview?.cronograma?.find((stage: any) => !['concluida', 'concluido', 'cancelada'].includes(stage.status))
+  // Totais de todas as obras; quem não tem acesso ao financeiro vê a tela sem a faixa.
+  const totals = portfolio.data
+  const measuredShare = Number(totals?.total_orcado) > 0 ? Number(totals.total_medido) / Number(totals.total_orcado) * 100 : null
   const frontCount = selectedOverview?.frentes?.length || 0
   const stageCount = selectedOverview?.cronograma?.length || 0
   const rdoCount = selectedOverview?.rdos?.length || 0
@@ -133,6 +139,13 @@ export default function WorksPage() {
   return <>
     <PageHeader title="Obras" description="Escolha uma obra para ver o resumo e abrir etapas, planejamento e diário." actions={<div className="row-actions">{!serverMode && <Button variant="secondary" icon={<Upload size={16}/>} onClick={importSpreadsheets} disabled={importing||serverMode}>Importar planilhas</Button>}<Button icon={<Plus size={16}/>} onClick={() => open()}>Nova obra</Button></div>}/>
     {works.loading ? <Card><Loading/></Card> : works.data?.length ? <>
+      {totals && <Card className="works-totals"><dl>
+        <div><dt>Obras em andamento</dt><dd>{totals.contratos_ativos}</dd></div>
+        <div><dt>Volume contratado</dt><dd>{brl(totals.total_contratado)}</dd></div>
+        <div><dt>Orçado</dt><dd>{brl(totals.total_orcado)}</dd></div>
+        <div><dt>Execução medida</dt><dd>{brl(totals.total_medido)}{measuredShare !== null && <small> {measuredShare.toFixed(1).replace('.', ',')}% do orçado</small>}</dd></div>
+        <div><dt>Saldo a medir</dt><dd>{brl(totals.saldo_medir)}</dd></div>
+      </dl></Card>}
       <div className="works-layout">
         <Card>
           <div className="card-header"><h2>Todas as obras</h2><span>{works.data.length} {works.data.length === 1 ? 'obra' : 'obras'}</span></div>
@@ -168,8 +181,8 @@ export default function WorksPage() {
             {selectedWork?.observacoes && <p className="works-notes"><strong>Observações</strong>{selectedWork.observacoes}</p>}
           </>}
           <div className="works-shortcuts">
-            <WorkShortcut icon={<BriefcaseBusiness size={18}/>} title="Etapas e subetapas" metric={`${frontCount} ${frontCount === 1 ? 'etapa' : 'etapas'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>
-            <WorkShortcut icon={<CalendarClock size={18}/>} title="Planejamento" metric={stageCount ? `${stageCount} no cronograma` : 'Sem cronograma'} disabled={!selectedId||!moduleActive('planning')} disabledReason={serverMode&&!moduleActive('planning')?preparing:undefined} onClick={() => navigate(`/planejamento?obra=${selectedId}`)}/>
+            <WorkShortcut icon={<BriefcaseBusiness size={18}/>} title="Etapas e subetapas" metric={`${frontCount} ${frontCount === 1 ? 'etapa' : 'etapas'}, ${activeFronts} ${activeFronts === 1 ? 'ativa' : 'ativas'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>
+            <WorkShortcut icon={<CalendarClock size={18}/>} title="Planejamento" metric={nextStage ? `Próxima: ${nextStage.nome}` : stageCount ? `${stageCount} no cronograma` : 'Sem cronograma'} disabled={!selectedId||!moduleActive('planning')} disabledReason={serverMode&&!moduleActive('planning')?preparing:undefined} onClick={() => navigate(`/planejamento?obra=${selectedId}`)}/>
             <WorkShortcut icon={<NotebookPen size={18}/>} title="Diário de obra" metric={`${rdoCount} ${rdoCount === 1 ? 'registro' : 'registros'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/rdo?obra=${selectedId}`)}/>
             <WorkShortcut icon={<Coins size={18}/>} title="Custos por etapa" metric="Pago e a pagar" disabled={!selectedId||!moduleActive('finance')} disabledReason={serverMode&&!moduleActive('finance')?preparing:undefined} onClick={() => navigate(`/compras?obra=${selectedId}&foco=custos`)}/>
             <WorkShortcut icon={<HardHat size={18}/>} title="Pendências" metric={overviewAvailable('operation') ? (pendingCount ? `${pendingCount} em aberto` : 'Nenhuma') : '—'} disabled={!selectedId||!moduleActive('core')} disabledReason={serverMode&&!moduleActive('core')?preparing:undefined} onClick={() => navigate(`/tarefas?obra=${selectedId}`)}/>

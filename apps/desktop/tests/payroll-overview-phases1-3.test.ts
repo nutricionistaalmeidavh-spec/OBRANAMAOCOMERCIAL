@@ -26,7 +26,8 @@ describe('payroll overview phases 1-3',()=>{
     expect(page).toContain('Descontos')
     expect(page).toContain('Encargos')
     expect(page).toContain('Encargos e despesas da empresa')
-    expect(page).toContain('Total da folha')
+    expect(page).toContain('data.company_expenses.map')
+    expect(page).toContain('Total da competência')
   })
 
 

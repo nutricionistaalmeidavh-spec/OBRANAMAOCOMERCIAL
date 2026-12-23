@@ -50,6 +50,10 @@
 .payroll-paid { display: inline-flex; align-items: center; gap: 5px; color: #076b72; white-space: nowrap; }
 .payroll-none, .payroll-people .is-empty { color: #5b6881; }
 .payroll-none { font-size: 13px; }
+.payroll-pick small { display: block; color: #5b6881; font-size: 12px; }
+.payroll-both { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
+.payroll-both button { padding: 6px 0; border: 0; background: none; color: #0849ca; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.payroll-both button:hover { text-decoration: underline; }
 .payroll-people { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .payroll-people > .card { overflow: hidden; }
 .payroll-people > .card:only-child { grid-column: 1 / -1; }

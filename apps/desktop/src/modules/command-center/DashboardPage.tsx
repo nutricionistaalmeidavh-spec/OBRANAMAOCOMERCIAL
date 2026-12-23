@@ -110,6 +110,8 @@ export default function DashboardPage() {
           <div><dt>Receitas</dt><dd><Link to={financeLink('receber')}>{brl(data.receitas)}</Link></dd></div>
           <div><dt>Despesas</dt><dd><Link to={financeLink('pagar')}>{brl(data.despesas)}</Link></dd></div>
           <div><dt>{data.resultado < 0 ? 'Prejuízo' : 'Sobra'}</dt><dd className={data.resultado < 0 ? 'is-negative' : 'is-positive'}>{brl(data.resultado)}</dd></div>
+          <div><dt>A receber no mês</dt><dd><Link to={financeLink('receber', 'pendente')}>{brl(data.receber)}</Link></dd></div>
+          <div><dt>A pagar no mês</dt><dd><Link to={financeLink('pagar', 'pendente')}>{brl(data.pagar)}</Link></dd></div>
           <div><dt>Margem</dt><dd>{percent(margin)}</dd></div>
           {previousMargin !== null && <div><dt>Margem em {monthName(previous.competencia)}</dt><dd>{percent(previousMargin)}</dd></div>}
         </dl>
