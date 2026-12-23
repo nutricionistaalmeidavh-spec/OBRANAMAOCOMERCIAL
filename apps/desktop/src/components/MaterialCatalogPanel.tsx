@@ -31,7 +31,7 @@ export default function MaterialCatalogPanel({companyId}:{companyId:string}){
  <Modal open={!!draft} title={draft?.id?'Revisar atributos':'Novo material'} onClose={()=>{if(!busy)setDraft(null)}}><form onSubmit={e=>{e.preventDefault();void run(()=>window.fluxoDre.compras.catalogSave({...draft,empresa_id:Number(companyId)}),()=>setDraft(null))}}><div className="modal-body form-grid">
  {message&&<p role="alert">{message}</p>}
  <Field label="Descrição" required><input required maxLength={250} readOnly={!!draft?.id} value={draft?.descricao||''} onChange={e=>setDraft((d:any)=>({...d,descricao:e.target.value}))}/></Field>
- <Field label="Unidade canônica" required><input required maxLength={24} readOnly={!!draft?.id} value={draft?.unidade||''} onChange={e=>setDraft((d:any)=>({...d,unidade:e.target.value}))}/></Field>
+ <Field label="Unidade padrão" required><input required maxLength={24} readOnly={!!draft?.id} value={draft?.unidade||''} onChange={e=>setDraft((d:any)=>({...d,unidade:e.target.value}))}/></Field>
  {attrs.map(([key,label])=><Field key={key} label={label}><input maxLength={200} value={draft?.atributos?.[key]||''} onChange={e=>setDraft((d:any)=>({...d,atributos:{...d.atributos,[key]:e.target.value}}))}/></Field>)}
  </div><FormActions loading={busy} onCancel={()=>{if(!busy)setDraft(null)}}/></form></Modal>
  <Modal open={!!alias} title="Confirmar produto do fornecedor" onClose={()=>{if(!busy)setAlias(null)}}><form onSubmit={e=>{e.preventDefault();void run(()=>window.fluxoDre.compras.catalogConfirm({...alias,empresa_id:Number(companyId),material_id:selected.id}),()=>setAlias(null))}}><div className="modal-body form-grid">
@@ -39,9 +39,9 @@ export default function MaterialCatalogPanel({companyId}:{companyId:string}){
  {message&&<p role="alert">{message}</p>}
  <Field label="Fornecedor" required><select required disabled={suppliers.loading||!!suppliers.error} value={alias?.fornecedor_id||''} onChange={e=>setAlias((a:any)=>({...a,fornecedor_id:e.target.value}))}><option value="">Selecione</option>{suppliers.data?.map((s:any)=><option key={s.id} value={s.id}>{s.nome} — {s.documento||'sem documento'}</option>)}</select></Field>
  {([['codigo','Código do fornecedor'],['descricao_origem','Descrição original'],['unidade_comercial','Unidade comercial'],['gtin','GTIN (opcional)']] as const).map(([key,label])=><Field key={key} label={label}><input required={key!=='gtin'} value={alias?.[key]||''} onChange={e=>setAlias((a:any)=>({...a,[key]:e.target.value}))}/></Field>)}
- <Field label="Quantidade canônica (numerador)" required><input required type="number" min={1} max={1000000000} step={1} value={alias?.fator_num||''} onChange={e=>setAlias((a:any)=>({...a,fator_num:e.target.value}))}/></Field>
- <Field label="Quantidade comercial (denominador)" required><input required type="number" min={1} max={1000000000} step={1} value={alias?.fator_den||''} onChange={e=>setAlias((a:any)=>({...a,fator_den:e.target.value}))}/></Field>
- <p>Exemplo: 1 caixa com 10 peças → numerador 10, denominador 1. Não estime fatores.</p>
+ <Field label="Quantidade na unidade padrão" required><input required type="number" min={1} max={1000000000} step={1} value={alias?.fator_num||''} onChange={e=>setAlias((a:any)=>({...a,fator_num:e.target.value}))}/></Field>
+ <Field label="Quantidade na unidade do fornecedor" required><input required type="number" min={1} max={1000000000} step={1} value={alias?.fator_den||''} onChange={e=>setAlias((a:any)=>({...a,fator_den:e.target.value}))}/></Field>
+ <p>Exemplo: 1 caixa com 10 peças → 10 na unidade padrão e 1 na unidade do fornecedor. Use a quantidade exata da embalagem.</p>
  </div><FormActions loading={busy} submitLabel="Confirmar vínculo" onCancel={()=>{if(!busy)setAlias(null)}}/></form></Modal>
  {reclass&&<MaterialReclassificationDialog companyId={companyId} origin={reclass} onClose={()=>setReclass(null)} onSaved={()=>{setReclass(null);setSelected(null);setRev(v=>v+1);setPage(0)}}/>}
  </Card>

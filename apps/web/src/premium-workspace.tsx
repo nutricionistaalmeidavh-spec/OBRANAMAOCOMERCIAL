@@ -11,7 +11,10 @@ import {PremiumUniversalImport} from './premium-universal-import';
 import {createRhAdapters} from './premium-rh-adapters';
 import {premiumPortal} from './premium-portal';
 import {PremiumSettingsPage} from './premium-settings-page';
-import {routeClassName} from '../../desktop/src/routes/registry';
+import {ArrowLeft,ChevronDown,FileArchive,FileSpreadsheet,Menu,Upload,X,type LucideIcon} from 'lucide-react';
+import artisysLogo from '../../desktop/src/assets/artisys-logo.svg';
+import {matchesNavigation} from '../../desktop/src/utils/ux';
+import {CLASSIC_NAVIGATION_GROUPS,COMMAND_NAVIGATION_GROUPS,routeClassName} from '../../desktop/src/routes/registry';
 import {createOfficeAdapters} from './premium-office-adapters';
 import {PremiumTimePage} from './premium-time-page';
 import {toUpload,downloadBytes,exportBrowserSpreadsheet} from './premium-browser-files';
@@ -25,6 +28,7 @@ import '../../desktop/src/modules/command-center/artisys-desktop.css';
 import '../../desktop/src/modules/command-center/artisys-rh.css';
 import '../../desktop/src/modules/command-center/artisys-operations.css';
 import '../../desktop/src/modules/command-center/artisys-utilities.css';
+import '../../desktop/src/modules/command-center/artisys-acabamento.css';
 import './premium-workspace.css';
 const screens=[
  {path:'/rh/funcionarios',label:'Funcionários',page:React.lazy(()=>import('../../desktop/src/pages/EmployeesPage'))},
@@ -49,13 +53,17 @@ const screens=[
  {path:'/contratos',label:'Contratos',page:React.lazy(()=>import('../../desktop/src/pages/ContractsPage'))}
 ];
 const labels:Record<string,string>={...Object.fromEntries(screens.map(screen=>[screen.path,screen.label])),'/rh/ponto':'Ponto','/documentos':'Documentos','/importacao':'Importar cadastros','/importacao/universal':'Importador universal','/configuracoes':'Configurações'};
+// Mesma ordem e mesmos ícones do menu do Desktop; aqui cada tela tem seu próprio item.
 const menu:[string,string[]][]=[
- ['Geral',['/','/tarefas','/documentos']],
- ['Obras',['/obras','/orcamento','/planejamento','/frentes','/rdo','/medicoes','/contratos','/estoque','/compras']],
- ['Financeiro',['/financeiro','/financeiro/bancos','/financeiro/fluxo-caixa','/dre']],
- ['RH',['/rh/funcionarios','/rh/admissoes','/rh/remuneracao','/rh/modelos','/rh/ponto','/rh/folha']],
- ['Sistema',['/importacao','/importacao/universal','/configuracoes']]
+ ['Visão geral',['/']],
+ ['Financeiro',['/dre','/financeiro','/financeiro/bancos','/financeiro/fluxo-caixa','/orcamento','/medicoes']],
+ ['Suprimentos',['/estoque','/compras','/contratos']],
+ ['Obras',['/obras','/frentes','/planejamento','/rdo','/tarefas']],
+ ['Pessoas & RH',['/rh/funcionarios','/rh/admissoes','/rh/remuneracao','/rh/ponto','/rh/folha','/rh/modelos']],
+ ['Configurações',['/documentos','/importacao','/importacao/universal','/configuracoes']]
 ];
+const icons:Record<string,LucideIcon>={...Object.fromEntries([...CLASSIC_NAVIGATION_GROUPS,...COMMAND_NAVIGATION_GROUPS].flatMap(group=>group.items).map(item=>[item.to,item.icon])),'/documentos':FileArchive,'/importacao':FileSpreadsheet,'/importacao/universal':Upload};
+const place=(pathname:string)=>pathname.startsWith('/obras/')?{section:'Obras',label:'Detalhes da obra'}:{section:menu.find(([,paths])=>paths.includes(pathname))?.[0]||'',label:labels[pathname]||''};
 const WorkDetail=React.lazy(()=>import('../../desktop/src/pages/WorkDetailPage'));
 // As planilhas de cada tela abrem a importação já na área e na empresa corretas.
 function ImportEntry({client}:{client:PremiumContractClient}){
@@ -63,15 +71,27 @@ function ImportEntry({client}:{client:PremiumContractClient}){
  return Object.hasOwn(AREAS,area)?<PremiumUniversalImport client={client} initialArea={area} initialCompany={params.get('empresa')||''}/>:<PremiumRegistryImport client={client}/>;
 }
 // No celular o menu fica recolhido e mostra a tela atual; no computador continua na lateral.
-function ModulesNav(){
- const {pathname}=useLocation(),[open,setOpen]=React.useState(false),nav=React.useRef<HTMLElement>(null);
- React.useEffect(()=>{setOpen(false);window.scrollTo?.(0,0)},[pathname]);
- React.useEffect(()=>{if(open)nav.current?.querySelector('a.active')?.scrollIntoView?.({block:'nearest'})},[open]);
- const current=menu.flatMap(([,paths])=>paths).find(path=>path===pathname)||'';
- return <div className={'premium-modules'+(open?' is-open':'')} onKeyDown={event=>{if(event.key==='Escape')setOpen(false)}}>
-  <button type="button" className="premium-menu-toggle" aria-expanded={open} aria-controls="premium-modules-nav" onClick={()=>setOpen(value=>!value)}><span>Menu</span><strong>{labels[current]||'Escolher tela'}</strong><span aria-hidden="true">{open?'✕':'☰'}</span></button>
-  <nav ref={nav} id="premium-modules-nav" aria-label="Módulos Web">{menu.map(([group,paths])=><div key={group} role="group" aria-label={group}><span>{group}</span>{paths.map(path=><NavLink key={path} end to={path} onClick={()=>setOpen(false)}>{labels[path]}</NavLink>)}</div>)}</nav>
- </div>;
+function ModulesNav({onClose}:{onClose:()=>void}){
+ const {pathname}=useLocation(),[open,setOpen]=React.useState(false),[search,setSearch]=React.useState(''),[closed,setClosed]=React.useState<string[]>([]),nav=React.useRef<HTMLElement>(null);
+ React.useEffect(()=>{setOpen(false);setSearch('');window.scrollTo?.(0,0)},[pathname]);
+ React.useEffect(()=>{nav.current?.querySelector('a.active')?.scrollIntoView?.({block:'nearest'})},[open]);
+ const groups=menu.map(([group,paths])=>[group,paths.filter(path=>matchesNavigation(group+' '+labels[path],search))] as const).filter(([,paths])=>paths.length);
+ return <aside className={'premium-modules sidebar command-sidebar'+(open?' is-open':'')} onKeyDown={event=>{if(event.key==='Escape')setOpen(false)}}>
+  <div className="brand artisys-brand"><img src={artisysLogo} alt="ArtiSys"/><span className="artisys-edition">WEB</span>
+   <button type="button" className="premium-menu-toggle" aria-expanded={open} aria-controls="premium-modules-nav" onClick={()=>setOpen(value=>!value)}><span>Menu</span> <strong>{place(pathname).label||'Escolher tela'}</strong>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}</button></div>
+  <div className="premium-menu-panel">
+   <input className="nav-search" type="search" aria-label="Buscar página no menu" placeholder="Buscar página…" value={search} onChange={event=>setSearch(event.target.value)}/>
+   <nav ref={nav} id="premium-modules-nav" aria-label="Módulos Web">{groups.map(([group,paths])=>{const expanded=!!search||!closed.includes(group);return <div className="nav-group" key={group} role="group" aria-label={group}>
+    <button type="button" className="nav-group-toggle" aria-expanded={expanded} onClick={()=>setClosed(old=>old.includes(group)?old.filter(item=>item!==group):[...old,group])}><span>{group}</span><ChevronDown size={14} aria-hidden="true"/></button>
+    {expanded&&paths.map(path=>{const Icon=icons[path];return <NavLink key={path} end to={path} onClick={()=>setOpen(false)}>{Icon&&<Icon size={17} aria-hidden="true"/>}<span>{labels[path]}</span></NavLink>})}</div>})}
+    {!groups.length&&<p role="status">Nenhuma página encontrada.</p>}</nav>
+   <button type="button" className="premium-portal-link" onClick={onClose}><ArrowLeft size={16} aria-hidden="true"/>Voltar ao portal</button>
+  </div>
+ </aside>;
+}
+function Topbar(){
+ const {section,label}=place(useLocation().pathname);
+ return <header className="artisys-topbar premium-topbar"><div className="artisys-breadcrumb"><span>{section}</span><i>/</i><strong>{label}</strong></div><div className="artisys-topbar-status"><span className="artisys-sync-dot"/>Obra na Mão <b>Web</b></div></header>;
 }
 // Um erro numa tela não pode impedir a abertura das outras.
 function ScreenBoundary({children}:{children:React.ReactNode}){return <ErrorBoundary key={useLocation().pathname}>{children}</ErrorBoundary>}
@@ -150,6 +170,6 @@ export function PremiumWorkspace({client,onClose,scopeKey,initialPath=''}:{clien
   return()=>{active=false;if(installed&&win.fluxoDre===installed)delete win.fluxoDre};
  },[client,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
- if(!ready)return <p role="status">Validando ambiente operacional…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={[Object.hasOwn(labels,initialPath)?initialPath:'/']}><WorkContextProvider persistKey={null}><header><h1>Obra na Mão Web</h1><button type="button" onClick={onClose}>Voltar ao portal</button></header><div className="premium-layout"><ModulesNav/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></WorkContextProvider></MemoryRouter></div>
+ if(!ready)return <p role="status" className="premium-boot">Abrindo o sistema…</p>;
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={[Object.hasOwn(labels,initialPath)?initialPath:'/']}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav onClose={onClose}/><div className="premium-main"><Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
 }

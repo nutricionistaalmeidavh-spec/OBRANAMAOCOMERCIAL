@@ -48,10 +48,11 @@ try{
  await page.screenshot({path:'qa-artifacts/premium-browser/financeiro.png',fullPage:true});
  await page.getByRole('link',{name:'Documentos',exact:true}).click();
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
+ await page.getByRole('button',{name:'Adicionar documento'}).first().click();
  await page.getByLabel('Título',{exact:true}).fill('Documento navegador QA');
  await page.getByLabel('Arquivo',{exact:true}).setInputFiles({name:'evidencia.txt',mimeType:'text/plain',buffer:Buffer.from('Evidência QA')});
  await page.getByRole('button',{name:'Enviar documento',exact:true}).click();
- await page.getByText('Documento vinculado com sucesso.').waitFor();
+ await page.getByText('Documento adicionado.').waitFor();
  await page.getByRole('cell',{name:'Documento navegador QA'}).waitFor();
  const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar',exact:true}).click();const download=await downloadPromise;
  assert.equal(download.suggestedFilename(),'evidencia.txt');
@@ -59,14 +60,13 @@ try{
  await page.getByRole('link',{name:'Importar cadastros',exact:true}).click();
  await page.getByRole('heading',{name:'Importação de cadastros'}).waitFor();
  await page.getByLabel('Planilha',{exact:true}).setInputFiles({name:'clientes.csv',mimeType:'text/csv',buffer:Buffer.from('nome;documento\nCliente navegador QA;001')});
- await page.getByText('1 aba(s) carregada(s).',{exact:true}).or(page.getByRole('alert')).first().waitFor();
+ await page.getByText('clientes.csv',{exact:true}).or(page.getByRole('alert')).first().waitFor();
  assert.equal(await page.getByRole('alert').count(),0,await page.getByRole('alert').allTextContents().then(x=>x.join('; ')));
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
- await page.getByText('Empresa selecionada: Construtora Horizonte QA',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Conferir prévia'}).click();
- await page.getByText('1 registros válidos').waitFor();
- await page.getByRole('button',{name:'Confirmar importação de 1 registros'}).click();
- await page.getByText('1 registros importados.').waitFor();
+ await page.getByText('1 registro válido').waitFor();
+ await page.getByRole('button',{name:'Confirmar importação de 1 registro'}).click();
+ await page.getByText('1 registro importado.').waitFor();
  await page.screenshot({path:'qa-artifacts/premium-browser/importacao.png',fullPage:true});
 // P5.1: planilha, folha, ponto, recibos e lote.
  const shot=name=>page.screenshot({path:'qa-artifacts/premium-browser/'+name+'.png',fullPage:true});
@@ -96,7 +96,7 @@ try{
  const batch=await saveDownload(page.getByRole('button',{name:'Dar baixa e gerar'}));assert.match(batch.name,/^documentos-Maria.*pdf$/);assert.equal(batch.bytes.subarray(0,5).toString(),'%PDF-');
  await page.getByText(/^2 documento\(s\) de 1 funcionário/).waitFor();await shot('recibos');
  // A baixa não se repete: na segunda geração não há crédito pendente.
- await page.locator('.premium-tool-fields select').first().selectOption({label:'Maria Silva QA · Encanador QA'});
+ await page.getByLabel('Funcionário',{exact:true}).selectOption({label:'Maria Silva QA · Encanador QA'});
  await page.getByRole('heading',{name:'Maria Silva QA'}).waitFor();
  const fill=page.getByRole('button',{name:'Completar pela jornada prevista'});
  if(await fill.isEnabled()){await fill.click();assert.ok(await page.locator('input[value="Jornada prevista"]').count()>0);await page.getByRole('button',{name:'Salvar ficha'}).click();await page.getByText('Ficha de ponto salva.').waitFor()}

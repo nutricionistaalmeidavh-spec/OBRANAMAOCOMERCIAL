@@ -1,4 +1,4 @@
-import { statusTone } from '../utils/ux'
+import { statusLabel, statusTone } from '../utils/ux'
 import { AlertTriangle, Check, ChevronDown, FileQuestion, LoaderCircle, Search, X } from 'lucide-react'
 import { FormEvent, ReactNode, useEffect, useRef } from 'react'
 
@@ -11,7 +11,7 @@ export function Card({ children, className = '', ...props }: React.HTMLAttribute
 }
 
 export function Kpi({ label, value, tone = 'default', hint, icon }: { label: string; value: string; tone?: string; hint?: string; icon?: ReactNode }) {
-  return <Card className={`kpi kpi-${tone}`}><div className="kpi-icon">{icon}</div><div><span>{label}</span><strong>{value}</strong>{hint && <small>{hint}</small>}</div></Card>
+  return <Card className={`kpi kpi-${tone}`}>{icon && <div className="kpi-icon">{icon}</div>}<div><span>{label}</span><strong>{value}</strong>{hint && <small>{hint}</small>}</div></Card>
 }
 
 export function Button({ children, variant = 'primary', icon, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary'|'secondary'|'danger'|'ghost'; icon?: ReactNode }) {
@@ -24,8 +24,8 @@ export function Empty({ title = 'Nenhum registro encontrado', description = 'Adi
 const errorDetails = (error: any): string => { const value = error?.details; return typeof value === 'string' && value ? value : value ? JSON.stringify(value) : String(error?.stack || error?.message || '') }
 export function ErrorState({ error, retry }: { error: Error; retry?: () => void }) { return <div className="state error-state"><AlertTriangle/><strong>Não foi possível carregar</strong><p>{error.message}</p>{retry && <Button onClick={retry}>Tentar novamente</Button>}<details><summary>Detalhes técnicos</summary>{errorDetails(error)}</details></div> }
 
-export function SearchInput({ value, onChange, placeholder = 'Buscar...' }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
-  return <label className="search"><Search size={17}/><input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}/></label>
+export function SearchInput({ value, onChange, placeholder = 'Buscar...', label }: { value: string; onChange: (value: string) => void; placeholder?: string; label?: string }) {
+  return <label className="search"><Search size={17}/><input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={label}/></label>
 }
 
 export function Field({ label, children, required = false, wide = false, hint }: { label: string; children: ReactNode; required?: boolean; wide?: boolean; hint?: string }) {
@@ -86,7 +86,7 @@ export function Segmented({ options, value, onChange }: { options: { value: stri
 
 export function Status({ value }: { value: string }) {
   const tone = statusTone(value)
-  return <span className={`status status-${tone}`}>{String(value || '—').replaceAll('_',' ')}</span>
+  return <span className={`status status-${tone}`}>{statusLabel(value)}</span>
 }
 
 export function SelectChevron() { return <ChevronDown size={15}/> }

@@ -66,7 +66,7 @@ export default function MeasurementsPage() {
         justificativa_excesso:String(row.justificativa_excesso||'')})
     }
     setForm((prev:any)=>prev?{...prev,itens:(prev.itens||[]).map((row:any,index:number)=>({...row,...(updates.get(index+1)||{})}))}:null)
-    setItemNotice('Alterações aplicadas ao rascunho. Salve a medição para atualizar os dados canônicos.')
+    setItemNotice('Alterações aplicadas ao rascunho. Salve a medição para gravar os dados.')
   }
   const loadError = works.error || companies.error || fronts.error || contracts.error || budget.error || items.error
   async function open(item?: any) {

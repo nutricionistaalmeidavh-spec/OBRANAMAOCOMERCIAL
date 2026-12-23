@@ -19,7 +19,8 @@ describe('obras no modo servidor', () => {
     expect(source).toContain("disabled={!selectedId||!moduleActive('operation')}")
     expect(source).toContain("disabled={!selectedId||!moduleActive('planning')}")
     expect(source).toContain("disabled={!selectedId||!moduleActive('core')}")
-    expect(source).toContain('Uso compartilhado ativo')
+    // O aviso só aparece quando a área ainda não pode ser usada.
+    expect(source).toContain('Esta área está sendo preparada para uso compartilhado.')
   })
 
   it('mantém importação de planilhas local bloqueada no modo servidor', () => {
