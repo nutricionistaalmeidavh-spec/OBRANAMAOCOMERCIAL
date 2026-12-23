@@ -85,7 +85,7 @@ try{
  const pending=page.locator('table').filter({hasText:'Pend.'}).getByRole('row',{name:/Hidráulica/}).locator('td').last();assert.match(await pending.textContent(),/^\d+$/);
  await page.screenshot({path:'qa-artifacts/premium-browser/obra-360.png',fullPage:true});
  await page.getByRole('link',{name:'Contas',exact:true}).click();await page.getByText(/· Hidráulica/).waitFor();
- await page.getByTitle('Editar').first().click();assert.equal(await field(page.locator('.modal').last(),'Etapa').evaluate(node=>node.selectedOptions[0].textContent),'Hidráulica');
+ await page.getByRole('row',{name:/Material QA/}).getByTitle('Editar').click();await page.waitForFunction(()=>[...document.querySelectorAll('.modal select')].some(node=>node.selectedOptions[0]?.textContent==='Hidráulica'));
  await page.screenshot({path:'qa-artifacts/premium-browser/conta-etapa.png'});await page.locator('.modal').last().getByRole('button',{name:'Cancelar'}).click();
  await page.getByRole('link',{name:'Documentos',exact:true}).click();
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
