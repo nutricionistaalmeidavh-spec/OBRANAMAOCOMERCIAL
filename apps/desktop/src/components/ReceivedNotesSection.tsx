@@ -1,18 +1,19 @@
 import HelpTip from './HelpTip'
-import { FilePlus, Plus, Trash2, FileSpreadsheet } from 'lucide-react'
+import { Edit3, FilePlus, History, Plus, Trash2, FileSpreadsheet } from 'lucide-react'
 import OperationalSheetGrid, { type SheetColumn, type SheetRow } from './OperationalSheetGrid'
 import {parseBrDecimal,requirePositiveQuantity} from '../utils/operational-sheet'
 import NfeIntegratedDetails from './NfeIntegratedDetails'
 import NfeCommitPanel from './NfeCommitPanel'
 import type {ManualNoteSource,IntegrationPreview} from '../utils/nfe-preview'
 import ReceivedCostsReport from './ReceivedCostsReport'
+import WorkCostsCard from './WorkCostsCard'
 import { FormEvent, useMemo, useState } from 'react'
 import { Button, Card, Empty, Field, FormActions, Loading, Modal } from './ui'
 import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, toCents, today } from '../utils/format'
 
-type NoteItem = { descricao:string; quantidade:string; unidade:string; valor_unitario:string; frente_id:string; subfrente_id:string; pedido_item_id:string; material_id?:string; material_label?:string; servico?:boolean }
-type NoteForm = { fornecedor_id:string; numero:string; serie:string; emissao:string; data_recebimento:string; pedido_compra_id:string; conta_id:string; observacoes:string; itens:NoteItem[] }
+type NoteItem = { id?:number; descricao:string; quantidade:string; unidade:string; valor_unitario:string; frente_id:string; subfrente_id:string; pedido_item_id:string; material_id?:string; material_label?:string; servico?:boolean }
+type NoteForm = { id?:number; revision?:number; documento_id?:number|null; fornecedor_id:string; numero:string; serie:string; emissao:string; data_recebimento:string; pedido_compra_id:string; conta_id:string; observacoes:string; itens:NoteItem[] }
 const emptyItem=():NoteItem=>({descricao:'',quantidade:'1',unidade:'un',valor_unitario:'',frente_id:'',subfrente_id:'',pedido_item_id:''})
 const blank=():NoteForm=>({fornecedor_id:'',numero:'',serie:'',emissao:today(),data_recebimento:today(),pedido_compra_id:'',conta_id:'',observacoes:'',itens:[emptyItem()]})
 
@@ -29,6 +30,11 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
   const [pendingAttachment,setPendingAttachment]=useState<number|null>(null)
   const [reportRevision,setReportRevision]=useState(0)
   const [itemGrid,setItemGrid]=useState(false)
+  const [file,setFile]=useState<File|null>(null)
+  const [supplier,setSupplier]=useState<{nome:string;documento:string;telefone:string;email:string}|null>(null)
+  const [supplierBusy,setSupplierBusy]=useState(false)
+  const [supplierError,setSupplierError]=useState('')
+  const [history,setHistory]=useState<{numero:string;versions:any[]}|null>(null)
   const [itemImportBusy,setItemImportBusy]=useState(false)
   const works=useAsync(()=>obraId?window.fluxoDre.obras.list():Promise.resolve([]),[obraId])
   const work=works.data?.find((item:any)=>Number(item.id)===obraId)
@@ -87,9 +93,28 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
     })
   }
   function open(){
-    setItemGrid(false);setManualMode(false);setManualReview(null);setMaterialQuery('')
+    setItemGrid(false);setManualMode(false);setManualReview(null);setMaterialQuery('');setFile(null)
     setError('')
     setForm(blank())
+  }
+  async function edit(id:number){
+    setError('')
+    try{
+      const note=await window.fluxoDre.compras.notas.get(id)
+      open()
+      const text=(value:unknown)=>value===null||value===undefined?'':String(value)
+      setForm({
+        id:Number(note.id),revision:Number(note.revision),documento_id:note.documento_id||null,fornecedor_id:text(note.fornecedor_id),numero:text(note.numero),serie:text(note.serie),
+        emissao:text(note.emissao),data_recebimento:text(note.data_recebimento),pedido_compra_id:text(note.pedido_compra_id),conta_id:text(note.conta_id),observacoes:text(note.observacoes),
+        itens:note.itens.map((item:any)=>({id:Number(item.id),descricao:text(item.descricao),quantidade:text(item.quantidade),unidade:text(item.unidade)||'un',
+          valor_unitario:(Number(item.valor_unitario_centavos)/100).toFixed(2).replace('.',','),frente_id:text(item.frente_id),subfrente_id:text(item.subfrente_id),pedido_item_id:text(item.pedido_item_id)}))
+      })
+    }catch(e){setError(e instanceof Error?e.message:'Não foi possível abrir a nota.')}
+  }
+  async function showHistory(note:any){
+    setError('')
+    try{setHistory({numero:String(note.numero),versions:await window.fluxoDre.compras.notas.history(Number(note.id))})}
+    catch(e){setError(e instanceof Error?e.message:'Não foi possível abrir o histórico.')}
   }
   async function submit(event:FormEvent){
     event.preventDefault()
@@ -110,7 +135,7 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
         setManualReview({source,preview:recognition.fiscal,recognition,scopes:form.itens.map(item=>({frente_id:item.frente_id,subfrente_id:item.subfrente_id}))})
         return
       }
-      const created=await window.fluxoDre.compras.notas.create({
+      const payload={
         empresa_id:Number(work.empresa_id),obra_id:obraId,fornecedor_id:Number(form.fornecedor_id),
         numero:form.numero.trim(),serie:form.serie.trim(),emissao:form.emissao,data_recebimento:form.data_recebimento,
         pedido_compra_id:form.pedido_compra_id?Number(form.pedido_compra_id):null,
@@ -122,38 +147,58 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
           const description=item.descricao.trim()
           if(!description)throw new Error('Descrição obrigatória no item '+(index+1)+'.')
           return {
-            descricao:description,quantidade:requirePositiveQuantity(item.quantidade),unidade:item.unidade.trim(),
+            ...(item.id?{id:item.id}:{}),descricao:description,quantidade:requirePositiveQuantity(item.quantidade),unidade:item.unidade.trim(),
             valor_unitario_centavos:Math.round(unit*100),
             frente_id:item.frente_id?Number(item.frente_id):null,
             subfrente_id:item.subfrente_id?Number(item.subfrente_id):null,
             pedido_item_id:item.pedido_item_id?Number(item.pedido_item_id):null
           }
         })
-      })
+      }
+      const created=form.id
+        ?await window.fluxoDre.compras.notas.update(form.id,{...payload,revision:form.revision})
+        :await window.fluxoDre.compras.notas.create(payload)
       setForm(null)
-      setNotice('Nota '+created.numero+' arquivada com '+created.itens.length+' item(ns). Nenhum pagamento ou movimento de estoque foi criado.')
+      setNotice(form.id?'Nota '+created.numero+' corrigida. A versão anterior ficou no histórico.':'Nota '+created.numero+' arquivada com '+created.itens.length+' item(ns). Nenhum pagamento ou movimento de estoque foi criado.')
       notes.reload()
       summary.reload()
       setReportRevision(value=>value+1)
-      setPendingAttachment(created.id)
+      if(file&&!created.documento_id)await attach(created.id,file)
+      else setPendingAttachment(form.id?null:created.id)
     }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a nota.')}
     finally{setSaving(false)}
   }
-  async function attach(id:number){
+  async function saveSupplier(event:FormEvent){
+    event.preventDefault()
+    if(!supplier||!work||supplierBusy)return
+    const name=supplier.nome.trim(),digits=(value:unknown)=>String(value||'').replace(/\D/g,'')
+    const known=suppliers.data?.find((item:any)=>(!item.empresa_id||Number(item.empresa_id)===Number(work.empresa_id))&&(String(item.nome).trim().toLowerCase()===name.toLowerCase()||(digits(supplier.documento)&&digits(item.documento)===digits(supplier.documento))))
+    if(known){setSupplierError('Este fornecedor já está cadastrado como '+known.nome+'.');return}
+    setSupplierBusy(true);setSupplierError('')
+    try{
+      const saved=await window.fluxoDre.fornecedores.save({empresa_id:Number(work.empresa_id),nome:name,documento:supplier.documento.trim()||null,telefone:supplier.telefone.trim()||null,email:supplier.email.trim()||null})
+      await suppliers.reload()
+      setForm(current=>current?{...current,fornecedor_id:String(saved.id),pedido_compra_id:'',conta_id:''}:null)
+      setSupplier(null)
+    }catch(e){setSupplierError(e instanceof Error?e.message:'Não foi possível cadastrar o fornecedor.')}
+    finally{setSupplierBusy(false)}
+  }
+  async function attach(id:number,chosen:File|null=null){
     if(!obraId||!work)return
     setError('')
     try{
       const note=await window.fluxoDre.compras.notas.get(id)
-      const document=await window.fluxoDre.documentos.importForWork({
+      const data={
         obra_id:Number(note.obra_id),categoria:'nota_fiscal',title:'Nota recebida '+note.numero,
         frente_id:note.itens.find((item:any)=>item.frente_id&&(!item.obra_id||Number(item.obra_id)===Number(note.obra_id)))?.frente_id||null
-      })
+      }
+      const document=await (chosen?window.fluxoDre.documentos.uploadForWork(data,chosen):window.fluxoDre.documentos.importForWork(data))
       if(!document)return
       await window.fluxoDre.compras.notas.attach(id,document.id)
       setPendingAttachment(null)
       setNotice('Documento anexado à nota recebida. Os dados continuam vinculados ao mesmo registro.')
       notes.reload()
-    }catch(e){setError(e instanceof Error?e.message:'Não foi possível anexar o arquivo.')}
+    }catch(e){if(chosen)setPendingAttachment(id);setError((chosen?'A nota foi salva, mas o anexo não entrou. ':'')+(e instanceof Error?e.message:'Não foi possível anexar o arquivo.'))}
   }
   async function openAttachment(documentId:number) {
     setError('')
@@ -173,12 +218,13 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
     {notice&&<div className="success-box" role="status">{notice}{pendingAttachment&&<div style={{marginTop:8}}><Button variant="secondary" icon={<FilePlus size={15}/>} onClick={()=>attach(pendingAttachment)}>Anexar PDF ou imagem agora</Button></div>}</div>}
     {error&&<p role="alert" style={{color:'#b42318',padding:12}}>{error}</p>}
     {notes.loading?<Loading/>:notes.data?.length?<div className="table-wrap"><table className="data-table">
-      <thead><tr><th>Nota</th><th>Fornecedor</th><th>Emissão</th><th>Itens</th><th>Valor</th><th>Documento</th></tr></thead>
+      <thead><tr><th>Nota</th><th>Fornecedor</th><th>Emissão</th><th>Itens</th><th>Valor</th><th>Documento</th><th aria-label="Ações"></th></tr></thead>
       <tbody>{notes.data.map((item:any)=><tr key={item.id}>
         <td><strong>{item.numero}</strong><small>Série {item.serie||'—'} · {item.chave_acesso?'XML':item.status_integracao==='integrada'?'Manual integrada':'Documental'}</small>{item.status_integracao==='integrada'&&<Button variant="secondary" onClick={()=>setIntegrated({empresa_id:Number(item.empresa_id),nota_id:Number(item.id)})}>Recebimentos e estorno</Button>}</td>
         <td>{item.fornecedor_nome}</td><td>{brDate(item.emissao)}</td>
         <td>{item.quantidade_itens}</td><td>{brl(item.valor_total_centavos)}</td>
         <td>{item.documento_id?<Button variant="secondary" onClick={()=>openAttachment(item.documento_id)}>Abrir documento</Button>:<Button variant="secondary" onClick={()=>attach(item.id)}>Anexar</Button>}</td>
+        <td><div className="row-actions">{item.editavel&&<button className="icon-button" title="Editar nota" aria-label={'Editar nota '+item.numero} onClick={()=>edit(item.id)}><Edit3 size={16}/></button>}{!!item.revisoes&&<button className="icon-button" title="Ver versões anteriores" aria-label={'Histórico da nota '+item.numero} onClick={()=>showHistory(item)}><History size={16}/></button>}</div></td>
       </tr>)}</tbody>
     </table></div>:<Empty title={obraId?'Nenhuma nota recebida':'Selecione uma obra'} description="Cadastre notas de fornecedores com seus produtos, quantidades e valores. Um documento pode ser anexado depois." action={obraId?<Button onClick={open}>Cadastrar primeira nota</Button>:undefined}/>}
     {!!summary.data?.etapas?.length&&<div className="card-body">
@@ -188,15 +234,16 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
       <div className="stage-list">{summary.data.subetapas?.map((item:any)=><div key={String(item.frente_id??'geral')+':'+String(item.subfrente_id??'geral')}><div><strong>{item.etapa_nome} / {item.subetapa_nome}</strong><span>{item.quantidade_itens} item(ns) de notas recebidas</span></div><span>{brl(item.valor_centavos)}</span></div>)}</div>
     </div>}
     {integrated&&<NfeIntegratedDetails key={integrated.nota_id} scope={integrated} onClose={()=>setIntegrated(null)} onChanged={()=>{void notes.reload();void summary.reload();setReportRevision(v=>v+1)}}/>}
-    <Modal open={!!form&&!manualReview} title="Cadastrar nota recebida" onClose={()=>!saving&&setForm(null)} size="lg">
+    <Modal open={!!form&&!manualReview} title={form?.id?'Editar nota recebida':'Cadastrar nota recebida'} onClose={()=>!saving&&setForm(null)} size="lg">
       <form onSubmit={submit}>
         <div className="modal-body form-grid">
           <Field label="Fornecedor" required wide><select required value={form?.fornecedor_id||''} onChange={e=>setForm({...form!,fornecedor_id:e.target.value,pedido_compra_id:'',conta_id:''})}><option value="">Selecione o fornecedor</option>{suppliers.data?.filter((supplier:any)=>!supplier.empresa_id||Number(supplier.empresa_id)===Number(work?.empresa_id)).map((supplier:any)=><option value={supplier.id} key={supplier.id}>{supplier.nome}</option>)}</select></Field>
+          <div className="field-wide" style={{marginTop:-6}}><Button type="button" variant="secondary" icon={<Plus size={15}/>} onClick={()=>{setSupplierError('');setSupplier({nome:'',documento:'',telefone:'',email:''})}}>Novo fornecedor</Button></div>
           <Field label="Número da nota" required><input required value={form?.numero||''} onChange={e=>setForm({...form!,numero:e.target.value})}/></Field>
           <Field label="Série"><input value={form?.serie||''} onChange={e=>setForm({...form!,serie:e.target.value})}/></Field>
           <Field label="Emissão" required><input required type="date" value={form?.emissao||''} onChange={e=>setForm({...form!,emissao:e.target.value})}/></Field>
           {!manualMode&&<Field label="Recebimento"><input type="date" value={form?.data_recebimento||''} onChange={e=>setForm({...form!,data_recebimento:e.target.value})}/></Field>}
-          <Field label="Tipo de cadastro" wide><select value={manualMode?'integrada':'documental'} onChange={e=>{setManualMode(e.target.value==='integrada');setItemGrid(false);setError('')}}><option value="documental">Somente documento — sem movimentos ou contas</option><option value="integrada">Compra integrada — estoque e contas a pagar</option></select></Field>
+          {!form?.id&&<Field label="Tipo de cadastro" wide><select value={manualMode?'integrada':'documental'} onChange={e=>{setManualMode(e.target.value==='integrada');setItemGrid(false);setError('')}}><option value="documental">Somente documento — sem movimentos ou contas</option><option value="integrada">Compra integrada — estoque e contas a pagar</option></select></Field>}
           {!manualMode&&<><Field label="Vincular pedido existente"><select value={form?.pedido_compra_id||''} onChange={e=>setForm({...form!,pedido_compra_id:e.target.value,itens:form!.itens.map(item=>({...item,pedido_item_id:''}))})}><option value="">Nenhum — não criar pedido</option>{orders.data?.filter((item:any)=>!item.fornecedor_id||String(item.fornecedor_id)===form?.fornecedor_id).map((item:any)=><option key={item.id} value={item.id}>{item.numero||'#'+item.id} — {item.descricao}</option>)}</select></Field>
           <Field label="Vincular conta existente"><select value={form?.conta_id||''} onChange={e=>setForm({...form!,conta_id:e.target.value})}><option value="">Nenhuma — não gerar conta</option>{accounts.data?.filter((item:any)=>!item.fornecedor_id||String(item.fornecedor_id)===form?.fornecedor_id).map((item:any)=><option key={item.id} value={item.id}>{item.descricao} — {brl(item.valor_centavos)}</option>)}</select></Field></>}
           <div className="field-wide">
@@ -232,15 +279,32 @@ export default function ReceivedNotesSection({obraId}:{obraId:number|null}) {
             </div>)}
             <Button type="button" variant="secondary" icon={<Plus size={15}/>} onClick={()=>setForm(current=>current?{...current,itens:[...current.itens,emptyItem()]}:null)}>Adicionar item</Button>
           </div>
+          {!form?.documento_id&&<Field label="Anexo (PDF ou imagem)" wide hint="Entra junto quando a nota for salva. Até 25 MB."><input type="file" accept=".pdf,.png,.jpg,.jpeg" onChange={e=>setFile(e.target.files?.[0]||null)}/></Field>}
           <Field label="Observações" wide><textarea value={form?.observacoes||''} onChange={e=>setForm({...form!,observacoes:e.target.value})}/></Field>
           <div className="field-wide"><strong>Total da nota: {brl(Math.round(amount))}</strong><p style={{fontSize:12,color:'#647084'}}>{manualMode?'A próxima etapa permite conferir rateio, recebimentos e parcelas. Nenhum registro será criado antes da confirmação.':'Salvar a nota não gera contas ou entrada de estoque. Vincule apenas registros já existentes.'}</p></div>
           {error&&<p role="alert" className="field-wide" style={{color:'#b42318'}}>{error}</p>}
         </div>
-        <FormActions onCancel={()=>setForm(null)} submitLabel={manualMode?'Conferir integração':'Salvar nota recebida'} loading={saving}/>
+        <FormActions onCancel={()=>setForm(null)} submitLabel={manualMode?'Conferir integração':form?.id?'Salvar correção':'Salvar nota recebida'} loading={saving}/>
       </form>
     </Modal>
-    {manualReview&&obraId&&<Modal open title="Conferir compra manual integrada" size="lg" onClose={()=>!reviewBusy&&setManualReview(null)}><div className="modal-body"><NfeCommitPanel obraId={obraId} preview={manualReview.preview} recognition={manualReview.recognition} manual={manualReview.source} initialScopes={manualReview.scopes} onBusyChange={setReviewBusy} onImported={result=>{setManualReview(null);setForm(null);setNotice('Nota manual integrada. Recebimentos e contas registrados conforme conferência.');setPendingAttachment(result?.nota_id??null);void notes.reload();void summary.reload();setReportRevision(v=>v+1)}}/></div></Modal>}
+    {manualReview&&obraId&&<Modal open title="Conferir compra manual integrada" size="lg" onClose={()=>!reviewBusy&&setManualReview(null)}><div className="modal-body"><NfeCommitPanel obraId={obraId} preview={manualReview.preview} recognition={manualReview.recognition} manual={manualReview.source} initialScopes={manualReview.scopes} onBusyChange={setReviewBusy} onImported={result=>{setManualReview(null);setForm(null);setNotice('Nota manual integrada. Recebimentos e contas registrados conforme conferência.');if(file&&result?.nota_id)void attach(result.nota_id,file);else setPendingAttachment(result?.nota_id??null);void notes.reload();void summary.reload();setReportRevision(v=>v+1)}}/></div></Modal>}
+    <Modal open={!!supplier} title="Novo fornecedor" onClose={()=>!supplierBusy&&setSupplier(null)}><form onSubmit={saveSupplier}><div className="modal-body form-grid">
+      <Field label="Nome" required wide><input required autoFocus value={supplier?.nome||''} onChange={e=>setSupplier({...supplier!,nome:e.target.value})}/></Field>
+      <Field label="CPF ou CNPJ"><input value={supplier?.documento||''} onChange={e=>setSupplier({...supplier!,documento:e.target.value})}/></Field>
+      <Field label="Telefone"><input value={supplier?.telefone||''} onChange={e=>setSupplier({...supplier!,telefone:e.target.value})}/></Field>
+      <Field label="E-mail" wide><input type="email" value={supplier?.email||''} onChange={e=>setSupplier({...supplier!,email:e.target.value})}/></Field>
+      {supplierError&&<p role="alert" className="field-wide" style={{color:'#b42318'}}>{supplierError}</p>}
+    </div><FormActions onCancel={()=>setSupplier(null)} submitLabel="Cadastrar fornecedor" loading={supplierBusy}/></form></Modal>
+    <Modal open={!!history} title={'Versões anteriores da nota '+(history?.numero||'')} onClose={()=>setHistory(null)} size="lg"><div className="modal-body">
+      {history?.versions.map((version:any)=><section key={version.revision} style={{marginBottom:18}}>
+        <h3>Versão {version.revision} — trocada em {new Date(version.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</h3>
+        <p style={{fontSize:12,color:'#647084'}}>{version.fornecedor||'Sem fornecedor'} · nota {version.numero}{version.serie?' série '+version.serie:''} · emissão {brDate(version.emissao)} · total {brl(version.valor_total_centavos)}</p>
+        <div className="table-wrap"><table className="data-table"><thead><tr><th>Item</th><th>Quantidade</th><th>Etapa</th><th className="number">Total</th></tr></thead>
+          <tbody>{version.itens.map((item:any,index:number)=><tr key={index}><td>{item.descricao}</td><td>{Number(item.quantidade).toLocaleString('pt-BR')} {item.unidade}</td><td>{item.etapa||'Sem etapa'}{item.subetapa?' / '+item.subetapa:''}</td><td className="number">{brl(item.valor_total_centavos)}</td></tr>)}</tbody></table></div>
+      </section>)}
+    </div></Modal>
   </Card>
+  <WorkCostsCard obraId={obraId} revision={reportRevision}/>
   <ReceivedCostsReport obraId={obraId} revision={reportRevision}/>
   </>
 }

@@ -1,4 +1,4 @@
-import { ArrowRight, BriefcaseBusiness, CalendarClock, ChevronRight, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowRight, BriefcaseBusiness, CalendarClock, ChevronRight, Coins, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, Confirm, Empty, Field, FormActions, Loading, Modal, PageHeader, Status } from '../components/ui'
@@ -170,6 +170,7 @@ export default function WorksPage() {
             <WorkShortcut icon={<BriefcaseBusiness size={18}/>} title="Etapas e subetapas" metric={`${frontCount} ${frontCount === 1 ? 'etapa' : 'etapas'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>
             <WorkShortcut icon={<CalendarClock size={18}/>} title="Planejamento" metric={stageCount ? `${stageCount} no cronograma` : 'Sem cronograma'} disabled={!selectedId||!moduleActive('planning')} disabledReason={serverMode&&!moduleActive('planning')?preparing:undefined} onClick={() => navigate(`/planejamento?obra=${selectedId}`)}/>
             <WorkShortcut icon={<NotebookPen size={18}/>} title="Diário de obra" metric={`${rdoCount} ${rdoCount === 1 ? 'registro' : 'registros'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/rdo?obra=${selectedId}`)}/>
+            <WorkShortcut icon={<Coins size={18}/>} title="Custos por etapa" metric="Pago e a pagar" disabled={!selectedId||!moduleActive('finance')} disabledReason={serverMode&&!moduleActive('finance')?preparing:undefined} onClick={() => navigate(`/compras?obra=${selectedId}&foco=custos`)}/>
             <WorkShortcut icon={<HardHat size={18}/>} title="Pendências" metric={overviewAvailable('operation') ? (pendingCount ? `${pendingCount} em aberto` : 'Nenhuma') : '—'} disabled={!selectedId||!moduleActive('core')} disabledReason={serverMode&&!moduleActive('core')?preparing:undefined} onClick={() => navigate(`/tarefas?obra=${selectedId}`)}/>
           </div>
         </Card>

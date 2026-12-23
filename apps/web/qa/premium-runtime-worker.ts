@@ -31,6 +31,7 @@ export class QaTenant{
         if(!port.rows('SELECT COUNT(*) AS total FROM empresas')[0].total){
           const company=await operation({method:'POST',path:'/api/v1/empresas',body:{razao_social:'Construtora Horizonte QA'},requestId:'browser-company'});
           const work=await operation({method:'POST',path:'/api/v1/obras',body:{empresa_id:company.id,nome:'Residencial Primavera QA'},requestId:'browser-work'});
+          await operation({method:'POST',path:'/api/v1/fornecedores',body:{empresa_id:company.id,nome:'Fornecedor QA'},requestId:'browser-supplier'});
           await operation({method:'POST',path:'/api/v1/frentes_obra',body:{obra_id:work.id,nome:'Hidráulica'},requestId:'browser-front'});
           await operation({method:'POST',path:'/api/v1/tarefas_obra',body:{obra_id:work.id,titulo:'Conferir tubulação QA',status:'aberta',prioridade:'normal'},requestId:'browser-task'});
           await operation({method:'POST',path:'/api/v1/contas',body:{empresa_id:company.id,obra_id:work.id,tipo:'pagar',descricao:'Material QA',competencia:new Date().toISOString().slice(0,7),vencimento:new Date().toISOString().slice(0,10),valor_centavos:10000,status:'pendente'},requestId:'browser-account'});

@@ -107,3 +107,38 @@ test('P2 API de relatórios mantém valores canônicos por etapa, filtro de emis
     assert.equal((await fetch(endpoint+'/report?obra_id='+f.work.id)).status,401)
   }finally{await f.close()}
 })
+
+test('servidor próprio: custo por etapa, classificação em lote e correção de nota com histórico',async()=>{
+  const f=await fixture()
+  try{
+    const endpoint=f.base+'/api/v1/received-notes'
+    const call=async(method,path,body)=>{const response=await fetch(endpoint+path,{method,headers:headers(),...(body?{body:JSON.stringify(body)}:{})});return {status:response.status,data:await response.json()}}
+    const bill=await (await fetch(f.base+'/api/v1/contas',{method:'POST',headers:headers(),body:JSON.stringify({empresa_id:f.company.id,obra_id:f.work.id,tipo:'pagar',descricao:'Despesa importada',competencia:'2026-12',vencimento:'2026-12-20',valor_centavos:9000,valor_bruto_centavos:9000})})).json()
+    assert.equal((await call('GET','/unclassified?obra_id='+f.work.id)).data.total,1)
+    const classified=await call('POST','/classify',{obra_id:f.work.id,conta_ids:[bill.id],frente_id:f.stage.id,subfrente_id:f.substage.id})
+    assert.deepEqual(classified,{status:200,data:{atualizadas:1}})
+    assert.deepEqual({...f.repository.connection().prepare('SELECT conta_id,frente_id,subfrente_id,ator FROM conta_classificacoes').get()},{conta_id:bill.id,frente_id:f.stage.id,subfrente_id:f.substage.id,ator:'member-test'})
+    // Quem estava com a conta aberta não pode apagar a etapa ao salvar por cima.
+    const stale=await fetch(f.base+'/api/v1/contas/'+bill.id,{method:'PUT',headers:headers(),body:JSON.stringify({expectedRevision:bill.revision,data:{frente_id:null,subfrente_id:null}})})
+    assert.equal(stale.status,409)
+    const note=(await call('POST','',input(f))).data
+    const edited=await call('PUT','/'+note.id,{...input(f),revision:note.revision,itens:[{...input(f).itens[0],id:note.itens[0].id}]})
+    assert.equal(edited.status,200,JSON.stringify(edited.data))
+    assert.equal(edited.data.valor_total_centavos,3000)
+    assert.equal((await call('PUT','/'+note.id,{...input(f),revision:note.revision})).status,400)
+    assert.equal((await call('GET','/'+note.id+'/history')).data[0].valor_total_centavos,5500)
+    const costs=(await call('GET','/costs?obra_id='+f.work.id)).data
+    assert.equal(costs.totais.custo_centavos,12000)
+    assert.equal(costs.totais.contas_sem_etapa,0)
+    assert.equal((await call('POST','/costs')).status,405)
+  }finally{await f.close()}
+})
+test('servidor próprio: sem Financeiro não vê custos, não classifica e não corrige nota',async()=>{
+  const f=await fixture(['obra360'])
+  try{
+    for(const [method,path] of [['GET','/costs?obra_id='+f.work.id],['GET','/unclassified?obra_id='+f.work.id],['POST','/classify'],['PUT','/1'],['GET','/1/history']]){
+      const response=await fetch(f.base+'/api/v1/received-notes'+path,{method,headers:headers(),...(method==='GET'?{}:{body:'{}'})})
+      assert.equal(response.status,403,method+' '+path)
+    }
+  }finally{await f.close()}
+})

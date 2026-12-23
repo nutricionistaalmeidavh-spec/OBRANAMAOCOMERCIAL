@@ -145,3 +145,27 @@ test('RDO: mesma gravação e mesma recusa',t=>{
   save('novo',data);save('mesma data',data);save('sem obra',{...data,obra_id:null,rdo:{...data.rdo,obra_id:null}});
   p.table('rdos','SELECT obra_id,data,status FROM rdos ORDER BY id');
 });
+test('custos por etapa: conta, classificação em lote, nota corrigida e consolidado',t=>{
+  const p=pair(t),notes=require('../../packages/domain-core/index.cjs').createReceivedNotesService(p.desktop.db);
+  const stage=p.add('frentes_obra',{obra_id:p.work,nome:'Hidráulica'}),foreign=p.add('frentes_obra',{obra_id:p.other,nome:'Externa'}),sub=p.add('subfrentes_obra',{obra_id:p.work,frente_id:stage,nome:'Prumadas'}),supplier=p.add('fornecedores',{empresa_id:p.company,nome:'Fornecedor'});
+  const bill=(label,data)=>{const row={empresa_id:p.company,obra_id:p.work,tipo:'pagar',descricao:label,competencia:'2026-12',vencimento:'2026-12-20',valor_centavos:4000,valor_bruto_centavos:4000,...data};return p.same(label,()=>p.desktop.save('contas',row),()=>p.cloud.call('POST','contas',row),saved=>saved.id)};
+  assert.equal(bill('Tubos',{}).ok,1);assert.ok(bill('Etapa de outra obra',{frente_id:foreign}).erro);assert.ok(bill('Subetapa sem etapa',{subfrente_id:sub}).erro);bill('Já com etapa',{frente_id:stage,subfrente_id:sub});
+  const call=(label,fn,args,method,path,data)=>p.same(label,()=>notes[fn](...args),()=>p.cloud.call(method,'received-notes'+path,data));
+  const query={obra_id:p.work};
+  assert.equal(call('sem etapa','unclassified',[query],'GET','/unclassified',query).ok,true);
+  const wrong={obra_id:p.work,conta_ids:[1],frente_id:foreign},right={obra_id:p.work,conta_ids:[1],frente_id:stage,subfrente_id:sub};
+  assert.ok(call('etapa errada','classify',[wrong],'POST','/classify',wrong).erro);assert.ok(call('classificar','classify',[right],'POST','/classify',right).ok);assert.ok(call('classificar de novo','classify',[right],'POST','/classify',right).erro);
+  assert.deepEqual(p.cloud.db.prepare('SELECT conta_id,ator FROM conta_classificacoes').all().map(row=>({...row})),[{conta_id:1,ator:'web:paridade'}]);
+  assert.equal(p.desktop.db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade='contas' AND acao='criar'").get().n,2);
+  p.table('contas','SELECT descricao,frente_id,subfrente_id,valor_centavos,status FROM contas ORDER BY id');
+  const note={empresa_id:p.company,obra_id:p.work,fornecedor_id:supplier,numero:'55',emissao:'2026-12-10',conta_id:1,itens:[{descricao:'Tubo',quantidade:2,valor_unitario_centavos:1000,frente_id:stage}]};
+  const pick=row=>[row.id,row.valor_total_centavos,row.revision,row.editavel];
+  p.same('nota',()=>notes.create(note),()=>p.cloud.call('POST','received-notes',note),pick);
+  const fixed={...note,revision:1,itens:[{...note.itens[0],id:1,quantidade:3}]};
+  p.same('corrigir',()=>notes.update(1,fixed),()=>p.cloud.call('PUT','received-notes/1',fixed),pick);
+  assert.ok(p.same('corrigir versão velha',()=>notes.update(1,fixed),()=>p.cloud.call('PUT','received-notes/1',fixed),pick).erro);
+  p.same('abrir',()=>notes.read(1),()=>p.cloud.call('GET','received-notes/1'),pick);
+  p.same('histórico',()=>notes.history(1),()=>p.cloud.call('GET','received-notes/1/history'),rows=>rows.map(row=>[row.revision,row.valor_total_centavos,row.itens.length]));
+  const costs=p.same('custos',()=>notes.costs(query),()=>p.cloud.call('GET','received-notes/costs',query),result=>result);
+  assert.equal(costs.ok.totais.custo_centavos,8000);
+});

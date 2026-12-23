@@ -126,7 +126,7 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
  const importForWork=async(data:any,selected?:File)=>{const file=selected||await pickFile();if(!file)return null;const work=await client.get('obras',Number(data.obra_id));
   if(!work?.empresa_id)throw Error('Obra sem empresa vinculada.');
   const document={empresa_id:Number(work.empresa_id),obra_id:Number(work.id),titulo:String(data.title||data.titulo||file.name),categoria:String(data.categoria||'documento_obra'),...Object.fromEntries(['frente_id','rdo_id','medicao_id','contrato_id','pedido_compra_id'].filter(k=>data[k]).map(k=>[k,Number(data[k])]))};
-  return client.uploadDocument({file:await toUpload(file),document});
+  const saved:any=await client.uploadDocument({file:await toUpload(file),document});return saved?.document||saved;
  };
  const moduleState=(module:string)=>{if(!status.moduleStates||typeof status.moduleStates[module]!=='string')throw Error('Estado do módulo não homologado.');return status.moduleStates[module]};
  const downloadFile=async(path:string)=>{const match=/^server:\/\/file\/(\d+)$/.exec(path);const file=match?await client.get('arquivos',Number(match[1])):(await client.list('arquivos',{caminho:path,limit:1}))[0];if(!file)throw Error('Arquivo não localizado na empresa.');return downloadBytes(await client.downloadFile(file.id),file.nome_original||'documento',file.mime_type||'application/octet-stream')};
@@ -150,7 +150,7 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
   compras:{...base.compras,stockExport:exportStock,moveStock:async(data:any)=>notifyStock(await base.compras.moveStock(data)),receiveMaterial:async(data:any)=>notifyStock(await base.compras.receiveMaterial(data)),receiveMany:async(data:any)=>notifyStock(await client.request('POST','/api/v1/procurement/receive-many',{body:data})),onStockChanged:(listener:(event:any)=>void)=>{listeners.add(listener);return()=>listeners.delete(listener)}},
   storage:{state:async()=>({mode:'server',operationalMode:'web-premium'}),moduleState:async(module:string)=>{
   return {state:moduleState(module),batchEditing:status.writeEnabled!==false};
- }},documentos:{...base.documentos,...rh.admissionDocuments,importForWork,open:downloadFile,generate:rh.generateAdmission}};
+ }},documentos:{...base.documentos,...rh.admissionDocuments,importForWork,uploadForWork:async(data:any,file:File)=>{const head=new Uint8Array(await file.slice(0,5).arrayBuffer()),hex=[...head].map(value=>value.toString(16).padStart(2,'0')).join('');if(!/^(255044462d|89504e470d|ffd8ff)/.test(hex))throw Error('Escolha um arquivo PDF, PNG ou JPG válido.');return importForWork(data,file)},open:downloadFile,generate:rh.generateAdmission}};
 }
 // Installed only on the private Web renderer and only after the authoritative
 // server reports operationalReady. Never overrides a real Electron preload.

@@ -28,7 +28,7 @@ const REF_MAP = Object.freeze({
   medicao_itens: { medicao_id: 'medicoes', item_orcamentario_id: 'itens_orcamentarios', etapa_id: 'etapas_obra' },
   medicao_mapa_itens: { obra_id: 'obras', medicao_id: 'medicoes' },
   fornecedores: { empresa_id: 'empresas' },
-  contas: { empresa_id: 'empresas', obra_id: 'obras', frente_id: 'frentes_obra', etapa_id: 'etapas_obra', fornecedor_id: 'fornecedores', cliente_id: 'clientes', categoria_id: 'categorias_financeiras', medicao_id: 'medicoes', solicitacao_compra_id: { table: 'solicitacoes_compra', deferred: true }, pedido_compra_id: { table: 'pedidos_compra', deferred: true }, contrato_id: { table: 'contratos_obra', deferred: true } },
+  contas: { empresa_id: 'empresas', obra_id: 'obras', frente_id: 'frentes_obra', subfrente_id: 'subfrentes_obra', etapa_id: 'etapas_obra', fornecedor_id: 'fornecedores', cliente_id: 'clientes', categoria_id: 'categorias_financeiras', medicao_id: 'medicoes', solicitacao_compra_id: { table: 'solicitacoes_compra', deferred: true }, pedido_compra_id: { table: 'pedidos_compra', deferred: true }, contrato_id: { table: 'contratos_obra', deferred: true } },
   notas_recebidas: { empresa_id:'empresas', obra_id:'obras', fornecedor_id:'fornecedores', pedido_compra_id:'pedidos_compra', conta_id:'contas', documento_id:{table:'documentos',deferred:true} },
   nota_recebida_itens: { nota_id:'notas_recebidas',obra_id:'obras',material_id:'materiais_estoque', frente_id:'frentes_obra', subfrente_id:'subfrentes_obra', pedido_item_id:'pedido_compra_itens' },
   nota_recebida_xml:{nota_id:'notas_recebidas'},

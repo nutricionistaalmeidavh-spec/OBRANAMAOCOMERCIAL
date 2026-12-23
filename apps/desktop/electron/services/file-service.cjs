@@ -186,12 +186,23 @@ class FileService {
     return this.db.save('medicao_anexos', { medicao_id: measurement.id, documento_id: document.id, tipo })
   }
 
-  async importForWorkDocument({ obra_id, frente_id = null, categoria = 'documento_obra', title, rdo_id = null, contrato_id = null, contrato_aditivo_id = null, pedido_compra_id = null, recebimento_material_id = null, tipo = 'anexo' }) {
+  /** Arquivo já escolhido num formulário. O caminho vem da tela, então só entra PDF ou imagem de verdade. */
+  async uploadWorkDocument(payload, source) {
+    if (typeof source !== 'string' || !path.isAbsolute(source) || !fs.existsSync(source) || !fs.statSync(source).isFile()) throw new Error('Não foi possível ler o arquivo escolhido.')
+    if (fs.statSync(source).size > 25 * 1024 * 1024) throw new Error('O arquivo passa de 25 MB.')
+    const head = Buffer.alloc(8), handle = fs.openSync(source, 'r')
+    try { fs.readSync(handle, head, 0, 8, 0) } finally { fs.closeSync(handle) }
+    const hex = head.toString('hex'), kind = hex.startsWith('255044462d') ? ['.pdf'] : hex === '89504e470d0a1a0a' ? ['.png'] : hex.startsWith('ffd8ff') ? ['.jpg', '.jpeg'] : []
+    if (!kind.includes(path.extname(source).toLowerCase())) throw new Error('Escolha um arquivo PDF, PNG ou JPG válido.')
+    return this.importForWorkDocument(payload, source)
+  }
+
+  async importForWorkDocument({ obra_id, frente_id = null, categoria = 'documento_obra', title, rdo_id = null, contrato_id = null, contrato_aditivo_id = null, pedido_compra_id = null, recebimento_material_id = null, tipo = 'anexo' }, selectedSource = null) {
     if(this.documentRoute()==='remote'){
       if(!this.dataAccess||!this.lanClient)throw new Error('Storage documental central indisponível.')
       const work=await this.dataAccess.get('obras',obra_id)
       if(!work)throw new Error('Obra nao encontrada.')
-      const source=await this.chooseSource('Selecionar documento da obra')
+      const source=selectedSource||await this.chooseSource('Selecionar documento da obra')
       if(!source)return null
       const result=await this.lanClient.uploadDocument({
         file:this.centralFilePayload(source),
@@ -201,9 +212,8 @@ class FileService {
     }
     const work = this.db.get('obras', obra_id)
     if (!work) throw new Error('Obra nao encontrada.')
-    const result = await dialog.showOpenDialog({ properties: ['openFile'], title: 'Selecionar documento da obra' })
-    if (result.canceled || !result.filePaths[0]) return null
-    const source = result.filePaths[0]
+    const source = selectedSource || await this.chooseSource('Selecionar documento da obra')
+    if (!source) return null
     const extension = path.extname(source)
     const folder = path.join(this.documentsDir, 'Obras', sanitizeName(work.nome || `Obra ${work.id}`), sanitizeName(categoria))
     fs.mkdirSync(folder, { recursive: true })

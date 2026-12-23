@@ -27,3 +27,4 @@ apps/web/public/wppprospector/experience/
 
 apps/web/cloudflare/premium-schema.generated.json
 apps/web/public/rh-ocr/
+.wrangler/
