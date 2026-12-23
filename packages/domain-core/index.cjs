@@ -260,6 +260,23 @@ function buildPayrollOverview({
   }
 }
 
+/** Data de admissão do cadastro (AAAA-MM-DD) ou vazio. Cadastro sem a data segue como sempre foi. */
+const admissionDate = employee => /^\d{4}-\d{2}-\d{2}/.exec(String(employee?.admissao || ''))?.[0] || ''
+/** A pessoa já tinha sido admitida em algum dia da competência? */
+const admittedIn = (employee, competencia) => admissionDate(employee).slice(0, 7) <= String(competencia)
+/** Barra folha e documentos de um mês em que a pessoa ainda não trabalhava. */
+function assertAdmitted(employee, competencia) {
+  if (admittedIn(employee, competencia)) return
+  const date = admissionDate(employee).split('-').reverse().join('/')
+  throw new Error(`${employee?.nome || 'Funcionário'} foi admitido em ${date}. Escolha uma competência a partir desse mês.`)
+}
+/** Salário da competência: no mês da admissão, proporcional aos dias a partir dela, no mês comercial de 30 dias. */
+function admissionSalary(employee, competencia, salary) {
+  const admission = admissionDate(employee)
+  const days = admission.slice(0, 7) === String(competencia) ? 31 - Math.min(30, Number(admission.slice(8, 10))) : 30
+  return { valor: Math.round(Number(salary) * days / 30), descricao: days < 30 ? `Salário base (${days} de 30 dias)` : 'Salário base' }
+}
+
 /** A folha de um mês vence no dia 5 do mês seguinte. */
 function payrollDueDate(competencia) {
   const [year, month] = String(competencia).split('-').map(Number)
@@ -545,7 +562,7 @@ function createPayrollImportEngine(adapter) {
   const configuredValue = (employee, competencia, definition) => {
     if (definition.field === 'salario_centavos') {
       const cargo = employee.cargo_id ? db.prepare('SELECT * FROM cargos WHERE id=?').get(employee.cargo_id) : null
-      return money(employee.salario_centavos || cargo?.salario_base_centavos || 0)
+      return admittedIn(employee, competencia) ? admissionSalary(employee, competencia, money(employee.salario_centavos || cargo?.salario_base_centavos || 0)).valor : 0
     }
     if (!definition.key.startsWith('beneficios.')) return 0
     const byBenefit = new Map()
@@ -1073,6 +1090,10 @@ module.exports = {
   buildPayrollOverview,
   payrollAmount,
   payrollDueDate,
+  admissionDate,
+  admittedIn,
+  assertAdmitted,
+  admissionSalary,
   payrollPendingRows,
   planningCurve,
   planningCash,

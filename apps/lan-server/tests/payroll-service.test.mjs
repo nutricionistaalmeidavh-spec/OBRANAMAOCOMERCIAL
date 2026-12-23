@@ -3,6 +3,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { LanRepository } from '../src/repository.mjs'
 import { PayrollService } from '../src/payroll-service.mjs'
+import { TimeService } from '../src/time-service.mjs'
 
 const migrationsDir = path.resolve(import.meta.dirname, '../migrations')
 
@@ -195,4 +196,31 @@ test('conta da folha vence no dia 5 do mês seguinte e a atualização corrige a
   db.exec(sql); db.exec(sql)
   assert.deepEqual(db.prepare('SELECT vencimento v FROM contas ORDER BY id').all().map(row => row.v), ['2027-01-05', '2026-12-20', '2026-12-05'])
   db.close()
+})
+
+test('folha e ponto só contam a partir da data de admissão', () => {
+  const f = fixture()
+  try {
+    const id = f.employee.id
+    const read = competencia => f.payroll.getEmployee({ funcionario_id: id, competencia }).launches
+    assert.equal(read('2026-11').length, 2)
+    f.repository.save('funcionarios', { id, admissao: '2026-12-10', expectedRevision: f.repository.get('funcionarios', id).revision })
+
+    assert.deepEqual(read('2026-11'), [])
+    assert.equal(f.payroll.overview({ competencia: '2026-11' }).employees?.length ?? 0, 0)
+    assert.equal(f.payroll.pending('2026-11').length, 0)
+    assert.throws(() => f.payroll.saveVariable({ funcionario_id: id, competencia: '2026-11', tipo: 'diaria', descricao: 'Diária', natureza: 'credito', quinzena: 1, valor_centavos: 100 }), /admitido em 10\/12\/2026/)
+
+    const salary = read('2026-12').find(item => item.tipo === 'salario')
+    assert.equal(salary.valor_centavos, 175000)
+    assert.equal(salary.descricao, 'Salário base (21 de 30 dias)')
+    assert.equal(read('2026-12').find(item => item.descricao === 'Café').valor_centavos, 18000)
+    assert.equal(read('2027-01').find(item => item.tipo === 'salario').valor_centavos, 250000)
+
+    const time = new TimeService({ repository: f.repository })
+    const marks = time.autoFill({ funcionario_id: id, competencia: '2026-12' }).marks
+    assert.equal(marks[0].data, '2026-12-10')
+    assert.equal(marks.length, 22)
+    assert.equal(time.autoFill({ funcionario_id: id, competencia: '2026-11' }).marks.length, 0)
+  } finally { f.repository.close() }
 })

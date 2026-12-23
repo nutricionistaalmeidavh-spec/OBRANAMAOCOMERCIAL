@@ -123,6 +123,15 @@ function parseAdmissions(sheet) {
     if (data.data_nascimento && data.admissao && data.data_nascimento >= data.admissao) errors.push('Nascimento deve ser anterior à admissão.')
     if (data.aso && data.aso_validade && data.aso_validade < data.aso) errors.push('Validade do ASO deve ser igual ou posterior ao exame.')
     if (data.experiencia_fim && data.admissao && data.experiencia_fim < data.admissao) errors.push('Término da experiência anterior à admissão.')
+    // Em branco, a experiência e o FGTS seguem a data de admissão, como no cadastro individual.
+    if (data.admissao && !errors.length) {
+      if (!data.experiencia_fim) {
+        const end = new Date(data.admissao + 'T12:00:00Z')
+        end.setUTCDate(end.getUTCDate() + Number(data.experiencia_dias || 45) - 1)
+        data.experiencia_fim = end.toISOString().slice(0, 10)
+      }
+      if (!data.fgts_opcao_em && data.fgts_optante !== 0) data.fgts_opcao_em = data.admissao
+    }
     if (data.epis && !data.epi_entrega) errors.push('Informe a data de entrega dos EPIs.')
     if (data.epi_entrega && !epiNames(data.epis).length) errors.push('Informe os EPIs entregues.')
     if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) errors.push('E-mail inválido.')

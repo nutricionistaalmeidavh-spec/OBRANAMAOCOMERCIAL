@@ -28,8 +28,8 @@ function setup(mode='local') {
     INSERT INTO contratos_obra VALUES(100,1,'C-1',90000,'ativo',NULL);
     CREATE TABLE contrato_aditivos(id INTEGER PRIMARY KEY,contrato_id INTEGER,valor_centavos INTEGER,status TEXT);
     INSERT INTO contrato_aditivos VALUES(1,100,10000,'aprovado');
-    CREATE TABLE funcionarios(id INTEGER PRIMARY KEY,empresa_id INTEGER,obra_atual_id INTEGER,nome TEXT,status TEXT,deleted_at TEXT);
-    INSERT INTO funcionarios VALUES(50,3,1,'Maria','ativo',NULL),(60,4,2,'Pedro','ativo',NULL);
+    CREATE TABLE funcionarios(id INTEGER PRIMARY KEY,empresa_id INTEGER,obra_atual_id INTEGER,nome TEXT,status TEXT,deleted_at TEXT,admissao TEXT);
+    INSERT INTO funcionarios(id,empresa_id,obra_atual_id,nome,status,deleted_at) VALUES(50,3,1,'Maria','ativo',NULL),(60,4,2,'Pedro','ativo',NULL);
     CREATE TABLE pontos_mensais(id INTEGER PRIMARY KEY,funcionario_id INTEGER,competencia TEXT,status TEXT,updated_at TEXT);
     INSERT INTO pontos_mensais VALUES(1000,50,'2026-11','rascunho',NULL);
     CREATE TABLE ponto_marcacoes(id INTEGER PRIMARY KEY,ponto_mensal_id INTEGER,data TEXT,tipo TEXT,entrada TEXT,intervalo_saida TEXT,intervalo_entrada TEXT,saida TEXT,observacoes TEXT,updated_at TEXT,UNIQUE(ponto_mensal_id,data));

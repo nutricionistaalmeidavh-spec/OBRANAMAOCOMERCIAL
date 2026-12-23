@@ -27,4 +27,13 @@ describe('commercial admission templates',()=>{
     expect(html).toContain('Medida configurada')
     expect(html).not.toMatch(/instalações hidráulicas|NR35/i)
   })
+
+  it('prints the admission date informed by HR on every document, never the print date',()=>{
+    const now=new Date(),today=[now.getDate(),now.getMonth()+1].map(n=>String(n).padStart(2,'0')).join('/')+'/'+now.getFullYear()
+    for(const key of ['contrato_experiencia','ficha_registro','ordem_servico','vale_transporte','ficha_epi','carta_sindical']){
+      const html=renderCommercialAdmissionTemplate(key,employee,company,[],null,{})
+      expect(html,key).toContain(key==='carta_sindical'?'Cidade/SP, 01/09/2026':'<b>Data:</b> 01/09/2026')
+      expect(html,key).not.toContain(today)
+    }
+  })
 })

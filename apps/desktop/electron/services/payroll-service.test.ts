@@ -36,6 +36,18 @@ describe('folha automática por cargo',()=>{
     expect(updated.launches.find((item:any)=>item.tipo==='diaria').editavel).toBe(1)
   })
 
+  it('só conta a partir da data de admissão, com o primeiro salário proporcional',()=>{
+    const {db,payroll,employee}=setup()
+    const read=(competencia:string)=>payroll.getEmployee({funcionario_id:employee.id,competencia}).launches
+    expect(read('2026-11')).toHaveLength(2)
+    db.save('funcionarios',{id:employee.id,admissao:'2026-12-10'})
+    expect(read('2026-11')).toEqual([])
+    expect(payroll.pending('2026-11')).toEqual([])
+    expect(()=>payroll.saveVariable({funcionario_id:employee.id,competencia:'2026-11',tipo:'diaria',descricao:'Diária',natureza:'credito',quinzena:1,valor_centavos:100})).toThrow('admitido em 10/12/2026')
+    expect(read('2026-12').find((item:any)=>item.tipo==='salario')).toMatchObject({valor_centavos:175000,descricao:'Salário base (21 de 30 dias)'})
+    expect(read('2027-01').find((item:any)=>item.tipo==='salario').valor_centavos).toBe(250000)
+  })
+
   it('impede criar novas variáveis em quinzena já paga',()=>{
     const {payroll,employee}=setup()
     payroll.getEmployee({funcionario_id:employee.id,competencia:'2026-08'})
