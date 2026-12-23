@@ -260,6 +260,12 @@ function buildPayrollOverview({
   }
 }
 
+/** A folha de um mês vence no dia 5 do mês seguinte. */
+function payrollDueDate(competencia) {
+  const [year, month] = String(competencia).split('-').map(Number)
+  return month === 12 ? `${year + 1}-01-05` : `${year}-${String(month + 1).padStart(2, '0')}-05`
+}
+
 function payrollAmount(rows = []) {
   const payableRows = rows.filter(row => !classifyPayrollOverviewLaunch(row, new Map()).startsWith('encargos.'))
   const credits = payableRows.filter(row => row.natureza === 'credito').reduce((sum, row) => sum + money(row.valor_centavos), 0)
@@ -363,8 +369,7 @@ const ACCOUNT_OPEN = "('pendente','vencido','parcialmente_pago')"
 /**
  * Indicadores do Painel. Regra única do Desktop, do servidor e da web:
  * - a pagar e a receber somam o que falta, descontando as baixas já lançadas;
- * - vencida é a conta em aberto com vencimento antes de hoje, de qualquer competência;
- * - a conta da folha fica fora das vencidas: a quinzena pendente aparece na própria Folha.
+ * - vencida é a conta em aberto com vencimento antes de hoje, de qualquer competência.
  */
 function financeDashboard(db, { competencia, empresa_id: companyId, now = Date.now() } = {}) {
   const hoje = businessDate(now)
@@ -386,7 +391,7 @@ function financeDashboard(db, { competencia, empresa_id: companyId, now = Date.n
   const overdue = many(`
     SELECT tipo,COUNT(*) quantidade,SUM(saldo) total_centavos,MIN(vencimento) desde
     FROM ${accounts}
-    WHERE status IN ${ACCOUNT_OPEN} AND saldo>0 AND COALESCE(origem_tipo,'')!='folha_pagamento' AND (vencimento<@hoje OR status='vencido')
+    WHERE status IN ${ACCOUNT_OPEN} AND saldo>0 AND (vencimento<@hoje OR status='vencido')
     GROUP BY tipo`)
   const overdueOf = tipo => {
     const row = overdue.find(item => item.tipo === tipo)
@@ -1067,6 +1072,7 @@ module.exports = {
   payrollOverviewCompanyExpenseRows,
   buildPayrollOverview,
   payrollAmount,
+  payrollDueDate,
   payrollPendingRows,
   planningCurve,
   planningCash,

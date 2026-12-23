@@ -2,7 +2,7 @@ import { ConcurrencyService } from './concurrency-service.mjs'
 
 
 export function createPayrollServiceClass(domainCore) {
-const { payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = domainCore
+const { payrollDueDate, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = domainCore
 return class PayrollService {
   constructor({ repository, now = () => new Date().toISOString() }) {
     if (!repository?.connection) throw new Error('Repositório LAN inválido para Folha.')
@@ -57,7 +57,7 @@ return class PayrollService {
       categoria_id:category.id,
       descricao:`Folha ${sheet.competencia}`,
       competencia:sheet.competencia,
-      vencimento:`${sheet.competencia}-05`,
+      vencimento:payrollDueDate(sheet.competencia),
       valor_bruto_centavos:amount,
       valor_centavos:amount,
       status:paid>0?paymentStatus({tipo:'pagar',valor_centavos:amount},paid):'pendente',

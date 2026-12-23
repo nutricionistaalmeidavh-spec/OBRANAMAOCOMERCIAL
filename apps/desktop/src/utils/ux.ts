@@ -25,9 +25,9 @@ const OPEN_ACCOUNT = ['pendente', 'vencido', 'parcialmente_pago', 'parcialmente_
 export function accountOpenCents(row: any) {
   return OPEN_ACCOUNT.includes(row?.status) ? Math.max(0, Number(row.valor_centavos || 0) - Number(row.pago_centavos || 0)) : 0
 }
-/** Situação para a tela: passou do vencimento e ainda falta pagar, é vencida. A conta da folha segue a quinzena, não esta data. */
+/** Situação para a tela: passou do vencimento e ainda falta pagar, é vencida. */
 export function accountSituation(row: any, hoje: string): string {
-  const late = accountOpenCents(row) > 0 && row.origem_tipo !== 'folha_pagamento' && Boolean(row.vencimento) && row.vencimento < hoje
+  const late = accountOpenCents(row) > 0 && Boolean(row.vencimento) && row.vencimento < hoje
   return late ? 'vencido' : String(row?.status || '')
 }
 export function matchesAccountStatus(status: string, filter: string) {

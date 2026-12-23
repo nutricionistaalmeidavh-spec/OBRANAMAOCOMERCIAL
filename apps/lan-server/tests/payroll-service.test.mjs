@@ -181,3 +181,18 @@ test('folha central mantém uma única conta e atualiza o valor quando variável
     assert.equal(f.repository.connection().prepare("SELECT COUNT(*) n FROM contas WHERE origem_tipo='folha_pagamento' AND origem_id=?").get(state.sheet.id).n,1)
   }finally{f.repository.close()}
 })
+
+test('conta da folha vence no dia 5 do mês seguinte e a atualização corrige as antigas', async () => {
+  const { createRequire } = await import('node:module')
+  const { readFileSync } = await import('node:fs')
+  const { DatabaseSync } = await import('node:sqlite')
+  const { payrollDueDate } = createRequire(import.meta.url)('../src/domain-core.cjs')
+  assert.equal(payrollDueDate('2026-11'), '2026-12-05')
+  assert.equal(payrollDueDate('2026-12'), '2027-01-05')
+  const db = new DatabaseSync(':memory:')
+  db.exec("CREATE TABLE contas(id INTEGER,origem_tipo TEXT,descricao TEXT,competencia TEXT,vencimento TEXT,updated_at TEXT);INSERT INTO contas VALUES(1,'folha_pagamento','Folha','2026-12','2026-12-05',''),(2,'folha_pagamento','Folha','2026-12','2026-12-20',''),(3,NULL,'Folha avulsa','2026-12','2026-12-05','')")
+  const sql = readFileSync(new URL('../migrations/055_vencimento_folha.sql', import.meta.url), 'utf8')
+  db.exec(sql); db.exec(sql)
+  assert.deepEqual(db.prepare('SELECT vencimento v FROM contas ORDER BY id').all().map(row => row.v), ['2027-01-05', '2026-12-20', '2026-12-05'])
+  db.close()
+})

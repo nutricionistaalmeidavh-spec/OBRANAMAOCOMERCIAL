@@ -133,7 +133,7 @@ test('Painel: vencida vem da data, saldo desconta a baixa parcial e hoje é o di
     f.repository.connection().prepare("UPDATE contas SET status='parcialmente_pago' WHERE id=?").run(partial.id)
     add('Atrasada de novembro', '2026-11-20', { competencia: '2026-11' })
     add('Paga', '2026-12-01', { status: 'pago' })
-    add('Folha 2026-12', '2026-12-05', { origem_tipo: 'folha_pagamento', origem_id: 1 })
+    add('Folha 2026-12', '2027-01-05', { origem_tipo: 'folha_pagamento', origem_id: 1 })
     add('A receber atrasada', '2026-12-01', { tipo: 'receber', categoria_id: f.categoryRevenue.id })
     f.repository.save('tarefas_obra', { obra_id: f.work.id, titulo: 'Vence hoje', prazo: '2026-12-22', status: 'aberta' })
     f.repository.save('tarefas_obra', { obra_id: f.work.id, titulo: 'Atrasada', prazo: '2026-12-21', status: 'aberta' })

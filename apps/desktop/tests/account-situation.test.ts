@@ -8,10 +8,9 @@ describe('situação da conta na tela', () => {
     expect(accountSituation(row(), '2026-12-10')).toBe('pendente')
     expect(accountSituation(row({ status: 'parcialmente_pago', pago_centavos: 4000 }), '2026-12-11')).toBe('vencido')
   })
-  it('paga, cancelada e folha não viram vencidas', () => {
+  it('paga e cancelada não viram vencidas', () => {
     expect(accountSituation(row({ status: 'pago' }), '2026-12-11')).toBe('pago')
     expect(accountSituation(row({ status: 'cancelado' }), '2026-12-11')).toBe('cancelado')
-    expect(accountSituation(row({ origem_tipo: 'folha_pagamento' }), '2026-12-11')).toBe('pendente')
   })
   it('em aberto é só o que falta', () => {
     expect(accountOpenCents(row({ status: 'parcialmente_pago', pago_centavos: 4000 }))).toBe(6000)

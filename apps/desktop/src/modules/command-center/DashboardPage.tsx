@@ -5,7 +5,7 @@ import { Card, Empty, ErrorState, Loading } from '../../components/ui'
 import { useAsync } from '../../hooks/useAsync'
 import { useWorkContext } from '../../hooks/useWorkContext'
 import { ROUTES } from '../../routes/registry'
-import { brDate, brl, monthName, today } from '../../utils/format'
+import { brDate, brl, monthName, payrollDue, today } from '../../utils/format'
 import { financialMargin } from '../../utils/ux'
 import './painel.css'
 
@@ -76,7 +76,7 @@ export default function DashboardPage() {
   overdue('receber', count => plural(count, 'recebimento atrasado', 'recebimentos atrasados'), 'Cobrar')
   for (const quinzena of [1, 2]) {
     const people = (payroll.data?.employees || []).filter((row: any) => row.quinzenas?.[quinzena]?.pendente_centavos > 0)
-    if (people.length) actions.push({ key: `folha-${quinzena}`, title: `${quinzena}ª quinzena da folha de ${monthName(competencia)}`, detail: `${plural(people.length, 'pessoa', 'pessoas')}, ${brl(people.reduce((sum: number, row: any) => sum + row.quinzenas[quinzena].pendente_centavos, 0))}`, to: ROUTES.rhPayroll, label: 'Revisar' })
+    if (people.length) actions.push({ key: `folha-${quinzena}`, title: `${quinzena}ª quinzena da folha de ${monthName(competencia)}`, detail: `${plural(people.length, 'pessoa', 'pessoas')}, ${brl(people.reduce((sum: number, row: any) => sum + row.quinzenas[quinzena].pendente_centavos, 0))}, até ${shortDate(payrollDue(competencia))}`, to: ROUTES.rhPayroll, label: 'Revisar' })
   }
   const phone = (inbox.data?.items || []).filter((item: any) => item.kind !== 'issue').length
   if (phone) actions.push({ key: 'celular', title: plural(phone, 'presença do celular', 'presenças do celular'), detail: 'Aguardando conferência no ponto', to: ROUTES.rhTime, label: 'Conferir' })

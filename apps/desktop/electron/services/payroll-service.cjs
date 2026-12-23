@@ -1,4 +1,4 @@
-const { payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = require('./domain-core.cjs')
+const { payrollDueDate, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = require('./domain-core.cjs')
 
 
 class PayrollService {
@@ -48,7 +48,7 @@ class PayrollService {
       categoria_id:category.id,
       descricao:`Folha ${sheet.competencia}`,
       competencia:sheet.competencia,
-      vencimento:`${sheet.competencia}-05`,
+      vencimento:payrollDueDate(sheet.competencia),
       valor_bruto_centavos:amount,
       valor_centavos:amount,
       status:paid>0?paymentStatus({tipo:'pagar',valor_centavos:amount},paid):'pendente',

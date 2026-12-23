@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useWorkContext } from '../hooks/useWorkContext'
 import { ArrowLeft, CheckCircle2, Clock3, Download, Edit3, FileText, Info, Plus, Trash2, UploadCloud, UserRound } from 'lucide-react'
 import { FormEvent, useEffect, useState } from 'react'
-import { brDate, brl, competenceLabel, monthName, toCents, today } from '../utils/format'
+import { brDate, brl, competenceLabel, monthName, payrollDue, toCents, today } from '../utils/format'
 import { useAsync } from '../hooks/useAsync'
 import { Button, Card, Empty, Field, FormActions, Loading, Modal, PageHeader, Segmented, Status } from '../components/ui'
 import PayrollImportModal from '../components/PayrollImportModal'
@@ -394,7 +394,7 @@ export default function PayrollPage(){
       <div className="payroll-status">
         <Card><span>Total do mês, {people(staff.length)}</span><strong className="is-main">{brl(currentOverview.totals.total_funcionarios_centavos)}</strong></Card>
         {periods.map(item => <Card key={item.quinzena} className={item.quinzena === next ? 'is-next' : ''}>
-          <div><span>{item.quinzena}ª quinzena{item.pending.length > 0 && item.paid > 0 ? `, ${item.paid} de ${item.count} pagas` : item.pending.length ? ', a pagar' : ''}</span>
+          <div><span>{item.quinzena}ª quinzena{item.pending.length > 0 && item.paid > 0 ? `, ${item.paid} de ${item.count} pagas` : item.pending.length ? `, a pagar até ${brDate(payrollDue(competencia)).slice(0, 5)}` : ''}</span>
             {item.count > 0 && <strong>{brl(item.pending.length ? paymentTotal(item.pending) : item.total)}</strong>}</div>
           {item.pending.length ? <Button variant={item.quinzena === next ? 'primary' : 'secondary'} disabled={confirming} onClick={() => openPaymentReview(item.pending)}>Revisar e pagar {people(item.pending.length)}</Button>
             : item.count ? <span className="payroll-paid"><CheckCircle2 size={14}/>{item.lastDate ? `Paga em ${brDate(item.lastDate)}` : 'Paga'}</span> : <span className="payroll-none">Sem lançamentos</span>}

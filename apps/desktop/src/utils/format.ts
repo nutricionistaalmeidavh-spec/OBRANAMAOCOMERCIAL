@@ -28,6 +28,11 @@ export const toCents = (value: string | number) => Math.round(Number(String(valu
 export const localDate = (date = new Date()) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
 export const today = () => localDate()
 export const currentCompetence = () => localDate().slice(0, 7)
+/** Vencimento da folha: dia 5 do mês seguinte ao da competência. */
+export const payrollDue = (competence: string) => {
+  const [year, month] = String(competence).split('-').map(Number)
+  return localDate(new Date(year, month, 5))
+}
 /** Nome do mês da competência, para títulos: "dezembro". Outro ano aparece junto: "dezembro de 2025". */
 export const monthName = (competence: string) => {
   const [year, month] = String(competence).split('-').map(Number)
