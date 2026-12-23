@@ -1,3 +1,4 @@
+const { payrollDueDate } = require('./domain-core.cjs')
 const fs = require('node:fs')
 const crypto = require('node:crypto')
 const path = require('node:path')
@@ -207,7 +208,7 @@ class ImportService {
           }
           if (payable && payable.value > 0) {
             payrollTotal += cents(payable.value)
-            this.db.save('contas', { tipo: 'pagar', empresa_id: company.id, categoria_id: categories['Folha de pagamento'], descricao: `Folha ${emp.name}`, competencia: month.competencia, vencimento: `${month.competencia}-05`, valor_bruto_centavos: cents(payable.value), valor_centavos: cents(payable.value), status: 'pendente', origem_tipo: 'importacao_2026', origem_id: importRow.id })
+            this.db.save('contas', { tipo: 'pagar', empresa_id: company.id, categoria_id: categories['Folha de pagamento'], descricao: `Folha ${emp.name}`, competencia: month.competencia, vencimento: payrollDueDate(month.competencia), valor_bruto_centavos: cents(payable.value), valor_centavos: cents(payable.value), status: 'pendente', origem_tipo: 'importacao_2026', origem_id: importRow.id })
           }
         }
         for (const expense of month.expenses) {

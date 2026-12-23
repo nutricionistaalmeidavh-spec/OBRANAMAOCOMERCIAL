@@ -137,7 +137,7 @@ async function main(){
  await entry.getByLabel('Tipo de cadastro').selectOption('integrada')
  await entry.getByLabel('Fornecedor').selectOption(String(supplier.id))
  await entry.getByLabel('Número da nota').fill('MANUAL-QA-1')
- await entry.getByLabel('Material canônico').selectOption(String(material.id))
+ await entry.getByLabel('Material do catálogo').selectOption(String(material.id))
  await entry.getByLabel('Quantidade',{exact:false}).fill('10')
  await entry.getByLabel('Preço unitário (R$)').fill('12,45')
  await entry.getByRole('button',{name:'Conferir integração'}).click()

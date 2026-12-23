@@ -5,7 +5,7 @@ import { useAsync } from '../hooks/useAsync'
 import { useSearchParams } from 'react-router-dom'
 import { brDate, brl, toCents, today } from '../utils/format'
 
-const blank = { obra_id: '', frente_id: '', data: today(), clima: 'ensolarado', status: 'rascunho', atividades: '', observacoes: '', equipe: [], equipamentos: [], ocorrencias: [] }
+const blank = { obra_id: '', frente_id: '', get data() { return today() }, clima: 'ensolarado', status: 'rascunho', atividades: '', observacoes: '', equipe: [], equipamentos: [], ocorrencias: [] }
 
 import Obra360DayHistory from '../components/Obra360DayHistory'
 import { locationOptions } from '../utils/locations'

@@ -1,4 +1,6 @@
 import * as React from 'react';
+import {Button,Field} from '../../desktop/src/components/ui';
+import {Feedback} from './premium-ui';
 import ReceiptPolicySelection from '../../desktop/src/components/ReceiptPolicySelection';
 import type {PremiumContractClient} from './premium-contract-client';
 import {bytesToBase64,downloadBytes,safeDownloadName} from './premium-browser-files';
@@ -60,16 +62,17 @@ export function PremiumMonthlyPanel({client,people,employee,competencia,blocked=
   }
   setReview(null);await generate(current.ids,notes);
  });
- return <section aria-label="Documentos do mês"><h2>Documentos do mês</h2><p>Ficha de ponto e recibos de benefícios. Ficam arquivados em Documentos e são baixados em um PDF para imprimir.</p>
+ return <section className="card" aria-label="Documentos do mês"><div className="card-header"><div><h2>Documentos do mês</h2><span>Fichas de ponto e recibos de benefícios, arquivados em Documentos e baixados em um PDF</span></div></div>
+ <div className="card-body premium-stack">
  <ReceiptPolicySelection disabled={!!busy||!!review} onState={policyState}/>
- <button type="button" disabled={!!busy||!!review||!policyReady||!employee||blocked} onClick={()=>void start([Number(employee)])}>Gerar deste funcionário</button><button type="button" disabled={!!busy||!!review||!policyReady||!people.length||blocked} onClick={()=>void start(people.map(row=>row.id))}>Gerar de todos os ativos ({people.length})</button>
+ <div className="premium-time-actions"><Button disabled={!!busy||!!review||!policyReady||!people.length||blocked} onClick={()=>void start(people.map(row=>row.id))}>Gerar de todos os ativos ({people.length})</Button><Button variant="secondary" disabled={!!busy||!!review||!policyReady||!employee||blocked} onClick={()=>void start([Number(employee)])}>Gerar deste funcionário</Button></div>
  {blocked&&<p>Salve a ficha antes de gerar os documentos.</p>}
- {busy&&<p role="status">{busy}</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
- {pdf&&<p><a href={pdf} target="_blank" rel="noreferrer">Abrir PDF para imprimir</a></p>}
+ {busy&&<p role="status">{busy}</p>}<Feedback error={error} message={message}/>
+ {pdf&&<p><a className="button button-secondary" href={pdf} target="_blank" rel="noreferrer">Abrir PDF para imprimir</a></p>}
  {warnings.length>0&&<details open><summary>{warnings.length} avisos</summary><ul>{warnings.map((text,i)=><li key={i}>{text}</li>)}</ul></details>}
- {review&&<form onSubmit={e=>{e.preventDefault();void finish(true)}}><h3>Créditos de benefícios pendentes: {brl(review.pending.flatMap(item=>item.credits).reduce((sum,row)=>sum+row.valor_centavos,0))}</h3><p>Dê baixa somente se já foram pagos. Também é possível gerar os PDFs e deixar os créditos pendentes.</p>
+ {review&&<form className="premium-review" onSubmit={e=>{e.preventDefault();void finish(true)}}><h3>Créditos de benefícios pendentes: {brl(review.pending.flatMap(item=>item.credits).reduce((sum,row)=>sum+row.valor_centavos,0))}</h3><p>Dê baixa somente se já foram pagos. Também é possível gerar os PDFs e deixar os créditos pendentes.</p>
   {review.pending.map(item=><div key={item.id}><strong>{item.nome}</strong><ul>{item.credits.map(row=><li key={row.id}>{row.descricao}: {brl(row.valor_centavos)}</li>)}</ul></div>)}
-  <div className="premium-tool-fields"><label>Data do pagamento<input type="date" required max={today()} value={date} disabled={!!busy} onChange={e=>setDate(e.target.value)}/></label><label>Forma de pagamento<select required value={method} disabled={!!busy} onChange={e=>setMethod(e.target.value)}><option value="">Selecione</option>{methods.map(item=><option key={item}>{item}</option>)}</select></label></div>
-  <button type="button" disabled={!!busy} onClick={()=>setReview(null)}>Cancelar</button><button type="button" disabled={!!busy} onClick={()=>void finish(false)}>Gerar sem dar baixa</button><button type="submit" disabled={!!busy||!method||!date||date>today()}>Dar baixa e gerar</button></form>}
- </section>;
+  <div className="supply-filters"><Field label="Data do pagamento"><input type="date" required max={today()} value={date} disabled={!!busy} onChange={e=>setDate(e.target.value)}/></Field><Field label="Forma de pagamento"><select required value={method} disabled={!!busy} onChange={e=>setMethod(e.target.value)}><option value="">Selecione</option>{methods.map(item=><option key={item}>{item}</option>)}</select></Field></div>
+  <div className="premium-time-actions"><Button type="submit" disabled={!!busy||!method||!date||date>today()}>Dar baixa e gerar</Button><Button type="button" variant="secondary" disabled={!!busy} onClick={()=>void finish(false)}>Gerar sem dar baixa</Button><Button type="button" variant="ghost" disabled={!!busy} onClick={()=>setReview(null)}>Cancelar</Button></div></form>}
+ </div></section>;
 }

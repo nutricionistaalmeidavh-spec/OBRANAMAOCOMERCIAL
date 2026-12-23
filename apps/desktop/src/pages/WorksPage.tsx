@@ -1,12 +1,12 @@
-import { Coins, ArrowRight, BriefcaseBusiness, CalendarClock, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
+import { ArrowRight, BriefcaseBusiness, CalendarClock, ChevronRight, Coins, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Button, Card, Confirm, Empty, Field, FormActions, Kpi, Loading, Modal, PageHeader, Status } from '../components/ui'
+import { Button, Card, Confirm, Empty, Field, FormActions, Loading, Modal, PageHeader, Status } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, toCents, today } from '../utils/format'
 import { isWorkAreaAvailable } from '../utils/workAvailability'
 
-const initial = { empresa_id: '', nome: '', codigo: '', cliente_id: '', endereco: '', responsavel: '', valor: '', data_inicio: today(), previsao_termino: '', status: 'planejada', observacoes: '' }
+const initial = { empresa_id: '', nome: '', codigo: '', cliente_id: '', endereco: '', responsavel: '', valor: '', get data_inicio() { return today() }, previsao_termino: '', status: 'planejada', observacoes: '' }
 type QuickRegistryKind = 'empresa' | 'cliente'
 
 const quickCompanyInitial = { razao_social: '', nome_fantasia: '', cnpj: '', telefone: '', email: '', endereco: '', observacoes: '' }
@@ -15,6 +15,7 @@ const quickClientInitial = { nome: '', documento: '', telefone: '', email: '', o
 export default function WorksPage() {
   const navigate = useNavigate()
   const works = useAsync(() => window.fluxoDre.obras.list(), [])
+  const portfolio = useAsync<any>(() => window.fluxoDre.relatorios.dashboard({}).catch(() => null), [works.data])
   const companies = useAsync(() => window.fluxoDre.empresas.list(), [])
   const clients = useAsync(() => window.fluxoDre.clientes.list(), [])
   const storage = useAsync(() => window.fluxoDre.storage.state(), [])
@@ -116,7 +117,16 @@ export default function WorksPage() {
     }
   }
 
+  const companyName = (id: unknown) => { const company = companies.data?.find((item: any) => String(item.id) === String(id)); return company?.nome_fantasia || company?.razao_social || '' }
+  // Em tela estreita o resumo fica abaixo da lista: leva a pessoa até ele.
+  const choose = (id: unknown) => { setSelectedId(String(id)); if (window.matchMedia('(max-width:1180px)').matches) document.getElementById('resumo-obra')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  const preparing = 'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.'
   const selectedOverview = overview.data
+  const activeFronts = selectedOverview?.frentes?.filter((front: any) => front.status === 'ativa').length || 0
+  const nextStage = selectedOverview?.cronograma?.find((stage: any) => !['concluida', 'concluido', 'cancelada'].includes(stage.status))
+  // Totais de todas as obras; quem não tem acesso ao financeiro vê a tela sem a faixa.
+  const totals = portfolio.data
+  const measuredShare = Number(totals?.total_orcado) > 0 ? Number(totals.total_medido) / Number(totals.total_orcado) * 100 : null
   const frontCount = selectedOverview?.frentes?.length || 0
   const stageCount = selectedOverview?.cronograma?.length || 0
   const rdoCount = selectedOverview?.rdos?.length || 0
@@ -127,60 +137,57 @@ export default function WorksPage() {
   const overviewAvailable = (area: 'operation'|'planning'|'finance'|'medicoes'|'contratos') => isWorkAreaAvailable(overviewPartial, selectedOverview?.availability, area)
 
   return <>
-    <PageHeader title="Obras" description="Escolha a obra atual e acesse execução, planejamento e resultado em um único lugar." actions={<div className="row-actions"><Button variant="secondary" icon={<Upload size={16}/>} onClick={importSpreadsheets} disabled={importing||serverMode}>Importar planilhas</Button><Button icon={<Plus size={16}/>} onClick={() => open()}>Nova obra</Button></div>}/>
-    {serverMode && <div className="success-box" style={{ marginBottom: 14 }}><strong>Uso compartilhado ativo.</strong> As áreas disponíveis abaixo estão prontas para os computadores autorizados.</div>}
+    <PageHeader title="Obras" description="Escolha uma obra para ver o resumo e abrir etapas, planejamento e diário." actions={<div className="row-actions">{!serverMode && <Button variant="secondary" icon={<Upload size={16}/>} onClick={importSpreadsheets} disabled={importing||serverMode}>Importar planilhas</Button>}<Button icon={<Plus size={16}/>} onClick={() => open()}>Nova obra</Button></div>}/>
     {works.loading ? <Card><Loading/></Card> : works.data?.length ? <>
-      <div className="filters">
-        <Field label="Obra atual"><select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Selecione uma obra</option>{works.data.map((work: any) => <option key={work.id} value={work.id}>{work.nome}</option>)}</select><small>{serverMode ? 'Esta seleção define a obra usada nos acessos e resumos abaixo.' : 'Esta seleção define a obra usada nos acessos e resumos abaixo.'}</small></Field>
-      </div>
-      <div className="dashboard-grid">
+      {totals && <Card className="works-totals"><dl>
+        <div><dt>Obras em andamento</dt><dd>{totals.contratos_ativos}</dd></div>
+        <div><dt>Volume contratado</dt><dd>{brl(totals.total_contratado)}</dd></div>
+        <div><dt>Orçado</dt><dd>{brl(totals.total_orcado)}</dd></div>
+        <div><dt>Execução medida</dt><dd>{brl(totals.total_medido)}{measuredShare !== null && <small> {measuredShare.toFixed(1).replace('.', ',')}% do orçado</small>}</dd></div>
+        <div><dt>Saldo a medir</dt><dd>{brl(totals.saldo_medir)}</dd></div>
+      </dl></Card>}
+      <div className="works-layout">
         <Card>
-          <div className="card-header"><div><h2>Todas as obras</h2><span>Troque a obra atual sem perder o contexto</span></div></div>
-          <div className="work-cards" style={{ gridTemplateColumns: '1fr', padding: 16 }}>
+          <div className="card-header"><h2>Todas as obras</h2><span>{works.data.length} {works.data.length === 1 ? 'obra' : 'obras'}</span></div>
+          <div className="works-list">
             {works.data.map((work: any) => {
               const isSelected = String(work.id) === selectedId
-              return <Card className="work-card" key={work.id} style={{ boxShadow: 'none', borderColor: isSelected ? '#93b4f4' : undefined }}>
-                <div onClick={() => setSelectedId(String(work.id))}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <div><h3>{work.nome}</h3><p>{work.codigo || 'Sem código'} - {companies.data?.find((company: any) => company.id === work.empresa_id)?.nome_fantasia || 'Empresa'}</p></div>
-                    <Status value={work.status}/>
-                  </div>
-                  <div className="work-metrics">
-                    <div><span>Contratado</span><strong>{brl(work.valor_contratado_centavos)}</strong></div>
-                    <div><span>Início</span><strong>{brDate(work.data_inicio)}</strong></div>
-                    <div><span>Avanço físico</span><strong>{Number(work.percentual_fisico || 0).toFixed(1)}%</strong></div>
-                    <div><span>Previsão</span><strong>{brDate(work.previsao_termino)}</strong></div>
-                  </div>
+              const progress = Math.max(0, Math.min(100, Number(work.percentual_fisico || 0)))
+              return <div className={'works-row' + (isSelected ? ' is-selected' : '')} key={work.id}>
+                <button type="button" className="works-row-main" aria-pressed={isSelected} onClick={() => choose(work.id)}>
+                  <span className="works-row-title"><span className="works-row-name">{work.nome}</span><Status value={work.status}/></span>
+                  <span className="works-row-sub">{[work.codigo, companyName(work.empresa_id)].filter(Boolean).join(' · ')}</span>
+                  <span className="works-row-progress"><span className="progress"><div style={{ width: `${progress}%` }}/></span><span>{progress.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% executado</span></span>
+                  <span className="works-row-facts"><span>Contratado <b>{brl(work.valor_contratado_centavos)}</b></span>{work.data_inicio && <span>Início <b>{brDate(work.data_inicio)}</b></span>}{work.previsao_termino && <span>Previsão <b>{brDate(work.previsao_termino)}</b></span>}</span>
+                </button>
+                <div className="row-actions">
+                  <button className="icon-button" onClick={() => open(work)} title="Editar" aria-label={'Editar ' + work.nome}><Edit3 size={16}/></button>
+                  <button className="icon-button danger-icon" onClick={() => setRemove(work)} title="Excluir" aria-label={'Excluir ' + work.nome}><Trash2 size={16}/></button>
                 </div>
-                <div className="row-actions" style={{ marginTop: 10 }}>
-                  <Button type="button" variant={isSelected ? 'primary' : 'secondary'} onClick={() => setSelectedId(String(work.id))}>{isSelected ? 'Selecionada' : 'Selecionar'}</Button>
-                  <button className="icon-button" onClick={() => open(work)} title="Editar"><Edit3 size={15}/></button>
-                  <button className="icon-button" onClick={() => setRemove(work)} title="Excluir"><Trash2 size={15}/></button>
-                </div>
-              </Card>
+              </div>
             })}
           </div>
         </Card>
-        <Card>
-          <div className="card-header"><div><h2>Resumo da obra</h2><span>{selectedWork?.nome || 'Selecione uma obra'}</span></div>{selectedId && moduleActive('core') && <Button variant="secondary" icon={<ArrowRight size={15}/>} onClick={() => navigate(`/obras/${selectedId}`)}>Abrir 360</Button>}</div>
-          {!selectedId ? <Empty title="Selecione uma obra" description="Depois disso os cards mostram os resumos operacionais."/> : !moduleActive('core') ? <Empty title="Esta obra ainda está sendo preparada" description="Finalize a configuração do uso compartilhado em Configurações para liberar o resumo desta obra."/> : overview.loading ? <Loading/> : <div className="card-body">
-            <p style={{ fontSize: 12, color: '#647084', display: 'flex', gap: 7, alignItems: 'center', marginTop: 0 }}><MapPin size={15}/>{selectedWork?.endereco || 'Endereço não informado'}</p>
-            <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(130px, 1fr))', marginBottom: 14 }}>
-              <Kpi label="Orçado" value={overviewAvailable('planning')?brl(selectedOverview?.orcado_centavos || 0):'—'}/>
-              <Kpi label="Contratado" value={overviewAvailable('contratos')?brl(totalContratado):'—'}/>
-              <Kpi label="Pago" value={overviewAvailable('finance')?brl(totalPago):'—'}/>
-              <Kpi label="Pendências" value={overviewAvailable('operation')?String(pendingCount):'—'}/>
-            </div>
-            <p style={{ fontSize: 11, color: '#7c8798', marginBottom: 0 }}>{selectedWork?.observacoes || 'Sem observações cadastradas.'}</p>
-          </div>}
+        <Card id="resumo-obra" style={{ scrollMarginTop: 72 }}>
+          <div className="card-header"><div><h2>{selectedWork?.nome || 'Resumo da obra'}</h2><span>Resumo da obra</span></div>{selectedId && moduleActive('core') && <Button variant="secondary" icon={<ArrowRight size={15}/>} onClick={() => navigate(`/obras/${selectedId}`)}>Abrir 360</Button>}</div>
+          {!selectedId ? <Empty title="Selecione uma obra" description="O resumo aparece aqui."/> : !moduleActive('core') ? <Empty title="Esta obra ainda está sendo preparada" description="Finalize a configuração do uso compartilhado em Configurações para liberar o resumo desta obra."/> : overview.loading ? <Loading/> : <>
+            {selectedWork?.endereco && <p className="works-address"><MapPin size={15}/>{selectedWork.endereco}</p>}
+            <dl className="works-facts">
+              <div><dt>Orçado</dt><dd>{overviewAvailable('planning')?brl(selectedOverview?.orcado_centavos || 0):'—'}</dd></div>
+              <div><dt>Contratado</dt><dd>{overviewAvailable('contratos')?brl(totalContratado):'—'}</dd></div>
+              <div><dt>Pago</dt><dd>{overviewAvailable('finance')?brl(totalPago):'—'}</dd></div>
+              <div><dt>Medido</dt><dd>{overviewAvailable('medicoes')?brl(selectedOverview?.medido_centavos || 0):'—'}</dd></div>
+            </dl>
+            {selectedWork?.observacoes && <p className="works-notes"><strong>Observações</strong>{selectedWork.observacoes}</p>}
+          </>}
+          <div className="works-shortcuts">
+            <WorkShortcut icon={<BriefcaseBusiness size={18}/>} title="Etapas e subetapas" metric={`${frontCount} ${frontCount === 1 ? 'etapa' : 'etapas'}, ${activeFronts} ${activeFronts === 1 ? 'ativa' : 'ativas'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>
+            <WorkShortcut icon={<CalendarClock size={18}/>} title="Planejamento" metric={nextStage ? `Próxima: ${nextStage.nome}` : stageCount ? `${stageCount} no cronograma` : 'Sem cronograma'} disabled={!selectedId||!moduleActive('planning')} disabledReason={serverMode&&!moduleActive('planning')?preparing:undefined} onClick={() => navigate(`/planejamento?obra=${selectedId}`)}/>
+            <WorkShortcut icon={<NotebookPen size={18}/>} title="Diário de obra" metric={`${rdoCount} ${rdoCount === 1 ? 'registro' : 'registros'}`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?preparing:undefined} onClick={() => navigate(`/rdo?obra=${selectedId}`)}/>
+            <WorkShortcut icon={<Coins size={18}/>} title="Custos por etapa" metric="Pago e a pagar" disabled={!selectedId||!moduleActive('finance')} disabledReason={serverMode&&!moduleActive('finance')?preparing:undefined} onClick={() => navigate(`/compras?obra=${selectedId}&foco=custos`)}/>
+            <WorkShortcut icon={<HardHat size={18}/>} title="Pendências" metric={overviewAvailable('operation') ? (pendingCount ? `${pendingCount} em aberto` : 'Nenhuma') : '—'} disabled={!selectedId||!moduleActive('core')} disabledReason={serverMode&&!moduleActive('core')?preparing:undefined} onClick={() => navigate(`/tarefas?obra=${selectedId}`)}/>
+          </div>
         </Card>
-      </div>
-      <div className="work-cards" style={{ marginTop: 16 }}>
-        <OperationCard icon={<BriefcaseBusiness size={22}/>} title="Etapas e subetapas" text="Organize os serviços da obra em etapas, subetapas e checklists." metric={`${frontCount} etapas`} detail={`${selectedOverview?.frentes?.filter((front: any) => front.status === 'ativa').length || 0} ativas`} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/frentes?obra=${selectedId}`)}/>
-        <OperationCard icon={<CalendarClock size={22}/>} title="Planejamento" text="Etapas, Curva S, previsto x realizado e caixa por obra." metric={`${stageCount} etapas`} detail={selectedOverview?.cronograma?.[0] ? `Próxima: ${selectedOverview.cronograma[0].nome}` : 'Sem etapas'} disabled={!selectedId||!moduleActive('planning')} disabledReason={serverMode&&!moduleActive('planning')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/planejamento?obra=${selectedId}`)}/>
-        <OperationCard icon={<NotebookPen size={22}/>} title="Diário de obra" text="RDOs, equipe, equipamentos, ocorrências, anexos e pendências." metric={`${rdoCount} RDOs`} detail={pendingCount ? `${pendingCount} pendências abertas` : 'Sem pendências'} disabled={!selectedId||!moduleActive('operation')} disabledReason={serverMode&&!moduleActive('operation')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/rdo?obra=${selectedId}`)}/>
-        <OperationCard icon={<Coins size={22}/>} title="Custos por etapa" text="Contas e notas somadas por etapa, comparadas com o orçado." metric="Abrir custos" detail="Pago e a pagar" disabled={!selectedId||!moduleActive('finance')} disabledReason={serverMode&&!moduleActive('finance')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/compras?obra=${selectedId}&foco=custos`)}/>
-        <OperationCard icon={<HardHat size={22}/>} title="Obra 360" text="Resumo financeiro e operacional da obra." metric={overviewAvailable('medicoes')?brl(selectedOverview?.medido_centavos || 0):'—'} detail={selectedOverview?.serverPartial?'Resumo disponível':'Medições da obra'} disabled={!selectedId||!moduleActive('core')} disabledReason={serverMode&&!moduleActive('core')?'Esta área está sendo preparada para uso compartilhado. Finalize a configuração em Configurações.':undefined} onClick={() => navigate(`/obras/${selectedId}`)}/>
       </div>
     </> : <Card><Empty title="Nenhuma obra cadastrada" description="Cadastre a primeira obra para organizar orçamento, medições e resultado." action={<Button onClick={() => open()}>Cadastrar obra</Button>}/></Card>}
     {notice && <div className="success-box" style={{ marginTop: 14 }}>{notice}</div>}
@@ -204,7 +211,7 @@ export default function WorksPage() {
           <Field label="Responsável"><input value={form.responsavel || ''} onChange={(event) => setForm({ ...form, responsavel: event.target.value })}/></Field>
           <Field label="Valor contratado"><input value={form.valor} onChange={(event) => setForm({ ...form, valor: event.target.value })} placeholder="0,00"/></Field>
           <Field label="Data de início"><input type="date" value={form.data_inicio || ''} onChange={(event) => setForm({ ...form, data_inicio: event.target.value })}/></Field>
-          <Field label="Previsão de termino"><input type="date" value={form.previsao_termino || ''} onChange={(event) => setForm({ ...form, previsao_termino: event.target.value })}/></Field>
+          <Field label="Previsão de término"><input type="date" value={form.previsao_termino || ''} onChange={(event) => setForm({ ...form, previsao_termino: event.target.value })}/></Field>
           <Field label="Status"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}><option value="planejada">Planejada</option><option value="ativa">Ativa</option><option value="pausada">Pausada</option><option value="concluida">Concluída</option></select></Field>
           <Field label="Endereço" wide><input value={form.endereco || ''} onChange={(event) => setForm({ ...form, endereco: event.target.value })}/></Field>
           <Field label="Observações" wide><textarea value={form.observacoes || ''} onChange={(event) => setForm({ ...form, observacoes: event.target.value })}/></Field>
@@ -239,17 +246,6 @@ export default function WorksPage() {
   </>
 }
 
-function OperationCard({ icon, title, text, metric, detail, disabled, disabledReason, onClick }: { icon: ReactNode; title: string; text: string; metric: string; detail: string; disabled: boolean; disabledReason?: string; onClick: () => void }) {
-  return <Card className="work-card" title={disabledReason} style={{ opacity: disabled ? .55 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }} onClick={() => { if (!disabled) onClick() }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
-      <div className="kpi-icon">{icon}</div>
-      <ArrowRight size={18} color="#7d8798"/>
-    </div>
-    <h3 style={{ marginTop: 14 }}>{title}</h3>
-    <p>{text}</p>
-    <div className="work-metrics" style={{ gridTemplateColumns: '1fr 1fr' }}>
-      <div><span>Resumo</span><strong>{metric}</strong></div>
-      <div><span>Status</span><strong>{disabledReason || detail}</strong></div>
-    </div>
-  </Card>
+function WorkShortcut({ icon, title, metric, disabled, disabledReason, onClick }: { icon: ReactNode; title: string; metric: string; disabled: boolean; disabledReason?: string; onClick: () => void }) {
+  return <button type="button" disabled={disabled} title={disabledReason} onClick={onClick}>{icon}<strong>{title}</strong><small>{metric}</small><ChevronRight size={16}/></button>
 }

@@ -1,3 +1,4 @@
+import { currentCompetence } from '../utils/format'
 import { FormEvent, useState } from 'react'
 import { Bot, Send, ShieldCheck, Sparkles } from 'lucide-react'
 import { Button, Card, PageHeader } from '../components/ui'
@@ -13,7 +14,6 @@ const suggestions = [
   'Resuma a situação atual das obras e os pontos que merecem atenção.',
 ]
 
-const currentCompetence = () => new Date().toISOString().slice(0, 7)
 
 async function safe<T>(promise: Promise<T>, fallback: T): Promise<T> {
   try { return await promise } catch { return fallback }

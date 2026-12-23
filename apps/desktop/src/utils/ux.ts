@@ -12,6 +12,24 @@ export function statusTone(value: string) {
   }
   return tones[status] || 'neutral'
 }
+const STATUS_LABELS: Record<string, string> = { concluida: 'Concluída', concluido: 'Concluído', nao_assinado: 'Não assinado', mao_de_obra: 'Mão de obra', servico: 'Serviço', saida: 'Saída', transferencia: 'Transferência', recebido_parcial: 'Recebido em parte', parcialmente_pago: 'Pago em parte', parcialmente_recebido: 'Recebido em parte' }
+/** Texto do status para a tela: sem sublinhado, com acento e só a primeira letra maiúscula. */
+export function statusLabel(value: string) {
+  const text = String(value || '').trim()
+  if (!text) return '—'
+  const plain = text.replaceAll('_', ' ')
+  return STATUS_LABELS[text.toLowerCase()] || plain.charAt(0).toLocaleUpperCase('pt-BR') + plain.slice(1)
+}
+const OPEN_ACCOUNT = ['pendente', 'vencido', 'parcialmente_pago', 'parcialmente_recebido', 'parcial']
+/** Quanto ainda falta pagar ou receber da conta, já descontadas as baixas. */
+export function accountOpenCents(row: any) {
+  return OPEN_ACCOUNT.includes(row?.status) ? Math.max(0, Number(row.valor_centavos || 0) - Number(row.pago_centavos || 0)) : 0
+}
+/** Situação para a tela: passou do vencimento e ainda falta pagar, é vencida. */
+export function accountSituation(row: any, hoje: string): string {
+  const late = accountOpenCents(row) > 0 && Boolean(row.vencimento) && row.vencimento < hoje
+  return late ? 'vencido' : String(row?.status || '')
+}
 export function matchesAccountStatus(status: string, filter: string) {
   return !filter || (filter === 'pendente' ? ['pendente', 'vencido', 'parcialmente_pago', 'parcialmente_recebido', 'parcial'].includes(status) : status === filter)
 }

@@ -1,4 +1,4 @@
-const { paymentStatus, syncLinkedReceivable } = require('./domain-core.cjs')
+const { paymentStatus, syncLinkedReceivable, businessDate, financeDashboard } = require('./domain-core.cjs')
 const { validateLocationWrite } = require('./location-integrity.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -149,47 +149,7 @@ class DatabaseService {
       .run(entidade, entidadeId, acao, JSON.stringify(dados || {}))
   }
 
-  dashboard(filters = {}) {
-    const competencia = filters.competencia || new Date().toISOString().slice(0, 7)
-    const companyClause = filters.empresa_id ? ' AND empresa_id=@empresa_id' : ''
-    const params = { competencia, empresa_id: filters.empresa_id ? Number(filters.empresa_id) : undefined }
-    const sums = this.db.prepare(`
-      SELECT
-        COALESCE(SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) receitas,
-        COALESCE(SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) despesas,
-        COALESCE(SUM(CASE WHEN tipo='pagar' AND status IN ('pendente','vencido','parcialmente_pago') THEN valor_centavos ELSE 0 END),0) pagar,
-        COALESCE(SUM(CASE WHEN tipo='receber' AND status IN ('pendente','vencido','parcialmente_pago') THEN valor_centavos ELSE 0 END),0) receber,
-        COALESCE(SUM(CASE WHEN status='vencido' THEN valor_centavos ELSE 0 END),0) vencidos
-      FROM contas WHERE deleted_at IS NULL AND competencia=@competencia ${companyClause}
-    `).get(params)
-    const obras = this.db.prepare(`SELECT COUNT(*) quantidade, COALESCE(SUM(valor_contratado_centavos),0) total FROM obras WHERE deleted_at IS NULL AND status NOT IN ('concluida','cancelada')${filters.empresa_id ? ' AND empresa_id=@empresa_id' : ''}`).get(params)
-    const budget = this.db.prepare(`SELECT COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) total FROM itens_orcamentarios i JOIN obras o ON o.id=i.obra_id WHERE i.deleted_at IS NULL${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}`).get(params)
-    const measured = this.db.prepare(`SELECT COALESCE(SUM(m.valor_liquido_centavos),0) total FROM medicoes m JOIN obras o ON o.id=m.obra_id WHERE m.deleted_at IS NULL AND m.status!='cancelada'${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}`).get(params)
-    const trend = this.db.prepare(`
-      SELECT competencia,
-        SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END) receitas,
-        SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END) despesas
-      FROM contas WHERE deleted_at IS NULL AND substr(competencia,1,4)=substr(@competencia,1,4) ${companyClause}
-      GROUP BY competencia ORDER BY competencia
-    `).all(params)
-    const obrasAtencao = this.db.prepare(`
-      SELECT o.id,o.nome,o.status,o.previsao_termino,o.percentual_fisico,o.valor_contratado_centavos,
-        COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) orcado_centavos
-      FROM obras o
-      LEFT JOIN itens_orcamentarios i ON i.obra_id=o.id AND i.deleted_at IS NULL
-      WHERE o.deleted_at IS NULL AND o.status NOT IN ('concluida','cancelada')${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}
-      GROUP BY o.id
-      ORDER BY CASE WHEN o.previsao_termino IS NOT NULL AND o.previsao_termino < date('now') THEN 0 ELSE 1 END, o.previsao_termino ASC
-      LIMIT 6
-    `).all(params).map((obra) => {
-      const motivos = []
-      if (obra.previsao_termino && obra.previsao_termino < new Date().toISOString().slice(0, 10)) motivos.push('prazo vencido')
-      if (obra.orcado_centavos > obra.valor_contratado_centavos && obra.valor_contratado_centavos > 0) motivos.push('orcamento acima do contrato')
-      if (!motivos.length && Number(obra.percentual_fisico) < 100) motivos.push('acompanhar progresso')
-      return { ...obra, motivo: motivos.join(' | '), nivel: motivos.some((motivo) => /vencido|acima/.test(motivo)) ? 'critico' : 'atencao' }
-    })
-    return { ...sums, resultado: sums.receitas - sums.despesas, contratos_ativos: obras.quantidade, total_contratado: obras.total, total_orcado: Math.round(budget.total), total_medido: measured.total, saldo_medir: Math.max(0, obras.total - measured.total), trend, obras_atencao: obrasAtencao }
-  }
+  dashboard(filters = {}) { return financeDashboard(this.db, filters) }
 
   workOverview(obraId) {
     const obra = this.db.prepare(`SELECT o.*, c.nome cliente_nome FROM obras o LEFT JOIN clientes c ON c.id=o.cliente_id WHERE o.id=? AND o.deleted_at IS NULL`).get(Number(obraId))
@@ -198,8 +158,8 @@ class DatabaseService {
       SELECT
         COALESCE(SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) despesas,
         COALESCE(SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) receitas,
-        COALESCE(SUM(CASE WHEN tipo='pagar' AND status IN ('pendente','vencido','parcialmente_pago') THEN valor_centavos ELSE 0 END),0) a_pagar,
-        COALESCE(SUM(CASE WHEN tipo='receber' AND status IN ('pendente','vencido','parcialmente_pago') THEN valor_centavos ELSE 0 END),0) a_receber
+        COALESCE(SUM(CASE WHEN tipo='pagar' AND status IN ('pendente','vencido','parcialmente_pago') THEN MAX(0,valor_centavos-paid_cents) ELSE 0 END),0) a_pagar,
+        COALESCE(SUM(CASE WHEN tipo='receber' AND status IN ('pendente','vencido','parcialmente_pago') THEN MAX(0,valor_centavos-paid_cents) ELSE 0 END),0) a_receber
       FROM v_financeiro_apropriacoes WHERE obra_id=? AND deleted_at IS NULL
     `).get(obra.id)
     const orcado = this.db.prepare(`SELECT COALESCE(SUM(quantidade*valor_unitario_centavos),0) total FROM itens_orcamentarios WHERE obra_id=? AND deleted_at IS NULL`).get(obra.id).total
@@ -210,9 +170,9 @@ class DatabaseService {
       SELECT t.*, f.nome frente_nome
       FROM tarefas_obra t LEFT JOIN frentes_obra f ON f.id=t.frente_id
       WHERE t.obra_id=? AND t.deleted_at IS NULL AND t.status NOT IN ('concluida','cancelada')
-      ORDER BY CASE WHEN t.prazo IS NOT NULL AND t.prazo < date('now') THEN 0 ELSE 1 END, t.prazo, t.updated_at DESC
+      ORDER BY CASE WHEN t.prazo IS NOT NULL AND t.prazo < ? THEN 0 ELSE 1 END, t.prazo, t.updated_at DESC
       LIMIT 10
-    `).all(obra.id)
+    `).all(obra.id, businessDate())
     const frentes = this.db.prepare(`
       SELECT f.*, COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) orcado_centavos,
         COALESCE((SELECT SUM(c.valor_centavos) FROM v_financeiro_apropriacoes c WHERE c.obra_id=f.obra_id AND c.frente_id=f.id AND c.tipo='pagar' AND c.deleted_at IS NULL AND c.status!='cancelado'),0) comprometido_centavos,
@@ -224,7 +184,7 @@ class DatabaseService {
       FROM frentes_obra f LEFT JOIN itens_orcamentarios i ON i.frente_id=f.id AND i.deleted_at IS NULL
       WHERE f.obra_id=? AND f.deleted_at IS NULL GROUP BY f.id ORDER BY f.ordem, f.nome
     `).all(obra.id)
-    const equipe = this.db.prepare(`SELECT COUNT(DISTINCT funcionario_id) total FROM funcionario_obras WHERE obra_id=? AND (fim IS NULL OR fim >= date('now'))`).get(obra.id).total
+    const equipe = this.db.prepare(`SELECT COUNT(DISTINCT funcionario_id) total FROM funcionario_obras WHERE obra_id=? AND (fim IS NULL OR fim >= ?)`).get(obra.id, businessDate()).total
     const documentos = this.db.prepare(`SELECT * FROM documentos WHERE obra_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 8`).all(obra.id)
     const contratos = this.db.prepare(`SELECT * FROM contratos_obra WHERE obra_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 8`).all(obra.id)
     const compras = this.db.prepare(`SELECT * FROM pedidos_compra WHERE obra_id=? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 8`).all(obra.id)

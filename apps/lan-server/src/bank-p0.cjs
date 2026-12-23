@@ -171,7 +171,7 @@ class BankP0Service{
    if(effective>last)continue
    if(hasBank&&!entry.conta_bancaria_id)unassignedObligations++
    if(hasBank&&entry.conta_bancaria_id!==bankId)continue
-   if(dueDate<=date)overdues++
+   if(dueDate<date)overdues++
    const bucket=scheduled.get(effective)||{in:0,out:0}
    if(entry.tipo==='receber')bucket.in+=outstanding
    else bucket.out+=outstanding

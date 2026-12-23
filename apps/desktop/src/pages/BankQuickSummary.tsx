@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card, Loading } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
+import { brDate } from '../utils/format'
 import './BankAccountsPage.css'
 
 type Company={id:number;nome_fantasia?:string;razao_social?:string}
@@ -18,12 +19,12 @@ export default function BankQuickSummary({empresaId}:{empresaId?:number|string|n
  return <Card className="bank-quick-summary">
   <div>
    <h2>Posição bancária</h2>
-   <p>{company?.nome_fantasia||company?.razao_social||'Empresa '+id} · caixa bancário separado do resultado e DRE</p>
+   <p>{company?.nome_fantasia||company?.razao_social||'Empresa '+id} · saldo em banco, separado do resultado</p>
   </div>
   {cash.loading?<Loading label="Consultando saldo bancário..."/>:cash.data?.hasBankBalance?<>
    <div className="bank-quick-metrics">
-    <div><small>Saldo até {cash.data.asOf}</small><strong>{brl(cash.data.realizedCents)}</strong><small>{cash.data.actualSource==='manual_balance_and_bank_statements'?'Conferência manual + extratos posteriores':'Saldo inicial + extratos'}</small></div>
-    <div><small>Previsão para 30 dias</small><strong>{brl(cash.data.projectedEndCents)}</strong><small>Considera contas previstas, sem lançamento fictício</small></div>
+    <div><small>Saldo até {brDate(cash.data.asOf)}</small><strong>{brl(cash.data.realizedCents)}</strong><small>{cash.data.actualSource==='manual_balance_and_bank_statements'?'Conferência manual + extratos posteriores':'Saldo inicial + extratos'}</small></div>
+    <div><small>Previsão para 30 dias</small><strong>{brl(cash.data.projectedEndCents)}</strong><small>Saldo atual mais contas a receber e a pagar</small></div>
    </div>
   </>:<p className="bank-hint">{cash.error?'Cadastre uma conta bancária e informe um saldo de referência para ativar este resumo.':'Sem saldo disponível para a empresa selecionada.'}</p>}
   <div className="bank-quick-actions"><Link to="/financeiro/bancos">Conferir saldos</Link><Link to="/financeiro/fluxo-caixa">Abrir fluxo de caixa</Link></div>

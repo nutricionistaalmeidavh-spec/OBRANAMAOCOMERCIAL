@@ -50,4 +50,19 @@ describe('payroll overview phase 0 contract', () => {
     expect(overview.contract_version).toBe(1)
     expect(overview.totals.custo_competencia_centavos).toBe(266000)
   })
+
+  it('informa cada quinzena com o que falta pagar e o que já foi pago', () => {
+    const { quinzenas } = payrollOverviewEmployeeRow({
+      employee: { id: 1, nome: 'Ana' },
+      launches: [
+        { id: 1, tipo: 'salario', natureza: 'credito', quinzena: 1, status: 'pago', valor_centavos: 200000 },
+        { id: 2, tipo: 'fgts', natureza: 'credito', quinzena: 1, status: 'pago', valor_centavos: 16000 },
+        { id: 3, tipo: 'vale_salario', natureza: 'credito', quinzena: 2, status: 'pendente', valor_centavos: 50000 },
+        { id: 4, tipo: 'falta', natureza: 'desconto', quinzena: 2, status: 'pendente', valor_centavos: 9000 }
+      ],
+      payments: [{ quinzena: 1, status: 'pago', valor_centavos: 200000, data: '2026-10-05' }]
+    })
+    expect(quinzenas[1]).toEqual({ total_centavos: 200000, pendente_centavos: 0, pago: true, data: '2026-10-05' })
+    expect(quinzenas[2]).toEqual({ total_centavos: 41000, pendente_centavos: 41000, pago: false, data: null })
+  })
 })

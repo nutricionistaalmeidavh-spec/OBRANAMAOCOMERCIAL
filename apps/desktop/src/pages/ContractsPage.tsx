@@ -4,7 +4,7 @@ import { Button, Card, Empty, Field, FormActions, Loading, Modal, PageHeader, St
 import { useAsync } from '../hooks/useAsync'
 import { brDate, brl, toCents, today } from '../utils/format'
 
-const blank = { obra_id: '', frente_id: '', cliente_id: '', fornecedor_id: '', empresa_id: '', numero: '', tipo: 'principal', descricao: '', valor: '', retencao: '0', garantia: '', reajuste: '', data_inicio: today(), data_fim: '', status: 'ativo', competencia: today().slice(0, 7), vencimento: today(), observacoes: '' }
+const blank = { obra_id: '', frente_id: '', cliente_id: '', fornecedor_id: '', empresa_id: '', numero: '', tipo: 'principal', descricao: '', valor: '', retencao: '0', garantia: '', reajuste: '', get data_inicio() { return today() }, data_fim: '', status: 'ativo', get competencia() { return today().slice(0, 7) }, get vencimento() { return today() }, observacoes: '' }
 
 export default function ContractsPage() {
   const [work, setWork] = useState(new URLSearchParams(location.search).get('obra') || '')

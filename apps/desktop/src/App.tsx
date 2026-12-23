@@ -56,6 +56,7 @@ export default function App() {
         import('./modules/command-center/artisys-rh.css'),
         import('./modules/command-center/artisys-operations.css'),
         import('./modules/command-center/artisys-utilities.css'),
+        import('./modules/command-center/artisys-acabamento.css'),
       ]).finally(() => {
         if (active) setCommandCenterStylesReady(true)
       })

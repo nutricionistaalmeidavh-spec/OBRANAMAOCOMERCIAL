@@ -66,13 +66,15 @@ Uma central de operações de engenharia: leitura rápida, estados inequívocos 
 
 Inter/system-ui é a família principal. Títulos e dados usam peso para hierarquia, não fontes decorativas. Labels técnicos são curtos, em sentence case sempre que possível; códigos, hashes e identificadores podem usar `mono`.
 
+Tamanhos permitidos nas telas: 12, 13, 14, 16, 18, 20 e 24px. Nada abaixo de 12px. Rótulos em caixa normal, sem caixa alta nem espaçamento entre letras. O acabamento comum (cartão, botão, campo, tabela, título) fica em `artisys-acabamento.css`, carregado por último no Desktop e na web.
+
 ## Layout
 
 O Command Center é o shell canônico. Configurações agrupam somente tarefas de sistema por intenção; política de pessoas, cargos, salários e benefícios pertence a Pessoas & RH. Cargos e remuneração é o owner visual dos valores-base consumidos pela Folha. Uma operação composta deve ocupar uma superfície principal de largura total quando isso reduzir fragmentação. Estados técnicos detalhados ficam em disclosure/accordion, não competem com a ação principal.
 
 ## Elevation & Depth
 
-Cartões usam borda + sombra leve. Superfícies de progresso e recuperação usam tonalidade sem elevar visualmente acima da ação principal. Modais são reservados para confirmação real, não para etapas rotineiras.
+Cartões são brancos e lisos, com borda + sombra mínima; sem degradê, manchas decorativas ou borda superior colorida. Superfícies de progresso e recuperação usam tonalidade sem elevar visualmente acima da ação principal. Modais são reservados para confirmação real, não para etapas rotineiras.
 
 ## Shapes
 

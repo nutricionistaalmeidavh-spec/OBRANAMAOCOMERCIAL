@@ -1,0 +1,65 @@
+/* Painel: o que precisa de ação, o caixa e as obras. */
+.painel{display:grid;gap:16px}
+.painel>*{margin:0!important;min-width:0}
+.painel .card{overflow:hidden}
+.painel a{color:var(--primary-dark,#0849ca);font-weight:600;text-decoration:none}
+.painel a:not(.button):hover{text-decoration:underline}
+.painel .card-header a,.painel-count{font-size:13px}
+.painel-count,.painel-muted{color:#5b6881}
+.painel-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px;align-items:stretch}
+.painel-actions ul{margin:0;padding:0;list-style:none}
+.painel-actions li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:8px 18px;border-bottom:1px solid #e8ecf3;font-size:14px}
+.painel-actions li:last-child{border-bottom:0}
+.painel-actions li.is-urgent{background:#fff5f5}
+.painel-actions li.is-urgent strong{color:#a32636}
+.painel-actions li strong{display:block;font-weight:600}
+.painel-actions li span{display:block;color:#5b6881;font-size:13px}
+.painel-actions li>a{flex:none;padding:12px 0;font-size:13px}
+.painel-clear svg{color:#076b72}
+.painel-cash{display:flex;flex-direction:column}
+.painel-cash-body{display:flex;flex:1;flex-direction:column;gap:12px;padding:16px 18px}
+.painel-figures{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 32px;margin:0}
+.painel-figures dt{color:#5b6881;font-size:13px}
+.painel-figures dd{margin:2px 0 0;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+.painel-figures .is-main dd{font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
+.painel-figures dd a{color:inherit;font-weight:inherit}
+.painel-figures .is-positive{color:#076b72}
+.painel-figures .is-negative{color:#a32636}
+.painel-lowest{align-self:flex-start;margin:0;padding:6px 10px;border-radius:8px;background:#fff3e4;color:#7e4a14;font-size:13px}
+.painel-lowest.is-negative{background:#fdecee;color:#a32636}
+.painel-chart{flex:1;min-height:190px}
+.painel-result{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 32px;padding:16px 18px}
+.painel-result h2{margin:0;font-size:14px;font-weight:650}
+.painel-result>div>a{font-size:13px}
+.painel-works table{width:100%;border-collapse:collapse;font-size:13px}
+.painel-works thead th{height:40px;background:#f7f9fc;color:#5b6881;font-size:12px;font-weight:600;text-align:left}
+.painel-works :is(th,td){padding:0 18px;border-bottom:1px solid #e8ecf3;text-align:left}
+.painel-works tbody :is(th,td){height:48px}
+.painel-works tbody tr:last-child :is(th,td){border-bottom:0}
+.painel-works tbody a{color:#101936}
+.painel-works :is(th,td):nth-child(2),.painel-works :is(th,td):nth-child(3){width:19%}
+.painel-bar{display:flex;align-items:center;gap:10px}
+.painel-bar b{min-width:36px;font-weight:500;font-variant-numeric:tabular-nums}
+.painel-bar-track{flex:1;height:6px;border-radius:6px;background:#e8edf6;overflow:hidden}
+.painel-bar-track i{display:block;height:100%;border-radius:6px;background:#0b59f5}
+.painel-bar-track i.is-cost{background:#6d85b3}
+.painel-bar-track i.is-ahead{background:#b45309}
+.painel-level.is-atencao{color:#8a4a0f;font-weight:600}
+.painel-level.is-critico{color:#a32636;font-weight:600}
+@media(max-width:1180px){.painel-top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+  .painel .command-header{display:flex!important;align-items:center;justify-content:space-between}
+  .painel .command-header-actions{width:auto!important}
+  .painel-actions li strong{font-size:14px}
+  .painel-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .painel-figures .is-main{grid-column:1/-1}
+  .painel-result{display:grid}
+  .painel-chart{min-height:150px}
+  .painel-works thead{display:none}
+  .painel-works :is(table,tbody){display:block}
+  .painel-works tbody tr{display:grid;gap:8px;padding:14px 18px;border-bottom:1px solid #e8ecf3}
+  .painel-works tbody tr:last-child{border-bottom:0}
+  .painel-works tbody :is(th,td),.painel-works tbody :is(th,td):nth-child(n){width:auto;height:auto;padding:0;border:0}
+  .painel-works tbody td{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center}
+  .painel-works tbody td::before{content:attr(data-label);color:#5b6881;font-weight:400}
+}

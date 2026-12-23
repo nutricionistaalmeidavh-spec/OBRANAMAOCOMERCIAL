@@ -1,6 +1,7 @@
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const fs = require('node:fs')
+const { businessDate } = require('./domain-core.cjs')
 let fieldRdoImporter = null
 async function loadFieldRdoImporter() {
   if (fieldRdoImporter) return fieldRdoImporter
@@ -210,7 +211,7 @@ class LocalSyncDataProvider {
   summary(scope, allowed) {
     const rows = table => this.rowsByWork(table, scope).filter(row => !row.deleted_at)
     const accounts = this.db.prepare(`SELECT c.* FROM v_financeiro_apropriacoes c WHERE empresa_id=? AND obra_id=? AND deleted_at IS NULL`).all(scope.companyId, scope.workId)
-    const today = new Date(this.now()).toISOString().slice(0, 10)
+    const today = businessDate(this.now())
     const stages = rows('cronograma_etapas')
     const rdos = rows('rdos')
     const paid = type => accounts.filter(row => row.tipo === type).reduce((sum, row) => sum + row.paid_cents, 0)
@@ -239,7 +240,7 @@ class LocalSyncDataProvider {
       },
       documents: {
         total: rows('documentos').length,
-        expiring30d: rows('documentos').filter(row => row.vencimento && row.vencimento >= today && row.vencimento <= new Date(this.now() + 30 * 86400000).toISOString().slice(0, 10)).length
+        expiring30d: rows('documentos').filter(row => row.vencimento && row.vencimento >= today && row.vencimento <= businessDate(this.now() + 30 * 86400000)).length
       }
     }
     return {

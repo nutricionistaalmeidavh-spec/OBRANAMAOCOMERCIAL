@@ -25,12 +25,13 @@ export async function centralWorkOverview(dataAccess,moduleState,obraId) {
     const activeAccounts = (contas || []).filter(item => item.status !== 'cancelado')
     const financeiro = activeAccounts.reduce((sum, item) => {
       const value = Number(item.valor_centavos || 0)
+      const open = Math.max(0, value - Number(item.pago_centavos || 0))
       if (item.tipo === 'pagar') {
         sum.despesas += value
-        if (['pendente', 'vencido', 'parcialmente_pago'].includes(item.status)) sum.a_pagar += value
+        if (['pendente', 'vencido', 'parcialmente_pago'].includes(item.status)) sum.a_pagar += open
       } else if (item.tipo === 'receber') {
         sum.receitas += value
-        if (['pendente', 'vencido', 'parcialmente_pago'].includes(item.status)) sum.a_receber += value
+        if (['pendente', 'vencido', 'parcialmente_pago'].includes(item.status)) sum.a_receber += open
       }
       return sum
     }, { despesas: 0, receitas: 0, a_pagar: 0, a_receber: 0 })
@@ -55,7 +56,7 @@ export async function centralWorkOverview(dataAccess,moduleState,obraId) {
       const current = accountsByFront.get(frontId) || { comprometido: 0, pago: 0 }
       if (account.tipo === 'pagar') {
         current.comprometido += Number(account.valor_centavos || 0)
-        if (['pago', 'recebido', 'quitado', 'parcialmente_pago'].includes(account.status)) current.pago += Number(account.valor_centavos || 0)
+        if (['pago', 'recebido', 'quitado', 'parcialmente_pago'].includes(account.status)) current.pago += Number(account.status === 'parcialmente_pago' ? account.pago_centavos || 0 : account.valor_centavos || 0)
       }
       accountsByFront.set(frontId, current)
     }
@@ -90,7 +91,7 @@ export async function centralWorkOverview(dataAccess,moduleState,obraId) {
       }
     })
 
-    const today = new Date().toISOString().slice(0, 10)
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
     const activeEmployees = new Set((funcionarioObras || [])
       .filter(item => !item.fim || String(item.fim) >= today)
       .map(item => Number(item.funcionario_id)).filter(Boolean))

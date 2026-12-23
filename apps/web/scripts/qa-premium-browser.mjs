@@ -79,9 +79,9 @@ try{
  await page.screenshot({path:'qa-artifacts/premium-browser/nota-historico.png'});await page.keyboard.press('Escape');
  const closeModal=page.locator('.modal').last().getByRole('button',{name:/Fechar/});if(await closeModal.count())await closeModal.first().click();
  // Atalho em Obras e os mesmos custos no Obra 360.
- await page.getByRole('link',{name:'Obras',exact:true}).click();await page.locator('.work-card',{hasText:'Custos por etapa'}).first().click();await costs.getByRole('row',{name:/Hidráulica/}).waitFor();
+ await page.getByRole('link',{name:'Obras',exact:true}).click();await page.locator('.works-shortcuts button',{hasText:'Custos por etapa'}).click();await costs.getByRole('row',{name:/Hidráulica/}).waitFor();
  await page.waitForFunction(()=>{const node=[...document.querySelectorAll('h2')].find(item=>item.textContent==='Custos da obra por etapa');const top=node?.getBoundingClientRect().top;return top>=0&&top<innerHeight});
- await page.getByRole('link',{name:'Obras',exact:true}).click();await page.locator('.work-card',{hasText:'Obra 360'}).first().click();await page.getByRole('heading',{name:'Resultado por etapa'}).waitFor();await costs.getByRole('row',{name:/Hidráulica/}).waitFor();
+ await page.getByRole('link',{name:'Obras',exact:true}).click();await page.getByRole('button',{name:'Abrir 360'}).click();await page.getByRole('heading',{name:'Resultado por etapa'}).waitFor();await costs.getByRole('row',{name:/Hidráulica/}).waitFor();
  const pending=page.locator('table').filter({hasText:'Pend.'}).getByRole('row',{name:/Hidráulica/}).locator('td').last();assert.match(await pending.textContent(),/^\d+$/);
  await page.screenshot({path:'qa-artifacts/premium-browser/obra-360.png',fullPage:true});
  await page.getByRole('link',{name:'Contas',exact:true}).click();await page.getByText(/· Hidráulica/).waitFor();
@@ -89,10 +89,11 @@ try{
  await page.screenshot({path:'qa-artifacts/premium-browser/conta-etapa.png'});await page.locator('.modal').last().getByRole('button',{name:'Cancelar'}).click();
  await page.getByRole('link',{name:'Documentos',exact:true}).click();
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
+ await page.getByRole('button',{name:'Adicionar documento'}).first().click();
  await page.getByLabel('Título',{exact:true}).fill('Documento navegador QA');
  await page.getByLabel('Arquivo',{exact:true}).setInputFiles({name:'evidencia.txt',mimeType:'text/plain',buffer:Buffer.from('Evidência QA')});
  await page.getByRole('button',{name:'Enviar documento',exact:true}).click();
- await page.getByText('Documento vinculado com sucesso.').waitFor();
+ await page.getByText('Documento adicionado.').waitFor();
  await page.getByRole('cell',{name:'Documento navegador QA'}).waitFor();
  const downloadPromise=page.waitForEvent('download');await page.getByRole('row').filter({hasText:'Documento navegador QA'}).getByRole('button',{name:'Baixar',exact:true}).click();const download=await downloadPromise;
  assert.equal(download.suggestedFilename(),'evidencia.txt');
@@ -100,14 +101,13 @@ try{
  await page.getByRole('link',{name:'Importar cadastros',exact:true}).click();
  await page.getByRole('heading',{name:'Importação de cadastros'}).waitFor();
  await page.getByLabel('Planilha',{exact:true}).setInputFiles({name:'clientes.csv',mimeType:'text/csv',buffer:Buffer.from('nome;documento\nCliente navegador QA;001')});
- await page.getByText('1 aba(s) carregada(s).',{exact:true}).or(page.getByRole('alert')).first().waitFor();
+ await page.getByText('clientes.csv',{exact:true}).or(page.getByRole('alert')).first().waitFor();
  assert.equal(await page.getByRole('alert').count(),0,await page.getByRole('alert').allTextContents().then(x=>x.join('; ')));
  await page.getByLabel('Empresa',{exact:true}).selectOption({label:'Construtora Horizonte QA'});
- await page.getByText('Empresa selecionada: Construtora Horizonte QA',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Conferir prévia'}).click();
- await page.getByText('1 registros válidos').waitFor();
- await page.getByRole('button',{name:'Confirmar importação de 1 registros'}).click();
- await page.getByText('1 registros importados.').waitFor();
+ await page.getByText('1 registro válido').waitFor();
+ await page.getByRole('button',{name:'Confirmar importação de 1 registro'}).click();
+ await page.getByText('1 registro importado.').waitFor();
  await page.screenshot({path:'qa-artifacts/premium-browser/importacao.png',fullPage:true});
 // P5.1: planilha, folha, ponto, recibos e lote.
  const shot=name=>page.screenshot({path:'qa-artifacts/premium-browser/'+name+'.png',fullPage:true});
@@ -122,6 +122,10 @@ try{
  await page.getByRole('link',{name:'Folha',exact:true}).click();
  const sheet=await saveDownload(page.getByRole('button',{name:'Excel',exact:true}));assert.match(sheet.name,/visao-geral-folha-.*xlsx$/);assert.equal(sheet.bytes.subarray(0,2).toString(),'PK');
  const payrollPdf=await saveDownload(page.getByRole('button',{name:'PDF',exact:true}));assert.equal(payrollPdf.bytes.subarray(0,5).toString(),'%PDF-');await shot('folha');
+ // Folha: quinzena a pagar, desmarcar uma pessoa e sair sem registrar nada.
+ await page.getByRole('heading',{name:/^Folha de /}).waitFor();await page.getByRole('button',{name:/^Revisar e pagar 1 pessoa/}).first().click();
+ const payReview=page.getByRole('dialog',{name:/^Pagar 1ª quinzena/});await payReview.getByLabel('Data do pagamento').waitFor();await payReview.getByRole('checkbox').first().uncheck();
+ assert.ok(await payReview.getByRole('button',{name:'Registrar pagamentos'}).isDisabled(),'sem pessoa marcada não registra');await payReview.getByRole('button',{name:'Cancelar'}).click();
  await page.getByRole('link',{name:'Ponto',exact:true}).click();
  await page.getByText('Registrado no celular — conferir').waitFor();await page.getByRole('button',{name:/^Lançar|^Conferir|^Aplicar/}).first().click();await page.getByText('Registrado no celular — conferir').waitFor({state:'detached'});
  await page.getByRole('button',{name:'Matriz mensal da equipe'}).click();
@@ -137,7 +141,7 @@ try{
  const batch=await saveDownload(page.getByRole('button',{name:'Dar baixa e gerar'}));assert.match(batch.name,/^documentos-Maria.*pdf$/);assert.equal(batch.bytes.subarray(0,5).toString(),'%PDF-');
  await page.getByText(/^2 documento\(s\) de 1 funcionário/).waitFor();await shot('recibos');
  // A baixa não se repete: na segunda geração não há crédito pendente.
- await page.locator('.premium-tool-fields select').first().selectOption({label:'Maria Silva QA · Encanador QA'});
+ await page.getByLabel('Funcionário',{exact:true}).selectOption({label:'Maria Silva QA · Encanador QA'});
  await page.getByRole('heading',{name:'Maria Silva QA'}).waitFor();
  const fill=page.getByRole('button',{name:'Completar pela jornada prevista'});
  if(await fill.isEnabled()){await fill.click();assert.ok(await page.locator('input[value="Jornada prevista"]').count()>0);await page.getByRole('button',{name:'Salvar ficha'}).click();await page.getByText('Ficha de ponto salva.').waitFor()}

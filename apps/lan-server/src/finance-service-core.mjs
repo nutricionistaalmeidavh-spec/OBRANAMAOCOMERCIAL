@@ -1,6 +1,6 @@
 const CLOSED_ACCOUNT_STATUSES = new Set(['pago', 'recebido', 'quitado', 'cancelado'])
 
-export function createFinanceServiceClass({paymentStatus}) {
+export function createFinanceServiceClass({paymentStatus, businessDate, financeDashboard}) {
 return class FinanceService {
   constructor({ repository, now = Date.now }) {
     this.repository = repository
@@ -96,69 +96,7 @@ return class FinanceService {
     `).all(params)
   }
 
-  dashboard(filters = {}) {
-    const competencia = filters.competencia || new Date(this.now()).toISOString().slice(0, 7)
-    const companyClause = filters.empresa_id ? ' AND empresa_id=@empresa_id' : ''
-    const companyParams = filters.empresa_id ? { empresa_id: Number(filters.empresa_id) } : {}
-    const financeParams = { competencia, ...companyParams }
-    const sums = this.db.prepare(`
-      SELECT
-        COALESCE(SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) receitas,
-        COALESCE(SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END),0) despesas,
-        COALESCE(SUM(CASE WHEN tipo='pagar' AND status IN ('pendente','vencido','parcialmente_pago') THEN valor_centavos ELSE 0 END),0) pagar,
-        COALESCE(SUM(CASE WHEN tipo='receber' AND status IN ('pendente','vencido','parcialmente_pago') THEN valor_centavos ELSE 0 END),0) receber,
-        COALESCE(SUM(CASE WHEN status='vencido' THEN valor_centavos ELSE 0 END),0) vencidos
-      FROM contas WHERE deleted_at IS NULL AND competencia=@competencia ${companyClause}
-    `).get(financeParams)
-    const works = this.db.prepare(`
-      SELECT COUNT(*) quantidade, COALESCE(SUM(valor_contratado_centavos),0) total
-      FROM obras WHERE deleted_at IS NULL AND status NOT IN ('concluida','cancelada')${filters.empresa_id ? ' AND empresa_id=@empresa_id' : ''}
-    `).get(companyParams)
-    const budget = this.db.prepare(`
-      SELECT COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) total
-      FROM itens_orcamentarios i JOIN obras o ON o.id=i.obra_id
-      WHERE i.deleted_at IS NULL${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}
-    `).get(companyParams)
-    const trend = this.db.prepare(`
-      SELECT competencia,
-        SUM(CASE WHEN tipo='receber' AND status!='cancelado' THEN valor_centavos ELSE 0 END) receitas,
-        SUM(CASE WHEN tipo='pagar' AND status!='cancelado' THEN valor_centavos ELSE 0 END) despesas
-      FROM contas WHERE deleted_at IS NULL AND substr(competencia,1,4)=substr(@competencia,1,4) ${companyClause}
-      GROUP BY competencia ORDER BY competencia
-    `).all(financeParams)
-    const today = new Date(this.now()).toISOString().slice(0, 10)
-    const attention = this.db.prepare(`
-      SELECT o.id,o.nome,o.status,o.previsao_termino,o.percentual_fisico,o.valor_contratado_centavos,
-        COALESCE(SUM(i.quantidade*i.valor_unitario_centavos),0) orcado_centavos
-      FROM obras o
-      LEFT JOIN itens_orcamentarios i ON i.obra_id=o.id AND i.deleted_at IS NULL
-      WHERE o.deleted_at IS NULL AND o.status NOT IN ('concluida','cancelada')${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}
-      GROUP BY o.id
-      ORDER BY CASE WHEN o.previsao_termino IS NOT NULL AND o.previsao_termino < date('now') THEN 0 ELSE 1 END, o.previsao_termino ASC
-      LIMIT 6
-    `).all(companyParams).map(work => {
-      const reasons = []
-      if (work.previsao_termino && work.previsao_termino < today) reasons.push('prazo vencido')
-      if (work.orcado_centavos > work.valor_contratado_centavos && work.valor_contratado_centavos > 0) reasons.push('orcamento acima do contrato')
-      if (!reasons.length && Number(work.percentual_fisico) < 100) reasons.push('acompanhar progresso')
-      return { ...work, motivo: reasons.join(' | '), nivel: reasons.some(reason => /vencido|acima/.test(reason)) ? 'critico' : 'atencao' }
-    })
-    const measured = Number(this.db.prepare(`
-      SELECT COALESCE(SUM(m.valor_liquido_centavos),0) total FROM medicoes m JOIN obras o ON o.id=m.obra_id
-      WHERE m.deleted_at IS NULL AND m.status!='cancelada'${filters.empresa_id ? ' AND o.empresa_id=@empresa_id' : ''}
-    `).get(companyParams).total)
-    return {
-      ...sums,
-      resultado: Number(sums.receitas) - Number(sums.despesas),
-      contratos_ativos: works.quantidade,
-      total_contratado: works.total,
-      total_orcado: Math.round(Number(budget.total || 0)),
-      total_medido: measured,
-      saldo_medir: Math.max(0, Number(works.total || 0) - measured),
-      trend,
-      obras_atencao: attention
-    }
-  }
+  dashboard(filters = {}) { return financeDashboard(this.db, { ...filters, now: this.now() }) }
 
   assertSyncScope({ companyId, workId }) {
     const company = Number(companyId)
@@ -285,7 +223,7 @@ return class FinanceService {
   syncSummary(scope, allowed = []) {
     const work = this.assertSyncScope(scope)
     const accounts = this.db.prepare('SELECT * FROM v_financeiro_apropriacoes WHERE empresa_id=? AND obra_id=? AND deleted_at IS NULL').all(Number(scope.companyId),Number(scope.workId))
-    const today = new Date(this.now()).toISOString().slice(0, 10)
+    const today = businessDate(this.now())
     const stages = this.db.prepare('SELECT * FROM cronograma_etapas WHERE obra_id=? AND deleted_at IS NULL').all(Number(scope.workId))
     const rdos = this.db.prepare('SELECT * FROM rdos WHERE obra_id=? AND deleted_at IS NULL').all(Number(scope.workId))
     const paid = type => accounts.filter(row => row.tipo === type).reduce((sum, row) => sum + Number(row.paid_cents || 0), 0)

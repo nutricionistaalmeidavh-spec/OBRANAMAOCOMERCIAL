@@ -1,3 +1,4 @@
+import { localDate } from './format'
 type AnyRow = Record<string, any>
 
 type AiContextInput = {
@@ -46,7 +47,7 @@ export function buildAiAnalysisPayload(input: AiContextInput) {
   const accounts = Array.isArray(input.accounts) ? input.accounts : []
   const people = Array.isArray(input.people) ? input.people : []
   const tasks = Array.isArray(input.tasks) ? input.tasks : []
-  const today = input.today || new Date().toISOString().slice(0, 10)
+  const today = input.today || localDate()
 
   const overdueAccounts = accounts
     .filter((row) => !isSettled(row.status) && (textValue(row.status).toLowerCase() === 'vencido' || (textValue(row.vencimento) && textValue(row.vencimento) < today)))

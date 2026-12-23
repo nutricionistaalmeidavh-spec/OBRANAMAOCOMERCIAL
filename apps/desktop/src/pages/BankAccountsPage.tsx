@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { Landmark, FileUp, Plus, RefreshCw } from 'lucide-react'
 import { Button, Card, Empty, ErrorState, Field, Loading, PageHeader } from '../components/ui'
 import { useAsync } from '../hooks/useAsync'
+import { today } from '../utils/format'
 import BankReconciliationPanel from './BankReconciliationPanel'
 import BankPeriodAuditPanel from './BankPeriodAuditPanel'
 import BankBalancePanel from './BankBalancePanel'
@@ -14,7 +15,7 @@ type PreviewRow = { line:number; date:string; description:string; amountCents:nu
 type Preview = { obraId?:number|null; previewHash:string; total:number; importable:number; duplicates:number; invalid:number; invalidRows:{line:number;reason:string}[]; preview:PreviewRow[]; headers:string[]; mapping:Record<string,number|string>; duplicatedFile:boolean; coveredByManualBalance?:number; manualBalanceDate?:string|null }
 type Result = { duplicateFile:boolean; imported:number; duplicates:number; rejected:number; importId:number }
 type Draft = { id?:number; nome:string; bancoNome:string; agencia:string; contaIdentificador:string; tipoConta:string; saldoInicial:string; saldoReferenciaData:string; requestId:string }
-const blank = ():Draft => ({ nome:'', bancoNome:'', agencia:'', contaIdentificador:'', tipoConta:'corrente', saldoInicial:'0,00', saldoReferenciaData:new Date().toISOString().slice(0,10), requestId:crypto.randomUUID() })
+const blank = ():Draft => ({ nome:'', bancoNome:'', agencia:'', contaIdentificador:'', tipoConta:'corrente', saldoInicial:'0,00', saldoReferenciaData:today(), requestId:crypto.randomUUID() })
 const money = (cents:number) => new Intl.NumberFormat('pt-BR',{ style:'currency',currency:'BRL' }).format(Number(cents||0)/100)
 const displayDate = (date:string) => { const [year,month,day]=String(date||'').split('-');return year&&month&&day?day+'/'+month+'/'+year:String(date||'') }
 const cents = (value:string) => {
