@@ -48,7 +48,8 @@ if [[ "$(readlink -f "$PACKAGE_DIR")" == "$INSTALL_ROOT" ]]; then
   exit 1
 fi
 
-if systemctl list-unit-files --type=service 2>/dev/null | grep -q "^$SERVICE_NAME"; then
+# Sem pipe: com pipefail, "systemctl | grep -q" podia falhar mesmo com o serviço instalado.
+if [[ -f "$UNIT_PATH" ]]; then
   systemctl stop obra-na-mao-server.service || true
 fi
 
@@ -82,7 +83,9 @@ cp "$INSTALL_ROOT/platform/obra-na-mao-server.service" "$UNIT_PATH"
 chown root:root "$UNIT_PATH"
 chmod 0644 "$UNIT_PATH"
 systemctl daemon-reload
-systemctl enable --now obra-na-mao-server.service
+systemctl enable obra-na-mao-server.service
+# Garante que o processo em execução é o da versão recém-instalada.
+systemctl restart obra-na-mao-server.service
 
 PORT="$(sed -n 's/^OBRA_NA_MAO_SERVER_PORT=//p' "$CONFIG_PATH" | tail -n 1 | tr -d '[:space:]')"
 PORT="${PORT:-4732}"
