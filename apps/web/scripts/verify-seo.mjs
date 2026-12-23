@@ -19,7 +19,8 @@ assert.match(transformed, /<script type="application\/ld\+json">/i);
 assert.match(transformed, /<meta name="viewport"/i);
 assert.doesNotMatch(transformed, /id="sistemas-catalogo"/i, 'home não deve inserir cards do catálogo durante o build');
 assert.doesNotMatch(transformed, /id="dos-videos"|id="servicos"/i, 'home não deve reexibir seções removidas');
-assert.match(transformed, /class="button primary" href="\/sistemas\/"/i, 'home deve apresentar CTA de sistemas prontos');
+assert.match(transformed, /<h1 id="hero-title">[^<]+<\/h1>/i, 'home deve ter um título principal');
+assert.match(transformed, /href="\/sistemas\/obra-na-mao\/"/i, 'home deve levar ao Obra na Mão');
 assert.match(transformed, /href="\/sistemas\/"/i, 'home deve apontar para o catálogo público');
 
 const audit = auditSeoDocument({ html: transformed, expected: { canonical: model.canonical, index: true } });

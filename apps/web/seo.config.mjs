@@ -175,8 +175,8 @@ export const artisysSeoConfig = defineSeoConfig({
     },
     {
       path: '/',
-      title: 'ArtiSys | Sistemas prontos e sob medida para empresas',
-      description: 'Sistemas prontos para obras, barbearias, oficinas e outras rotinas, com mais de 120 vendas no Mercado Livre, e sistemas sob medida para a sua empresa.',
+      title: 'ArtiSys | Sistema para obra, loja, clínica e advocacia',
+      description: 'Escolha o ramo da sua empresa e veja o sistema funcionando: obra, loja com equipe na rua, clínica e advocacia. Mais de 150 sistemas vendidos.',
       schemaType: 'WebPage',
       changeFrequency: 'weekly',
       priority: 1

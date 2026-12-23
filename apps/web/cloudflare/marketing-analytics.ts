@@ -11,7 +11,13 @@ export const HOME_DESTINATIONS = [
   {id:'sistemas',label:'Sistemas'},
   {id:'academy',label:'ArtiSys Academy'},
   {id:'links',label:'Central de links'},
-  {id:'contato',label:'Contato'}
+  {id:'contato',label:'Contato'},
+  {id:'advocacia',label:'Página de advocacia'},
+  {id:'ramo-obra',label:'Escolheu o ramo · Obra e instalações'},
+  {id:'ramo-loja',label:'Escolheu o ramo · Loja com equipe na rua'},
+  {id:'ramo-clinica',label:'Escolheu o ramo · Clínica'},
+  {id:'ramo-advocacia',label:'Escolheu o ramo · Advocacia'},
+  {id:'ramo-outro',label:'Escolheu o ramo · Outro ramo'}
 ] as const;
 const homeDestinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));
 /** Nova Vitrine ArtiSys (/vitrine, Worker artisys-vitrine): origem separada de /links e do catálogo /sistemas/. */

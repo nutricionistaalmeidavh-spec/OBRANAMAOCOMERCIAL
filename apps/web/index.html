@@ -1,117 +1,199 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
-    
-    <meta name="theme-color" content="#0a0716" />
-    <title>ArtiSys | Sistemas reais para empresas</title>
-    <meta
-      name="description"
-      content="Conheça os sistemas prontos da ArtiSys para empresas, obras, comércio, saúde e gestão."
-    />
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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"><link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">  <script defer src="/sistemas/home-analytics.js"></script>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>ArtiSys | Sistema para obra, loja, clínica e advocacia</title>
+  <meta name="description" content="Sistemas para obra, loja com equipe na rua, clínica e advocacia.">
+  <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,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">
+  <link rel="preload" href="/fonts/rethink-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/home.css">
+  <script defer src="/sistemas/home-analytics.js"></script>
   <script defer src="/sistemas/whatsapp-attribution.js"></script>
 </head>
-  <body>
-    <div id="root"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a><header class="header" id="topo"><nav class="nav container" aria-label="Navegação principal"><a class="brand" href="#topo" aria-label="ArtiSys, início"><img src="/artisys-logo.svg" alt="ArtiSys" width="560" height="192"/></a><a class="nav-login" href="./sistema.html#portal" aria-label="Área do cliente: acessar o sistema Obra na Mão" title="Área do cliente: acessar o sistema Obra na Mão"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5V3h10v18H10v-2M3 12h11m-4-4 4 4-4 4"></path></svg><span class="nav-login-desktop">Área do cliente</span><span class="nav-login-mobile">Área do cliente</span></a><button class="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav-links"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></button><div class="nav-links " id="nav-links"><a class="nav-academy" href="/academy" hidden>Academy <span aria-hidden="true">↗</span></a><a href="/sistemas/">Sistemas</a><a href="/guia/">Guia gratuito</a><a href="#contato">Soluções sob medida</a><a href="#prova">Na prática</a><a class="nav-contact" href="#contato">Vamos conversar <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"></path></svg></a></div></nav></header><main id="conteudo"><section class="hero container viral-hero" aria-labelledby="hero-title">
-  <div class="hero-copy viral-hero-copy">
-    <p class="viral-context">Da operação ao código.</p>
-    <h1 id="hero-title">Sistemas prontos.<br><em>Para sua empresa.</em></h1>
-    <p class="lead">Organize a rotina da sua empresa com sistemas prontos para operar e soluções sob medida.</p>
-    <div class="hero-actions">
-      <a class="button primary" href="/sistemas/"><span class="hero-route-copy"><small>Para sua empresa</small><strong>Conhecer sistemas prontos</strong></span> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <a class="button secondary" href="#contato"><span class="hero-route-copy"><small>Projeto personalizado</small><strong>Solicitar solução sob medida</strong></span> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    </div>
-  </div>
-</section>
-<section class="product-highlights container" id="produtos" aria-labelledby="products-title">
-  <div class="product-showcase">
-    <div class="product-heading">
-      <p class="product-indicator">SISTEMAS ARTISYS · PRONTOS PARA USO</p>
-      <h2 id="products-title">Sistemas prontos <span>para sua rotina.</span></h2>
-      <p>Conheça produtos para obras, barbearias, oficinas e outras rotinas de trabalho.</p>
-      <a href="/sistemas/" class="product-all-link">Ver catálogo completo <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    </div>
-    <div class="product-list-panel" aria-label="Sistemas ArtiSys em destaque">
-      <div class="product-list-top">
-        <span class="devkit-workbench-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span>SISTEMAS / ARTISYS</span>
-        <span>CATÁLOGO</span>
-      </div>
-      <div class="product-list-body">
-        <p>Escolha o sistema certo para a sua rotina.</p>
-        <div class="product-list">
-          <a class="product-list-item" href="/sistemas/obra-na-mao/"><span class="product-list-kind">CONSTRUÇÃO</span><span class="product-list-details"><strong>Obra na Mão</strong><small>Organização de obras, equipes, documentos e rotinas de gestão.</small></span><span class="product-list-arrow" aria-hidden="true">↗</span></a>
-          <a class="product-list-item" href="https://lista.mercadolivre.com.br/sistema-barbearia_CustId_104536500" target="_blank" rel="noopener noreferrer"><span class="product-list-kind">BELEZA</span><span class="product-list-details"><strong>Sistema para Barbearia</strong><small>Agenda por barbeiro, comanda, caixa, comissão e estoque.</small></span><span class="product-list-arrow" aria-hidden="true">↗</span></a>
-          <a class="product-list-item" href="/oficina/"><span class="product-list-kind">AUTOMOTIVO</span><span class="product-list-details"><strong>ArtiSys Oficina</strong><small>Ordens de serviço, clientes, veículos, peças e caixa.</small></span><span class="product-list-arrow" aria-hidden="true">↗</span></a>
-        </div>
-        <div class="product-collections" aria-label="Outras categorias de sistemas"><span>Explore por área</span><a href="/sistemas/agro/">Agro <span aria-hidden="true">↗</span></a><a href="/sistemas/negocios/">Negócios <span aria-hidden="true">↗</span></a><a href="/sistemas/saude/">Saúde <span aria-hidden="true">↗</span></a></div>
-      </div>
-    </div>
-  </div>
-</section><section class="proof-journey container" id="prova" aria-labelledby="depoimentos-title">
-  <header class="proof-journey-intro">
-    <p class="proof-kicker">RESULTADOS REAIS</p>
-    <h2 id="depoimentos-title">ArtiSys <span>na prática.</span></h2>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <header class="topo largura" id="topo">
+    <a class="marca" href="#topo" aria-label="ArtiSys, início"><img src="/images/home/logo.webp" alt="" width="38" height="38">ArtiSys</a>
+    <nav aria-label="Navegação principal">
+      <a href="#rua">Ver funcionando</a>
+      <a href="#contato">Contato</a>
+      <a class="nav-login" href="./sistema.html#portal" title="Acessar o sistema Obra na Mão">Área do cliente</a>
+    </nav>
   </header>
-  <div class="proof-evidence" aria-label="Vendas, clientes e sistemas em uso">
-    <div class="proof-evidence-item proof-evidence-sales">
-      <span class="proof-evidence-number" aria-label="Mais de 120">+120</span>
-      <div class="proof-evidence-copy">
-        <strong>Vendas no Mercado Livre</strong>
-        <span>Loja oficial com reputação verde</span>
-      </div>
-    </div>
-    <div class="proof-evidence-item proof-evidence-client">
-      <span class="proof-evidence-monogram" aria-hidden="true">MH</span>
-      <div class="proof-evidence-copy">
-        <strong>MH Hidráulica LTDA</strong>
-        <span>Cliente em Ribeirão Preto, SP</span>
-      </div>
-    </div>
-    <div class="proof-evidence-item proof-evidence-live">
-      <span class="proof-evidence-live-mark" aria-hidden="true"></span>
-      <div class="proof-evidence-copy">
-        <strong>“Muito bom, fácil, rápido e objetivo.”</strong>
-        <span>Cliente do Obra na Mão</span>
-      </div>
-    </div>
-  </div>
-</section>
-<section class="academy-feature container" id="academy" hidden aria-labelledby="academy-feature-title">
-  <div class="academy-feature-copy">
-    <span class="academy-feature-eyebrow"><span class="academy-feature-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span> ARTISYS ACADEMY <span class="academy-feature-eyebrow-separator" aria-hidden="true">/</span> FORMAÇÃO PRÁTICA</span>
-    <h2 id="academy-feature-title">Aprenda a criar com IA.<br><em>Construa seu próximo projeto.</em></h2>
-    <p>Da criação de sistemas à automação de conteúdo: trilhas organizadas em módulos, com projetos reais e caminhos gratuitos e open source.</p>
-    <div class="academy-feature-actions">
-      <a class="academy-feature-link" href="/academy"><span>Explorar a Academy</span><span class="academy-feature-link-arrow" aria-hidden="true">↗</span></a>
-      <span class="academy-feature-status">Última turma encerrada · entre na lista de espera</span>
-    </div>
-  </div>
-  <div class="academy-feature-panel" aria-label="Trilhas em destaque na Artisys Academy">
-    <div class="academy-feature-panel-top"><span class="academy-feature-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>ACADEMY / TRILHAS</span><span>PRÓXIMA TURMA</span></div>
-    <div class="academy-feature-panel-body">
-      <p class="academy-feature-panel-caption">ESCOLHA POR ONDE COMEÇAR</p>
-      <a class="academy-feature-course" href="/academy"><span class="academy-feature-course-index">01</span><span class="academy-feature-course-details"><strong>Automação de Canal com IA</strong><small>Crie um fluxo de produção de conteúdo.</small></span><span class="academy-feature-course-arrow" aria-hidden="true">↗</span></a>
-      <a class="academy-feature-course" href="/academy"><span class="academy-feature-course-index">02</span><span class="academy-feature-course-details"><strong>Desenvolvimento de Sistemas com IA</strong><small>Construa um sistema em etapas.</small></span><span class="academy-feature-course-arrow" aria-hidden="true">↗</span></a>
-      <a class="academy-feature-course" href="/academy"><span class="academy-feature-course-index">03</span><span class="academy-feature-course-details"><strong>Engenharia Reversa com IA</strong><small>Explore técnicas, ferramentas e prática guiada.</small></span><span class="academy-feature-course-arrow" aria-hidden="true">↗</span></a>
-      <div class="academy-feature-panel-footer"><span>Conteúdo por módulos · Prática orientada</span><span aria-hidden="true">✦</span></div>
-    </div>
-  </div>
-</section>
-<section class="contact-section" id="contato"><div class="contact-inner container"><p class="eyebrow">Sua próxima versão começa aqui</p><h2>Seu projeto tem um problema a resolver?<br/><em>Vamos conversar.</em></h2><p>Conte o que você quer melhorar no seu negócio.<br/>Vamos entender juntos qual solução faz sentido.</p><a class="button contact-button" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys%20e%20quero%20conversar%20sobre%20um%20projeto%20para%20minha%20empresa." target="_blank" rel="noreferrer">Conversar sobre meu projeto <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"></path></svg></a><span class="contact-note">Sites · Sistemas · Automações</span></div></section></main><footer class="footer container"><div><a href="#topo" aria-label="ArtiSys, voltar ao início"><img src="/artisys-logo.svg" width="560" height="192" alt="ArtiSys"/></a><p>Software para operações reais e soluções para empresas.</p></div><nav class="footer-links" aria-label="Canais e páginas da ArtiSys">
-  <a class="footer-link-central" href="/links/"><span>Central de links</span><span aria-hidden="true">↗</span></a>
-  <a href="https://www.tiktok.com/@artisysdev" target="_blank" rel="noopener noreferrer">TikTok <span aria-hidden="true">↗</span></a>
-  <a href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pela%20Central%20ArtiSys%20e%20gostaria%20de%20conversar%20sobre%20uma%20solu%C3%A7%C3%A3o." target="_blank" rel="noopener noreferrer">WhatsApp <span aria-hidden="true">↗</span></a>
-  <a href="/academy" hidden>ArtiSys Academy</a>
-  
-  <a href="#topo">Voltar ao topo ↑</a>
-</nav><div class="footer-bottom"><span>© 2026 ArtiSys</span><span>Your System Factory</span></div></footer></div>
-    <noscript>ArtiSys — sistemas, sites e automações. <a href="./sistema.html#portal">Acessar sistema</a> (requer JavaScript).</noscript>
-    <script type="module" src="/src/landing-entry.js"></script>
-  </body>
-</html>
 
+  <main id="conteudo">
+    <section class="largura abertura" aria-labelledby="hero-title">
+      <div class="abertura-texto">
+        <h1 id="hero-title">Qual é o ramo da sua empresa?</h1>
+        <p>A ArtiSys faz o sistema que liga sua empresa de ponta a ponta. Escolha o ramo e veja como fica.</p>
+      </div>
+      <div class="ramos" id="ramos">
+        <div class="abas" role="tablist" aria-label="Ramo da empresa">
+          <button type="button" role="tab" id="aba-obra" data-ramo="obra" aria-controls="painel-obra" aria-selected="true">Obra e instalações</button>
+          <button type="button" role="tab" id="aba-loja" data-ramo="loja" aria-controls="painel-loja" aria-selected="false" tabindex="-1">Loja com equipe na rua</button>
+          <button type="button" role="tab" id="aba-clinica" data-ramo="clinica" aria-controls="painel-clinica" aria-selected="false" tabindex="-1">Clínica</button>
+          <button type="button" role="tab" id="aba-advocacia" data-ramo="advocacia" aria-controls="painel-advocacia" aria-selected="false" tabindex="-1">Advocacia</button>
+          <button type="button" role="tab" id="aba-outro" data-ramo="outro" aria-controls="painel-outro" aria-selected="false" tabindex="-1">Outro ramo</button>
+        </div>
+        <article class="ramo ramo-obra" id="painel-obra" role="tabpanel" aria-labelledby="aba-obra">
+          <div class="ramo-texto">
+            <h2>Saiba o lucro da obra enquanto ela roda</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Diário de obra feito pelo celular, com PDF para o cliente</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Material que entrou, saiu e sobrou em cada obra</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Medição lançada já vai para o contas a receber</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>Obra na Mão</strong><span>R$ 299,90 por ano, sem mensalidade</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-obra" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Obra%20e%20instala%C3%A7%C3%B5es.%20Quero%20saber%20mais%20sobre%3A%20Obra%20na%20M%C3%A3o." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="/sistemas/obra-na-mao/">Ver o sistema</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><img src="/images/home/obra-1440.webp" srcset="/images/home/obra-800.webp 800w, /images/home/obra-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Painel do Obra na Mão com receitas, despesas e resultado das obras" fetchpriority="high"></div>
+        </article>
+        <article class="ramo ramo-loja" id="painel-loja" role="tabpanel" aria-labelledby="aba-loja" hidden>
+          <div class="ramo-texto">
+            <h2>Venda no caixa e acompanhe a equipe no mapa</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Caixa, estoque e ordem de serviço juntos</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Posição da equipe ao vivo durante o expediente</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>O dono aprova desconto e vê o lucro pelo celular</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>PDV, frota e rastreio em um só sistema</strong><span>Para câmeras, informática, elétrica, climatização, solar e frete</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-loja" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Loja%20com%20equipe%20na%20rua.%20Quero%20saber%20mais%20sobre%3A%20PDV%2C%20frota%20e%20rastreio%20em%20um%20s%C3%B3%20sistema." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><img src="/images/home/loja-1440.webp" srcset="/images/home/loja-800.webp 800w, /images/home/loja-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Mapa com quatro pessoas da equipe ao vivo em Ribeirão Preto" loading="lazy"></div>
+        </article>
+        <article class="ramo ramo-clinica" id="painel-clinica" role="tabpanel" aria-labelledby="aba-clinica" hidden>
+          <div class="ramo-texto">
+            <h2>Da agenda ao plano entregue, na mesma tela</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Consulta em etapas, da anamnese à entrega</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Prontuário, exames e documentos em PDF</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>O paciente acompanha o plano pelo celular</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>NutriWay, gestão para nutricionistas</strong><span>Em fase de piloto. Também adaptamos para outras áreas da saúde</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-clinica" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Cl%C3%ADnica.%20Quero%20saber%20mais%20sobre%3A%20NutriWay%2C%20gest%C3%A3o%20para%20nutricionistas." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><img src="/images/home/clinica-1440.webp" srcset="/images/home/clinica-800.webp 800w, /images/home/clinica-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Painel do NutriWay com a agenda do dia e os planos a entregar, dados fictícios" loading="lazy"></div>
+        </article>
+        <article class="ramo ramo-advocacia" id="painel-advocacia" role="tabpanel" aria-labelledby="aba-advocacia" hidden>
+          <div class="ramo-texto">
+            <h2>Prazo, documento e cliente no mesmo lugar</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Aviso do que vence hoje, amanhã e na semana</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Procuração e contrato prontos com o seu modelo</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>O cliente vê o andamento sem precisar ligar</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>Site e sistema para o escritório</strong><span>Montado para a sua rotina, sem mensalidade de sistema</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-advocacia" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Advocacia.%20Quero%20saber%20mais%20sobre%3A%20Site%20e%20sistema%20para%20o%20escrit%C3%B3rio." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="/advocacia/">Ver a página</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><img src="/images/home/advocacia-1440.webp" srcset="/images/home/advocacia-800.webp 800w, /images/home/advocacia-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Site de exemplo de um advogado fictício" loading="lazy"></div>
+        </article>
+        <article class="ramo ramo-outro" id="painel-outro" role="tabpanel" aria-labelledby="aba-outro" hidden>
+          <div class="ramo-texto">
+            <h2>Seu ramo não está aqui? A gente começa pela sua rotina</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Você explica como o trabalho acontece hoje</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>A gente diz se um sistema pronto resolve ou não</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Se não resolver, recebe uma proposta sob medida</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>Projeto sob medida</strong><span>Primeira conversa gratuita e sem compromisso</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-outro" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Outro%20ramo.%20Quero%20saber%20mais%20sobre%3A%20Projeto%20sob%20medida." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+            </div>
+          </div>
+          <div class="ramo-pedidos"><h3>Pedidos que já chegaram até a gente</h3><ul><li>Ponto facial ligado ao sistema da obra</li><li>Frota e manutenção de caminhões</li><li>Prontuário para consultora de amamentação</li><li>Pedido de marmita pelo celular</li></ul></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="largura prova" id="prova" aria-label="Quem já usa">
+      <p><strong>+150</strong><span>sistemas vendidos, com reputação verde no Mercado Livre</span></p>
+      <figure>
+        <blockquote>“O sistema é muito bom mesmo, de fácil entendimento, rápido e objetivo. O suporte está de parabéns, muito atencioso.”</blockquote>
+        <figcaption>Cliente do Obra na Mão</figcaption>
+      </figure>
+    </section>
+
+    <section class="rua" id="rua" aria-labelledby="rua-titulo">
+      <div class="largura">
+        <h2 id="rua-titulo">Uma ordem de serviço, do balcão à porta do cliente</h2>
+        <p class="rua-intro">Caixa, rastreio da equipe e celular do dono no mesmo sistema. Ninguém digita a mesma coisa duas vezes.</p>
+        <div class="telas">
+        <figure class="tela-media">
+          <img src="/images/home/ordem.webp" width="760" height="668" loading="lazy" alt="Lista de ordens de serviço no caixa, com situação, técnico e valor">
+          <figcaption><strong>A loja abre a ordem</strong><span>Orçamento, sinal pago e peças reservadas, direto no caixa.</span></figcaption>
+        </figure>
+        <figure class="tela-media">
+          <img src="/images/home/equipe.webp" width="1135" height="770" loading="lazy" alt="Mapa de Ribeirão Preto com quatro técnicos ao vivo">
+          <figcaption><strong>O dono vê quem está na rua</strong><span>A posição aparece no mapa durante o expediente. Fora dele, nada é gravado.</span></figcaption>
+        </figure>
+        <figure class="tela-menor">
+          <img src="/images/home/tecnico.webp" width="390" height="900" loading="lazy" alt="Atendimento no celular do técnico, com percurso, endereço e lista de conferência">
+          <figcaption><strong>O técnico atende até sem internet</strong><span>Fotos, lista de conferência e assinatura do cliente. Envia quando o sinal volta.</span></figcaption>
+        </figure>
+        <figure class="tela-maior">
+          <img src="/images/home/lucro.webp" width="1376" height="590" loading="lazy" alt="Lucro de cada ordem de serviço, com valor, custo e comissão">
+          <figcaption><strong>O caixa cobra e mostra o lucro</strong><span>Valor cobrado, peças que saíram e comissão do técnico, ordem por ordem.</span></figcaption>
+        </figure>
+        </div>
+        <p class="rua-nota">Telas reais do sistema, com empresas e pessoas fictícias.</p>
+      </div>
+    </section>
+
+    <section class="largura passos" aria-labelledby="passos-titulo">
+      <h2 id="passos-titulo">Você fala com quem desenvolve</h2>
+      <div class="passos-lista">
+        <div><h3>Conte a rotina</h3><p>Como o trabalho acontece hoje, no papel, na planilha ou no WhatsApp.</p></div>
+        <div><h3>Receba a proposta</h3><p>O que o sistema vai fazer e quanto custa, tudo por escrito.</p></div>
+        <div><h3>Use com a sua marca</h3><p>Nome, cores e campos do seu ramo, com ajuda para a equipe começar.</p></div>
+      </div>
+    </section>
+
+    <section class="contato" id="contato" aria-labelledby="contato-titulo">
+      <div class="largura">
+        <div class="contato-texto">
+          <h2 id="contato-titulo">Conte o que está travando</h2>
+          <p>Três respostas e a conversa já abre no WhatsApp com tudo escrito. Não precisa entender de tecnologia.</p>
+          <p class="contato-dados"><strong>(16) 98233-8805</strong><a href="mailto:sistema.artisys@gmail.com">sistema.artisys@gmail.com</a></p>
+        </div>
+        <form id="contato-form">
+          <label>Ramo da empresa
+            <select name="ramo">
+              <option value="obra">Obra e instalações</option>
+              <option value="loja">Loja com equipe na rua</option>
+              <option value="clinica">Clínica</option>
+              <option value="advocacia">Advocacia</option>
+              <option value="outro">Outro ramo</option>
+            </select></label>
+          <label>O que mais toma tempo hoje?
+            <textarea name="problema" rows="3" maxlength="600" placeholder="Ex.: controlo o estoque em três planilhas e nunca bate"></textarea></label>
+          <label>Seu nome e empresa
+            <input name="nome" type="text" maxlength="120" autocomplete="name" placeholder="Ex.: Paula, da Climatiza Sul"></label>
+          <a class="botao azul" id="contato-enviar" data-wa-cta="contato-projeto" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys%20e%20quero%20conversar%20sobre%20um%20sistema%20para%20a%20minha%20empresa." target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="largura rodape">
+    <span>ArtiSys · Ribeirão Preto, SP</span>
+    <nav aria-label="Canais e páginas da ArtiSys">
+      <a href="/links/">Canais oficiais</a>
+      <a href="/sistemas/">Outros sistemas</a>
+      <a href="https://www.tiktok.com/@artisysdev" target="_blank" rel="noopener noreferrer">TikTok</a>
+    </nav>
+  </footer>
+  <script type="module" src="/src/landing-entry.js"></script>
+</body>
+</html>

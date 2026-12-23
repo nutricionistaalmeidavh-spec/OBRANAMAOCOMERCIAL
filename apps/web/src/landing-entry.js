@@ -7,8 +7,7 @@ function openLegacyRoute() {
   return true;
 }
 
-// Keep landing styles and application styles in separate documents.
 window.addEventListener('hashchange', openLegacyRoute);
 if (!openLegacyRoute()) {
-  void import('./artisys-landing');
+  void import('./home');
 }

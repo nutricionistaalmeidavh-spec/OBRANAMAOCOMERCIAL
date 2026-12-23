@@ -1,6 +1,11 @@
 {
   "home": [
     "contato-projeto",
+    "ramo-obra",
+    "ramo-loja",
+    "ramo-clinica",
+    "ramo-advocacia",
+    "ramo-outro",
     "footer-whatsapp",
     "outro-botao"
   ],
