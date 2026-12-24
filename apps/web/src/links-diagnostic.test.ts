@@ -28,13 +28,8 @@ describe('Central ArtiSys /links e Diagnóstico Gratuito atual',()=>{
    expect(socialIndex).toBeGreaterThan(diagnosticIndex);
    const callout=links.split('class="diagnostic-callout"')[1]?.split('</section>')[0]||'';
    expect(callout).not.toContain('<p>');
-   expect(callout).toContain('PARA EMPRESAS');
+   expect(callout).toContain('Quero um sistema feito para a minha empresa');
    expect(callout).toContain('Pedir orçamento no WhatsApp');
-   const motion=read('../public/links/links-motion.js');
-   expect(motion).toContain('reveal(".diagnostic-callout"');
-   expect(motion).toContain('destinationCards.forEach');
-   expect(motion.indexOf('reveal(".diagnostic-callout"')).toBeLessThan(motion.indexOf('destinationCards.forEach'));
-   expect(motion).toContain('prefers-reduced-motion: reduce');
  });
  it('mantém o formulário rápido com UTM sem reescrever o link de WhatsApp da Central',()=>{
    // A Central agora leva o pedido sob medida direto ao WhatsApp: o script que reescreve

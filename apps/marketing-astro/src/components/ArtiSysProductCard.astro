@@ -18,7 +18,7 @@ const external=href.startsWith('https://') && !href.startsWith('https://artisys.
   <div class="as-product-visual">
     {image ?
       <img src={image} alt={imageAlt || 'Captura real do produto '+name} width="1440" height="900" loading="lazy" decoding="async" /> :
-      <div class="as-product-brand" aria-label={name}><span>ARTISYS</span><strong>{name}</strong></div>
+      <div class="as-product-brand" aria-hidden="true">{name}</div>
     }
   </div>
   <div class="as-product-info">
@@ -32,20 +32,16 @@ const external=href.startsWith('https://') && !href.startsWith('https://artisys.
   </div>
 </article>
 <style>
-  .as-product-card{min-width:0;display:flex;flex-direction:column;border:1px solid var(--as-border);border-radius:var(--as-radius-lg);overflow:hidden;background:var(--as-surface);transition:transform .25s var(--as-ease),border-color .25s,box-shadow .25s}
-  .as-product-card:hover{transform:translateY(-3px);border-color:var(--as-purple);box-shadow:var(--as-shadow)}
-  .as-product-visual{height:200px;display:grid;place-items:center;background:radial-gradient(ellipse at 80% 20%,#422169 0%,#120c26 70%);overflow:hidden}
-  .as-product-visual img{width:100%;height:100%;object-fit:contain;object-position:center;background:#100b1e}
-  .as-product-brand{height:100%;width:100%;display:flex;flex-direction:column;gap:14px;justify-content:center;align-items:center;text-align:center;padding:24px;background:linear-gradient(130deg,#0d091c,#2a1847)}
-  .as-product-brand span{color:#caa7ff;font-weight:800;letter-spacing:.23em;font-size:.78rem}
-  .as-product-brand strong{font-size:clamp(1.2rem,2.6vw,1.8rem);font-weight:750;letter-spacing:-.03em}
-  .as-product-info{padding:23px;display:flex;flex:1;flex-direction:column;gap:10px}
-  .as-product-category{font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;color:#d6b4ff;font-weight:800}
-  h3{font-size:1.42rem;letter-spacing:-.03em;margin:0}
-  p{color:var(--as-muted);line-height:1.55;font-size:.9rem;min-height:4.15em;margin:0}
-  .as-product-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:12px}
-  .as-price{font-size:.79rem;color:var(--as-muted)}
+  .as-product-card{min-width:0;display:flex;flex-direction:column;border:2px solid var(--as-border);border-radius:var(--as-radius-lg);overflow:hidden;background:var(--as-surface);transition:border-color .15s}
+  .as-product-card:hover{border-color:var(--as-noite)}
+  .as-product-visual{height:200px;overflow:hidden;background:var(--as-claro)}
+  .as-product-visual img{width:100%;height:100%;display:block;object-fit:cover;object-position:left top}
+  .as-product-brand{height:100%;display:grid;place-items:center;padding:24px;text-align:center;font-size:30px;font-weight:800;letter-spacing:-.028em;color:var(--as-azul)}
+  .as-product-info{padding:22px;display:flex;flex:1;flex-direction:column;gap:8px}
+  .as-product-category{font-size:16px;font-weight:600;color:var(--as-azul)}
+  h3{font-size:26px;font-weight:800;line-height:1.1;letter-spacing:-.02em;margin:0}
+  p{color:var(--as-muted);margin:0}
+  .as-product-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:14px}
+  .as-price{font-size:16px;font-weight:600}
   [hidden]{display:none!important}
-  @media(max-width:500px){.as-product-actions{flex-direction:column;align-items:stretch}.as-product-visual{height:190px}}
-  @media(prefers-reduced-motion:reduce){.as-product-card:hover{transform:none}}
 </style>

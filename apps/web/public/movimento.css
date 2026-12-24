@@ -1,0 +1,70 @@
+/* Movimento das páginas públicas da ArtiSys. Tudo aqui parte do estado final da página:
+   sem JavaScript, ou com "reduzir movimento" ligado no aparelho, nada fica escondido. */
+.mv-p{display:inline-block;clip-path:inset(-.08em -.1em -.16em)}
+.mv-p>span{display:inline-block}
+
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  header .marca{view-transition-name:mv-marca}
+  ::view-transition-group(*){animation-duration:.46s;animation-timing-function:cubic-bezier(.65,0,.3,1)}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+  ::view-transition-old(mv-tela),::view-transition-new(mv-tela){width:100%;height:100%;object-fit:cover;object-position:left top}
+  ::view-transition-old(mv-painel),::view-transition-new(mv-painel){width:100%;height:100%;object-fit:fill}
+  ::view-transition-old(mv-painel){animation-duration:.14s}
+  ::view-transition-group(mv-tela){z-index:2}
+
+  /* Abertura: painel, textos e tela em sequência. A classe só existe no primeiro segundo e meio. */
+  .mv-abre :is(.abertura .ramo,.hero>.hero-grid,.hero>.hero-inner,.hero-painel,.product-hero){animation:mv-painel .7s .06s cubic-bezier(.65,0,.3,1) backwards}
+  .mv-abre .abertura .ramo{animation-delay:.2s}
+  .mv-abre :is(main h1~*,.abas,.ramos-lista>*,.diagnostic-choices,.product-facts,.searchbox){animation:mv-texto .5s .34s cubic-bezier(.2,.8,.2,1) backwards}
+  .mv-abre :is(.ramo-tela>*,.hero-shot,.hero-media,.hero-showcase,.hero-tela,.pdv-featured-picture,.as-hero .as-frame,.product-hero>.prato){animation:mv-tela .85s .3s cubic-bezier(.2,.8,.2,1) backwards}
+  .mv-abre .finance-page .product-hero{animation:none}
+  .mv-veio :is(.abertura .ramo,.ramo-tela>*,.hero-shot,.hero-media,.hero-showcase,.hero-tela,.as-hero .as-frame,.hero>.hero-grid,.hero>.hero-inner,.hero-painel,.product-hero){animation:none}
+}
+@keyframes mv-painel{from{clip-path:inset(0 0 100% 0 round 28px)}to{clip-path:inset(0 0 0 0 round 28px)}}
+@keyframes mv-texto{from{opacity:0;transform:translateY(16px)}}
+@keyframes mv-tela{from{transform:translateY(42%)}}
+
+/* Botão de WhatsApp: afunda no toque e avisa que a conversa está abrindo. */
+.mv-botao{position:relative!important;overflow:hidden!important}
+.mv-aviso{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:inherit;font:700 18px/1.2 var(--fonte,'Rethink Sans','Segoe UI',Arial,sans-serif);letter-spacing:0;text-transform:none;white-space:nowrap;pointer-events:none}
+.mv-aviso svg{flex:none;width:24px;height:24px;fill:none;stroke:#7ee2a8;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Gráfico que se desenha */
+.grafico{margin:0;padding:clamp(14px,2vw,24px);border-radius:18px;background:#eef3fb;color:#0a1734;font-family:var(--fonte)}
+.grafico-numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.2vw,14px);margin:0}
+.grafico-numeros>div{min-width:0;padding:12px clamp(10px,1.4vw,18px) 14px;border-top:4px solid var(--cor);border-radius:12px;background:#fff}
+.grafico-numeros dt{font-size:15px;line-height:1.3;color:#3c4866}
+.grafico-numeros dd{margin:2px 0 0;font-weight:800;font-size:clamp(17px,2vw,28px);line-height:1.2;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grafico-area{margin-top:clamp(8px,1.2vw,14px);padding:14px clamp(12px,1.6vw,20px) 10px;border-radius:12px;background:#fff}
+.grafico-area svg{display:block;width:100%;height:clamp(150px,18vw,230px)}
+.grafico-meses{display:flex;justify-content:space-between;margin:8px 0 0;padding:0;list-style:none;font-size:15px;color:#3c4866}
+.grafico-meses li{margin:0;padding:0}
+.grafico figcaption{margin:12px 0 0;padding:0;font-size:15px;color:#3c4866;text-align:left}
+
+/* Receita, menos despesa, igual a resultado */
+.degraus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:12px;width:100%;height:100%;padding:18px 18px 16px;color:#0a1734;font-family:var(--fonte)}
+.degraus div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0;text-align:center}
+.degraus i{position:relative;flex:1;display:block}
+.degraus i::before{content:'';position:absolute;left:12%;right:12%;top:var(--topo);height:var(--alto);border-radius:8px;background:var(--cor);transform-origin:50% var(--pe)}
+.degraus b{display:block;margin-top:10px;font-weight:800;font-size:clamp(16px,1.5vw,20px);line-height:1.2;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.degraus span{font-size:15px;line-height:1.3;color:#3c4866}
+
+/* Prato que soma os nutrientes */
+.prato{display:flex;flex-direction:column;gap:16px;padding:20px;border-radius:20px;background:#fff;color:#0a1734;font-family:var(--fonte);box-shadow:0 18px 50px rgb(10 23 52/.2)}
+.prato ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.prato li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:10px 14px;border-radius:10px;background:#eaf4ed;font-size:17px;font-weight:700;line-height:1.3}
+.prato li::before{content:none}
+.prato li span{font-weight:500;white-space:nowrap}
+.prato dl{display:grid;gap:10px;margin:0}
+.prato dl>div{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-weight:700;font-size:17px;line-height:1.3}
+.prato dd{margin:0;font-variant-numeric:tabular-nums}
+.prato dl i{grid-column:1/-1;display:block;height:12px;border-radius:9px;background:#c4e0cd;overflow:hidden}
+.prato dl i::before{content:'';display:block;height:100%;border-radius:9px;background:#1f6b41;transform:translateX(calc(var(--v)*100% - 100%));transition:transform .55s cubic-bezier(.2,.8,.2,1)}
+.prato small{font-size:14px;line-height:1.3;color:#3c4866}
+
+/* Holerite saindo da impressora */
+.impressora{position:relative;overflow:hidden}
+.impressora::before{content:'';position:relative;z-index:2;display:block;height:34px;border-radius:12px 12px 0 0;background:#0a1734;box-shadow:inset 0 -7px 0 #050c1d}
+.impressora>a{position:relative;z-index:1;display:block;margin-inline:14px;background:#fff}
+.impressora svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#0257e6;stroke-width:3.4;stroke-linecap:round;pointer-events:none}

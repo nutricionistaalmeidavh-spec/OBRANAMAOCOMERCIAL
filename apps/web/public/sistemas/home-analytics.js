@@ -6,7 +6,8 @@
   const routes=[
     {name:'sistemas',path:'/sistemas'},
     {name:'academy',path:'/academy'},
-    {name:'links',path:'/links'}
+    {name:'links',path:'/links'},
+    {name:'advocacia',path:'/advocacia'}
   ];
   function record(event) {
     const body=JSON.stringify(event);
@@ -23,9 +24,17 @@
     } catch { /* Analytics never interferes with navigation or page content. */ }
   }
   record({type:'view',product:'home'});
+  // Cada ramo conta uma vez por abertura: ir e voltar entre as abas não infla o número.
+  const chosen=new Set();
   document.addEventListener('click',event=>{
     const el=event.target;
     if(!(el instanceof Element))return;
+    const tab=el.closest('[data-ramo]');
+    if(tab) {
+      const ramo=tab.getAttribute('data-ramo');
+      if(!chosen.has(ramo)){chosen.add(ramo);record({type:'site_click',product:'home',destination:'ramo-'+ramo});}
+      return;
+    }
     const anchor=el.closest('a[href]');
     if(!anchor)return;
     let href;

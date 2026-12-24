@@ -159,17 +159,17 @@ try {
     assert.equal(data.nextButton, true, 'shadcn style controls must be accessible');
     assert.equal(data.localBundle, true, 'React island must be delivered by local Vite bundle');
     assert.equal(data.motionScript, true);
-    assert.equal(data.checkoutTitleColor, 'rgb(255, 255, 255)', 'final purchase CTA must be legible on violet');
-    assert.equal(data.headerBackground, 'rgb(13, 10, 29)', 'header must use canonical ArtiSys night');
-    assert.ok(data.heroGradient.includes('rgb(13, 10, 29)'), 'hero must start with ArtiSys night');
-    assert.ok(data.heroGradient.includes('rgb(112, 55, 173)'), 'hero must finish with canonical purple');
-    assert.equal(data.pageBackground, 'rgb(244, 241, 250)', 'page uses brand paper, not white on white');
-    assert.equal(data.waveFill, 'rgb(244, 241, 250)', 'wave matches paper below the hero');
-    assert.equal(data.featureBackground, 'rgb(244, 241, 250)', 'benefits have an off-white section');
+    assert.equal(data.checkoutTitleColor, 'rgb(255, 255, 255)', 'final purchase CTA must be legible on the dark block');
+    assert.equal(data.headerBackground, 'rgb(10, 23, 52)', 'header must use canonical ArtiSys night');
+    assert.ok(data.heroGradient.includes('rgb(10, 23, 52)'), 'hero must start with ArtiSys night');
+    assert.ok(data.heroGradient.includes('rgb(2, 87, 230)'), 'hero must finish with the brand blue');
+    assert.equal(data.pageBackground, 'rgb(230, 239, 255)', 'page uses brand paper, not white on white');
+    assert.equal(data.waveFill, 'rgb(230, 239, 255)', 'wave matches paper below the hero');
+    assert.equal(data.featureBackground, 'rgb(230, 239, 255)', 'benefits have an off-white section');
     assert.equal(data.featureCardBackground, 'rgb(255, 255, 255)', 'benefit cards stand out against paper');
-    assert.equal(data.galleryBackground, 'rgb(13, 10, 29)', 'CRM gallery is a distinct full-width night section');
-    assert.equal(data.galleryCardBackground, 'rgb(33, 22, 47)', 'dark gallery cards are distinct from screenshots');
-    assert.equal(data.detailsBackground, 'rgb(244, 241, 250)', 'detail sections use branded paper');
+    assert.equal(data.galleryBackground, 'rgb(10, 23, 52)', 'CRM gallery is a distinct full-width night section');
+    assert.equal(data.galleryCardBackground, 'rgb(21, 31, 48)', 'dark gallery cards are distinct from screenshots');
+    assert.equal(data.detailsBackground, 'rgb(230, 239, 255)', 'detail sections use branded paper');
     assert.equal(data.detailsAlternateBackground, 'rgb(255, 255, 255)', 'detail sections alternate surfaces');
     for (const [name, value] of Object.entries({
       galleryHeading: data.galleryHeadingContrast,
@@ -219,7 +219,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(250);
   await page.locator('.finance-embla-root').waitFor({ state: 'visible', timeout: 12000 });
-  const activeMotion = await page.locator('.finance-hero-copy h1').evaluate((element) => element.getAnimations().length);
+  const activeMotion = await page.locator('.finance-hero-screenshot').evaluate((element) => element.getAnimations().length);
   assert.ok(activeMotion > 0, 'native motion should animate when allowed');
   const current = page.locator('.finance-embla-count');
   const before = await current.textContent();

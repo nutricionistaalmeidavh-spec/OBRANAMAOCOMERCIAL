@@ -1,18 +1,18 @@
 ---
 import MarketingLayout from '../layouts/MarketingLayout.astro';
 import ArtiSysHero from '../components/ArtiSysHero.astro';
-import ArtiSysBento from '../components/ArtiSysBento.astro';
 import ArtiSysProductGrid from '../components/ArtiSysProductGrid.astro';
 import ArtiSysScreenshotGallery from '../components/ArtiSysScreenshotGallery.astro';
 import ArtiSysCTA from '../components/ArtiSysCTA.astro';
 import { listPrimaryLandingProducts, loadCanonicalCatalog, canonicalLandingUrl } from '../data/catalog.mjs';
 
-const mainProducts = listPrimaryLandingProducts();
+// O Obra na Mão abre a lista; os demais seguem a ordem do catálogo.
+const mainProducts = [...listPrimaryLandingProducts()].sort((a, b) => Number(b.slug === 'obra-na-mao') - Number(a.slug === 'obra-na-mao'));
 const extraProducts = loadCanonicalCatalog().products
   .filter(product => product.slug === 'consultora-amamentacao')
   .map(product => ({...product,href:canonicalLandingUrl(product)}));
 const products = [...mainProducts, ...extraProducts];
-const heroMedia = mainProducts.find(product => product.slug === 'wppprospector')?.media?.hero;
+const heroMedia = mainProducts[0]?.media?.cover;
 const itemList = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
@@ -37,9 +37,8 @@ const itemList = {
   preview={false}>
   <script slot="seo" type="application/ld+json" set:html={JSON.stringify(itemList)} />
   <ArtiSysHero
-    eyebrow="Softwares ArtiSys · Vitrine oficial"
-    title="O sistema certo para quem faz acontecer."
-    description="Conheça nossos softwares em telas reais. Explore por área, compare funcionalidades e encontre a solução para sua operação."
+    title="Sistemas prontos para usar na sua empresa"
+    description="Veja as telas, compare o que cada um faz e escolha pelo seu ramo."
     primaryLabel="Explorar sistemas"
     primaryHref="#catalogo"
     secondaryLabel="Ver telas reais"
@@ -47,14 +46,13 @@ const itemList = {
     screenshotSrc={heroMedia?.src}
     screenshotAlt={heroMedia?.alt}
   />
-  <ArtiSysProductGrid products={products} title="Encontre a solução ideal." description="Cada produto possui sua própria apresentação, funcionalidades e condições comerciais. Escolha por segmento ou encontre pelo nome." />
+  <ArtiSysProductGrid products={products} title="Escolha pelo ramo" description="Cada sistema tem uma página com telas, funções e forma de compra." />
   <ArtiSysScreenshotGallery products={mainProducts} />
-  <ArtiSysBento title="Experiência clara. Sistemas reais." />
   <ArtiSysCTA
-    title="Precisa de uma solução para sua rotina?"
-    description="Conheça os produtos e converse com a ArtiSys sobre o que sua empresa precisa. Sem cadastro obrigatório para explorar o catálogo."
+    title="Nenhum resolve o seu caso?"
+    description="Conte como o trabalho acontece hoje. A gente diz se dá para adaptar um deles ou se vale fazer sob medida."
     href="/#contato"
-    label="Conversar sobre meu projeto"
+    label="Contar minha rotina"
   />
   <script>
     import '../scripts/marketing-interactions.ts';

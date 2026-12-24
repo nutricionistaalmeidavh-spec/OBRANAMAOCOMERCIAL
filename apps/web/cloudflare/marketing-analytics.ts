@@ -11,7 +11,13 @@ export const HOME_DESTINATIONS = [
   {id:'sistemas',label:'Sistemas'},
   {id:'academy',label:'ArtiSys Academy'},
   {id:'links',label:'Central de links'},
-  {id:'contato',label:'Contato'}
+  {id:'contato',label:'Contato'},
+  {id:'advocacia',label:'Página de advocacia'},
+  {id:'ramo-obra',label:'Escolheu o ramo · Obra e instalações'},
+  {id:'ramo-loja',label:'Escolheu o ramo · Loja com equipe na rua'},
+  {id:'ramo-clinica',label:'Escolheu o ramo · Clínica'},
+  {id:'ramo-advocacia',label:'Escolheu o ramo · Advocacia'},
+  {id:'ramo-outro',label:'Escolheu o ramo · Outro ramo'}
 ] as const;
 const homeDestinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));
 /** Nova Vitrine ArtiSys (/vitrine, Worker artisys-vitrine): origem separada de /links e do catálogo /sistemas/. */
@@ -19,7 +25,11 @@ export const VITRINE_DESTINATIONS = [
   {id:'whatsapp',label:'WhatsApp'},
   {id:'produto-artisys',label:'Produto ArtiSys (compra)'},
   {id:'github',label:'GitHub (sistema gratuito)'},
-  {id:'segmento-advocacia',label:'Soluções por segmento · Advocacia'}
+  {id:'segmento-advocacia',label:'Soluções por segmento · Advocacia'},
+  {id:'segmento-obra',label:'Soluções por segmento · Obra e instalações'},
+  {id:'segmento-loja',label:'Soluções por segmento · Loja com equipe na rua'},
+  {id:'segmento-clinica',label:'Soluções por segmento · Clínica'},
+  {id:'segmento-outro',label:'Soluções por segmento · Outro ramo'}
 ] as const;
 const vitrineDestinations=new Set<string>(VITRINE_DESTINATIONS.map(x=>x.id));
 /** Landing de serviços para advocacia (/advocacia/): origem própria, cliques por serviço. */
