@@ -48,12 +48,13 @@ try{
     await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>{});
     const altura=await page.evaluate(()=>document.documentElement.scrollHeight);
     for(let y=0;y<altura;y+=600){await page.evaluate(v=>scrollTo(0,v),y);await page.waitForTimeout(40)}
-    for(const foto of await page.locator('img').all())if(await foto.evaluate(i=>i.offsetParent&&!i.complete).catch(()=>false))await foto.scrollIntoViewIfNeeded().catch(()=>{});
     await page.evaluate(()=>scrollTo(0,0));
     const m=await page.evaluate(async()=>{
       await document.fonts.ready;
       const telas=[...document.images].filter(i=>i.offsetParent&&i.getBoundingClientRect().left<innerWidth);
-      await Promise.race([Promise.all(telas.map(i=>i.decode().catch(()=>{}))),new Promise(ok=>setTimeout(ok,4000))]);
+      // Em máquina lenta a rolagem passa antes de o navegador pedir a foto sob demanda; aqui todas são pedidas de fato.
+      for(const i of telas)i.loading='eager';
+      await Promise.race([Promise.all(telas.map(i=>i.decode().catch(()=>{}))),new Promise(ok=>setTimeout(ok,15000))]);
       return {sobra:document.documentElement.scrollWidth-document.documentElement.clientWidth,
         vazias:telas.filter(i=>!i.naturalWidth).map(i=>i.src),
         // Altura presa no atributo da imagem deixa uma faixa vazia em volta da tela.
