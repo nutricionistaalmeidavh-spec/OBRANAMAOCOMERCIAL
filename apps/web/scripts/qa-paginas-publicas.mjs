@@ -44,8 +44,11 @@ try{
     page.on('pageerror',e=>erros.push(e.message));
     page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)erros.push(r.status()+' '+r.url())});
     await page.goto(base+url,{waitUntil:'load'});
+    // Os anúncios vêm do Mercado Livre depois do load; sem esperar, a foto deles entra após a rolagem e nunca é pedida.
+    await page.waitForLoadState('networkidle',{timeout:15000}).catch(()=>{});
     const altura=await page.evaluate(()=>document.documentElement.scrollHeight);
     for(let y=0;y<altura;y+=600){await page.evaluate(v=>scrollTo(0,v),y);await page.waitForTimeout(40)}
+    for(const foto of await page.locator('img').all())if(await foto.evaluate(i=>i.offsetParent&&!i.complete).catch(()=>false))await foto.scrollIntoViewIfNeeded().catch(()=>{});
     await page.evaluate(()=>scrollTo(0,0));
     const m=await page.evaluate(async()=>{
       await document.fonts.ready;
