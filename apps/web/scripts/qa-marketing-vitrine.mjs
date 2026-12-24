@@ -144,7 +144,7 @@ try {
     assert.ok(telemetry.slice(beforeViews).some(event => event.type === 'view' && event.product === 'catalog'),
       'anonymous catalog page view not registered at '+width);
 
-    assert.match(await page.title(),/Sistemas ArtiSys/);
+    assert.match(await page.title(),/Outros sistemas ArtiSys/);
     assert.equal(await page.locator('[data-catalog-item]').count(),expected, 'missing static cards at '+width);
     const h1 = await page.locator('h1').innerText();
     assert.ok(h1.length>=15);
