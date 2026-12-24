@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { COMPRA_PELO_WHATSAPP } from './landings/compra.mjs';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -181,7 +182,9 @@ try {
     assert.ok(data.backLinkHeight >= 44, 'back link tap target below 44px');
     assert.ok(data.galleryLinkHeight >= 44, 'gallery link tap target below 44px');
     assert.equal(data.ctaLinks.length, 2, 'preserve 2 canonical checkout links');
-    assert.ok(data.ctaLinks.every((link) => link === 'https://pagamentos-artisys-central.nutricionistaalmeidavh.workers.dev/comprar?oferta=artisys-sistema-financeiro'));
+    assert.ok(data.ctaLinks.every((link) => COMPRA_PELO_WHATSAPP
+      ? link.startsWith('https://wa.me/5516982338805?') && new URL(link).searchParams.get('text').includes('quero comprar o ArtiSys Finance')
+      : link === 'https://pagamentos-artisys-central.nutricionistaalmeidavh.workers.dev/comprar?oferta=artisys-sistema-financeiro'), 'purchase links follow landings/compra.mjs');
     assert.match(data.crmCopy, /A venda avança/);
     assert.ok(data.documentWidth <= data.viewport + 2, width + 'px horizontal overflow: ' + data.documentWidth);
     if (width >= 768) assert.ok(data.h1Lines < 3.4, 'hero text must fit 2-3 lines');

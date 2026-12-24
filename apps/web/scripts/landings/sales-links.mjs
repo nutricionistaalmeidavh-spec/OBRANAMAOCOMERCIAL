@@ -1,3 +1,5 @@
+import { compraNoWhatsapp } from './compra.mjs';
+
 // Caminhos de compra e dúvida das páginas de produto. O checkout do site continua sendo o botão principal.
 // Só anúncios confirmados no catálogo conectado; sem anúncio confirmado, a venda vai para o WhatsApp.
 const LISTINGS = Object.freeze({
@@ -17,7 +19,9 @@ export function renderSalesLinks(product, position, { button, text }) {
   const market = listing
     ? `<a class="${button}" href="${listing}" target="_blank" rel="noopener noreferrer">Comprar no Mercado Livre</a>`
     : '';
-  const label = listing ? 'Tirar dúvida no WhatsApp' : 'Comprar ou tirar dúvida no WhatsApp';
+  // Com a compra já no WhatsApp, este botão fica só para dúvida: dois "comprar" iguais confundem.
+  const soDuvida = Boolean(listing) || compraNoWhatsapp(product);
+  const label = soDuvida ? 'Tirar dúvida no WhatsApp' : 'Comprar ou tirar dúvida no WhatsApp';
   return market
-    + `<a class="${text}" data-wa-cta="duvida-${position}" href="${whatsappHref(product.name, Boolean(listing))}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    + `<a class="${text}" data-wa-cta="duvida-${position}" href="${whatsappHref(product.name, soDuvida)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 }

@@ -4,6 +4,8 @@ import ctas from '../public/sistemas/whatsapp-ctas.json';
 import { validWhatsappEvent } from '../cloudflare/whatsapp-attribution';
 // @ts-expect-error módulo de build em JS puro
 import { generateCatalogPages } from '../scripts/generate-product-pages.mjs';
+// @ts-expect-error módulo de build em JS puro
+import { COMPRA_PELO_WHATSAPP } from '../scripts/landings/compra.mjs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const listed = ['pdv-artisys', 'artisys-finance', 'nutridesk'];
@@ -22,6 +24,21 @@ describe('Páginas de produto: compra e dúvida em todas', () => {
     }
     const channel = listed.includes(slug) ? 'mercadolivre.com.br' : 'wa.me/';
     expect(page.indexOf('data-product-cta')).toBeLessThan(page.indexOf(channel));
+  });
+
+  it.each(['pdv-artisys', 'pdv-nexus', 'obra-na-mao', 'artisys-finance'])('%s vende pelo WhatsApp enquanto o checkout está pausado', (slug) => {
+    const page = read(`../public/sistemas/${slug}/index.html`);
+    expect(COMPRA_PELO_WHATSAPP).toBe(true);
+    expect(page).not.toMatch(/<a [^>]*href="[^"]*comprar\?oferta=/);
+    for (const cta of ['comprar-topo', 'comprar-final']) {
+      expect(page).toContain(`data-wa-cta="${cta}"`);
+      expect(validWhatsappEvent(slug, cta)).toBe(true);
+    }
+    expect(page.match(/>Comprar pelo WhatsApp<\/a>/g)).toHaveLength(2);
+  });
+
+  it('a coleção Negócios também não leva ao checkout pausado', () => {
+    expect(read('../public/sistemas/negocios/index.html')).not.toContain('comprar?oferta=');
   });
 
   it.each(['../public/oficina', '../public/wppprospector', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
