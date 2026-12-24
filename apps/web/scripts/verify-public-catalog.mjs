@@ -8,10 +8,10 @@ const html = readCatalog('index.html');
 const css = readCatalog('catalog.css');
 const js = readCatalog('catalog.js');
 const detailCss = readCatalog('product-page.css');
-assert.match(detailCss, /--bg:#0d0a1d/, 'product page uses the unified ArtiSys dark shell');
-assert.match(detailCss, /--paper:#f4f1fa/, 'product page includes a light reading surface');
-assert.match(detailCss, /--accent:#7037ad/, 'primary buttons use the ArtiSys violet palette');
-assert.match(detailCss, /font-family:"Outfit"/, 'unified typography');
+assert.match(detailCss, /--bg:#0a1734/, 'Financeiro keeps the dark shell in the brand navy');
+assert.match(detailCss, /--paper:#e6efff/, 'product page includes a light reading surface');
+assert.match(detailCss, /--accent:#0257e6/, 'primary buttons use the ArtiSys blue');
+assert.match(detailCss, /font-family:"Rethink Sans"/, 'unified typography');
 assert.match(detailCss, /\.product-facts\{[\s\S]*?grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, 'compact facts grid');
 assert.match(detailCss, /@media\(max-width:560px\)/, 'mobile layout is explicitly supported');
 assert.match(detailCss, /:focus-visible/, 'keyboard focus must remain visible');
@@ -234,13 +234,13 @@ for (const product of catalog.products) {
     }
 
     if (!['obra-na-mao', 'pospdv'].includes(product.slug)) {
-    assert.match(page, /<meta name="theme-color" content="#0d0a1d">/, 'shared theme-color');
+    assert.match(page, product.slug === 'artisys-finance' ? /<meta name="theme-color" content="#0a1734">/ : /<meta name="theme-color" content="#ffffff">/, 'theme-color follows the page shell');
     assert.match(page, /<link rel="stylesheet" href="\.\.\/product-page\.css">/, 'common generated stylesheet');
-    assert.match(page, /family=Outfit/, 'brand typography');
+    assert.match(page, /href="\/marca\.css"/, 'brand typography');
     assert.match(page, /<div class="product-details">/, 'readable light content wrapper');
     assert.match(page, /<aside class="product-facts" aria-label="Resumo comercial">/, 'facts remain accessible');
     assert.match(page, /<a class="back-link" href="\/sistemas\/">Todos os sistemas<\/a>/, 'catalogue back-link preserved');
-    assert.match(page, /<a class="brand" href="\/" aria-label="ArtiSys, página inicial">/, 'home link preserved');
+    assert.match(page, /<a class="brand(?: marca)?" href="\/" aria-label="ArtiSys, página inicial">/, 'home link preserved');
     assert.ok(page.includes(`<strong>${product.priceLabel}</strong>`), 'commercial price unchanged');
     }
     assert.equal((page.match(/data-product-cta/g) || []).length, 2, 'both original CTA locations remain');

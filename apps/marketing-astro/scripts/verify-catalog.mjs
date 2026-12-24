@@ -13,6 +13,6 @@ for(const p of products) {
   }
 }
 const tokens=readFileSync(new URL('../src/styles/tokens.css',import.meta.url),'utf8');
-for(const hex of ['#080613','#17102b','#8643ef','#aa62ff']) assert.ok(tokens.includes(hex));
+for(const hex of ['#0a1734','#0257e6','#e6efff']) assert.ok(tokens.includes(hex));
 assert.ok(tokens.includes('prefers-reduced-motion'));
 console.log('Marketing P0/P1 contract verified for '+products.length+' landing destinations');

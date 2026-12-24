@@ -1,5 +1,4 @@
 ---
-// Kit components are imported individually: no Google Fonts or remote global CSS.
 import '../styles/tokens.css';
 interface Props {
   title: string;
@@ -14,10 +13,12 @@ const { title, description, canonical='https://artisys.dev/sistemas/', preview=t
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#080613" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content={description} />
     <meta name="robots" content={preview ? 'noindex,nofollow' : 'index,follow'} />
     <link rel="canonical" href={canonical} />
+    <link rel="preload" href="/fonts/rethink-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/marca.css" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="ArtiSys" />
     <meta property="og:title" content={title} />
@@ -33,30 +34,27 @@ const { title, description, canonical='https://artisys.dev/sistemas/', preview=t
     <a class="as-skip" href="#conteudo">Pular para o conteúdo</a>
     <header class="as-header">
       <div class="as-container as-header-inner">
-        <a class="as-brand" href="/" aria-label="ArtiSys, início">
-          <img src="/artisys-logo.svg" width="130" height="44" alt="ArtiSys" />
-        </a>
+        <a class="marca" href="/" aria-label="ArtiSys, início"><img src="/images/home/logo.webp" width="38" height="38" alt="" />ArtiSys</a>
         <nav aria-label="Navegação comercial">
-          <a href="#catalogo">Sistemas</a>
           <a href="#telas-reais">Telas reais</a>
-          <a href="/links/">Links</a>
+          <a href="/#contato">Contato</a>
+          <a href="/sistema.html#portal">Área do cliente</a>
         </nav>
       </div>
     </header>
     <main id="conteudo"><slot /></main>
-    <footer class="as-footer"><div class="as-container"><span>© 2026 ArtiSys · Sistemas reais para operações reais</span><a href="/">Página inicial</a></div></footer>
+    <footer class="as-footer"><div class="as-container"><span>ArtiSys · Ribeirão Preto, SP</span><span><a href="/">Página inicial</a><a href="/links/">Canais oficiais</a></span></div></footer>
   </body>
 </html>
 <style>
-  .as-skip{position:absolute;left:16px;top:-90px;background:white;color:#17102b;padding:12px;border-radius:10px;z-index:100}
+  .as-skip{position:absolute;left:16px;top:-90px;background:var(--as-noite);color:#fff;padding:12px 18px;border-radius:10px;z-index:100}
   .as-skip:focus{top:12px}
-  .as-header{position:relative;z-index:20;border-bottom:1px solid var(--as-border);background:rgba(8,6,19,.96)}
-  .as-header-inner{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px}
-  .as-brand{display:inline-flex;align-items:center}
-  .as-brand img{object-fit:contain;display:block;width:130px;height:auto}
-  nav{display:flex;gap:24px;align-items:center;font-size:.9rem;color:var(--as-muted)}
-  nav a:hover{color:var(--as-text)}
-  .as-footer{border-top:1px solid var(--as-border);padding:30px 0;color:var(--as-muted);font-size:.86rem}
-  .as-footer>div{display:flex;justify-content:space-between;gap:14px}
-  @media(max-width:550px){nav{gap:12px;font-size:.76rem}.as-header-inner{min-height:66px}.as-brand img{width:98px}.as-footer>div{flex-direction:column}}
+  .as-header-inner{padding-block:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 28px}
+  nav{display:flex;flex-wrap:wrap;gap:0 clamp(14px,1.7vw,24px);font-size:clamp(15px,1.2vw,17px);font-weight:500}
+  nav a{padding:10px 0}
+  nav a:hover{text-decoration:underline;text-underline-offset:5px}
+  .as-footer{padding:32px 0 40px;color:var(--as-muted);font-size:16px}
+  .as-footer>div,.as-footer span{display:flex;flex-wrap:wrap;gap:8px 22px}
+  .as-footer>div{justify-content:space-between}
+  .as-footer a{padding:6px 0;text-decoration:underline}
 </style>

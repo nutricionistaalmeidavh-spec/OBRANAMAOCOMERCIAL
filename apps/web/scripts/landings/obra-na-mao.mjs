@@ -31,20 +31,18 @@ export function renderObraNaMaoPage(product, { headTags }) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0f1b2d">
+  <meta name="theme-color" content="#ffffff">
   ${headTags}
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/artisys-favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/artisys-apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/marca.css">
   <link rel="stylesheet" href="${MEDIA}/obra-na-mao.css">
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
   <header class="topbar">
     <div class="wrap topbar-inner">
-      <a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys" width="120" height="32"></a>
+      <a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a>
       <nav class="topnav" aria-label="Seções">
         <a href="#recursos">Recursos</a><a href="#telas">Telas</a><a href="#preco">Preço</a><a href="#duvidas">Dúvidas</a>
       </nav>

@@ -1,0 +1,5 @@
+/* Marca ArtiSys: fonte, cores e logotipo das páginas públicas que saem da inicial. */
+@font-face{font-family:'Rethink Sans';src:url('/fonts/rethink-sans-latin.woff2') format('woff2');font-weight:400 800;font-display:swap}
+:root{--tinta:#0a1734;--azul:#0257e6;--azul-escuro:#0146ba;--apoio:#3c4866;--noite:#0a1734;--noite-cartao:#16264d;--noite-texto:#c9d4ee;--claro:#e6efff;--linha:#c5d2e8;--fonte:'Rethink Sans','Segoe UI',Arial,sans-serif}
+.marca{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--tinta);font:800 24px/1 var(--fonte);letter-spacing:-.02em;text-decoration:none}
+.marca img{display:block;width:38px;height:38px;border-radius:10px}

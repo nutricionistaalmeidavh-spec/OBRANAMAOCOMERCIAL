@@ -6,10 +6,11 @@ const css = readFileSync(new URL('../public/sistemas/catalog.css', import.meta.u
 const script = readFileSync(new URL('../public/sistemas/catalog.js', import.meta.url), 'utf8');
 
 describe('ArtiSys systems catalog — editorial design parity', () => {
-  it('uses landing and DevKits palette, font, breadcrumbs and accessible navigation', () => {
-    expect(html).toContain('fonts.googleapis.com/css2?family=Outfit');
-    expect(css).toContain('--bg:#080613');
-    expect(css).toContain('--purple:#aa62ff');
+  it('uses the homepage palette, breadcrumbs and accessible navigation', () => {
+    expect(html).toContain('href="/marca.css"');
+    expect(css).toContain('--azul:#0257e6');
+    expect(css).toContain('--text:#0a1734');
+    expect(css).not.toMatch(/#aa62ff|#080613/);
     expect(html).not.toContain('class="catalog-showcase"');
     expect(css).toContain('.collections-hub{');
     expect(html).toContain('class="breadcrumbs"');

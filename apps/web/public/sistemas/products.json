@@ -250,6 +250,12 @@
     },
     {
       "slug": "obra-na-mao",
+      "media": {
+        "cover": {
+          "src": "/sistemas/obra-na-mao-media/painel.webp",
+          "alt": "Painel do Obra na Mão com receitas, despesas, resultado e status das obras"
+        }
+      },
       "name": "Obra na Mão",
       "category": "Construção",
       "type": "desktop",

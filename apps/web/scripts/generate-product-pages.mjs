@@ -134,7 +134,7 @@ function renderFinanceHero(product, access, status) {
         </figure>
       </div>
     </div>
-    <svg class="finance-wave" viewBox="0 0 1440 165" preserveAspectRatio="none" focusable="false" aria-hidden="true"><path fill="#f4f1fa" d="M0,48 C190,20 325,28 476,82 C615,130 726,160 853,148 C1005,132 1093,70 1226,60 C1318,52 1383,68 1440,77 L1440,165 L0,165 Z"></path></svg>
+    <svg class="finance-wave" viewBox="0 0 1440 165" preserveAspectRatio="none" focusable="false" aria-hidden="true"><path fill="#e6efff" d="M0,48 C190,20 325,28 476,82 C615,130 726,160 853,148 C1005,132 1093,70 1226,60 C1318,52 1383,68 1440,77 L1440,165 L0,165 Z"></path></svg>
   </section>
   <aside class="product-facts" aria-label="Resumo comercial">
     <div><span>Produto</span><strong>Financeiro + CRM integrado</strong></div>
@@ -178,13 +178,11 @@ function renderProductPage(product) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0d0a1d">
+  <meta name="theme-color" content="${product.slug === 'artisys-finance' ? '#0a1734' : '#ffffff'}">
   ${renderHeadTags(seo)}
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/artisys-favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/artisys-apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/marca.css">
   <link rel="stylesheet" href="../product-page.css">
   ${product.slug === 'pdv-artisys' ? '<link rel="stylesheet" href="../pdv-artisys-gallery.css">' : ''}
   ${product.slug === 'artisys-finance' ? '<link rel="stylesheet" href="../artisys-finance-gallery.css">' : ''}
@@ -196,7 +194,7 @@ function renderProductPage(product) {
 <body${product.slug === 'artisys-finance' ? ' class="finance-page"' : ''}>
   <!-- artisys-generated:product -->
   <a class="skip-link" href="#product-title">Ir para o produto</a>
-  ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><a class="back-link" href="/sistemas/">Todos os sistemas</a></header>'}
+  ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
     ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ''}" aria-labelledby="product-title">
       <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a>${sales('topo')}${access}</div></div>
@@ -242,15 +240,16 @@ function renderCollectionPage(collection, products) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#07111f">
+  <meta name="theme-color" content="#ffffff">
   ${renderHeadTags(seo)}
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/artisys-favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/artisys-apple-touch-icon.png">
+  <link rel="stylesheet" href="/marca.css">
   <link rel="stylesheet" href="../catalog.css">
 </head>
 <body>
   <!-- artisys-generated:collection -->
-  <header class="catalog-header"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><a class="header-link" href="/sistemas/">Todos os sistemas</a></header>
+  <header class="catalog-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="header-link" href="/sistemas/">Todos os sistemas</a></header>
   <main>
     <section class="catalog-hero" aria-labelledby="collection-title"><p class="eyebrow">${escapeHtml(segmentLabel)} · Coleção ArtiSys</p><h1 id="collection-title">${escapeHtml(collection.name)}</h1><p class="hero-copy">${escapeHtml(collection.summary)}</p>${products.length ? `<div class="hero-stats"><div><strong>${products.length}</strong><span>sistemas nesta coleção</span></div><div><strong>1</strong><span>página para comparar o portfólio</span></div><div><strong>${escapeHtml(segmentLabel)}</strong><span>segmento especializado</span></div></div>` : ''}</section>
     <section class="catalog-section" aria-labelledby="collection-products-title"><div class="section-heading"><div><p class="eyebrow">Portfólio</p><h2 id="collection-products-title">Soluções para diferentes rotinas de ${escapeHtml(segmentLabel.toLowerCase())}</h2></div><p class="result-count">Portfólio ArtiSys + aprovados no Mercado Livre</p></div><div class="catalog-grid">${products.map(renderCollectionCard).join('')}</div>${products.length ? '' : '<p class="catalog-empty">Não há sistemas desta área publicados para venda direta no momento.</p>'}<div id="marketplace-collection-extra" data-collection="${escapeHtml(collection.slug)}" class="catalog-grid marketplace-extra" hidden></div></section>

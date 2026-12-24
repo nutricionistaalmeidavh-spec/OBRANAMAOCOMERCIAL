@@ -11,8 +11,8 @@ const screens=products.flatMap(product=>(product.media?.gallery || []).map(media
 <section class="as-gallery" id="telas-reais" aria-labelledby="as-gallery-title">
   <div class="as-container">
     <div class="as-gallery-head" data-as-reveal>
-      <div><p class="as-eyebrow">Por dentro do sistema</p><h2 id="as-gallery-title" class="as-section-title">Veja os sistemas em ação.</h2>
-      <p class="as-section-description">Capturas reais utilizadas nas demonstrações dos produtos, com dados de exemplo. Arraste para conhecer as funcionalidades.</p></div>
+      <div><h2 id="as-gallery-title" class="as-section-title">Veja os sistemas em ação.</h2>
+      <p class="as-section-description">Telas reais, com dados de exemplo. Arraste para ver as próximas.</p></div>
       <div class="as-gallery-controls" data-embla-controls>
         <button type="button" data-embla-prev aria-label="Imagem anterior">←</button>
         <span data-embla-progress aria-live="polite">1 de {screens.length}</span>
@@ -25,11 +25,10 @@ const screens=products.flatMap(product=>(product.media?.gallery || []).map(media
           {screens.map((screen,index)=>
             <article class="as-embla-slide" role="group" aria-roledescription="slide" aria-label={String(index+1)+' de '+String(screens.length)}>
               <figure class="as-gallery-figure">
-                <div class="as-gallery-topbar" aria-hidden="true"><span></span><span></span><span></span></div>
                 <img src={screen.src} alt={screen.alt} width="1440" height="900" loading="lazy" decoding="async"/>
                 <figcaption>
                   <div><strong>{screen.productName}</strong><span>{screen.caption || 'Captura real'}</span></div>
-                  <a href={screen.href}>Conhecer sistema <span aria-hidden="true">↗</span></a>
+                  <a href={screen.href}>Conhecer sistema</a>
                 </figcaption>
               </figure>
             </article>
@@ -40,27 +39,25 @@ const screens=products.flatMap(product=>(product.media?.gallery || []).map(media
   </div>
 </section>}
 <style>
-  .as-gallery{padding:70px 0 100px;border-top:1px solid var(--as-border);border-bottom:1px solid var(--as-border);background:linear-gradient(180deg,#100a21 0%,#0b0719 100%)}
-  .as-gallery-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:27px}
-  .as-gallery-head>.as-gallery-controls{flex:none}
-  .as-gallery-controls{display:flex;align-items:center;gap:13px;color:var(--as-muted)}
-  .as-gallery-controls button{width:44px;height:44px;border-radius:50%;border:1px solid var(--as-border-strong);color:var(--as-text);background:#241636;cursor:pointer;font-size:1.2rem}
-  .as-gallery-controls button:not(:disabled):hover{background:#51307c}
+  .as-gallery{padding:clamp(52px,6.4vw,92px) 0;background:var(--as-noite);color:#fff}
+  .as-gallery :global(.as-section-description){color:#c9d4ee}
+  .as-gallery :focus-visible{outline-color:#fff}
+  .as-gallery-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:24px;margin-bottom:28px}
+  .as-gallery-controls{flex:none;display:flex;align-items:center;gap:13px;color:#c9d4ee}
+  .as-gallery-controls button{width:48px;height:48px;border-radius:14px;border:2px solid #fff;color:#fff;background:transparent;cursor:pointer;font-size:20px}
+  .as-gallery-controls button:not(:disabled):hover{background:#fff;color:var(--as-noite)}
   .as-gallery-controls button:disabled{opacity:.4;cursor:not-allowed}
-  .as-gallery-controls span{font-size:.81rem;min-width:58px;text-align:center}
+  .as-gallery-controls span{font-size:16px;min-width:64px;text-align:center}
   .as-embla{min-width:0;overflow:hidden}
-  .as-embla-viewport{overflow:hidden;outline-offset:4px}
-  .as-embla-container{display:flex;gap:18px;touch-action:pan-y pinch-zoom}
+  .as-embla-viewport{overflow:hidden}
+  .as-embla-container{display:flex;gap:16px;touch-action:pan-y pinch-zoom}
   .as-embla-slide{flex:0 0 min(74%,830px);min-width:0}
-  .as-gallery-figure{margin:0;border-radius:var(--as-radius-lg);border:1px solid var(--as-border-strong);background:var(--as-surface);overflow:hidden}
-  .as-gallery-topbar{height:32px;background:#1d1232;display:flex;align-items:center;gap:6px;padding:0 12px}
-  .as-gallery-topbar span{width:7px;height:7px;border-radius:50%;background:#805da2}
-  .as-gallery-figure img{width:100%;aspect-ratio:16/10;display:block;object-fit:contain;background:#090617}
-  figcaption{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px}
-  figcaption div{display:grid;gap:3px}
-  figcaption strong{font-size:.97rem}
-  figcaption span{font-size:.84rem;color:var(--as-muted)}
-  figcaption a{font-size:.86rem;color:#e3c3ff;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
-  @media(max-width:760px){.as-gallery-head{align-items:start;flex-direction:column}.as-embla-slide{flex-basis:90%}.as-gallery{padding:55px 0 75px}figcaption{align-items:start;flex-direction:column}}
-  @media(max-width:480px){.as-embla-slide{flex-basis:96%}}
+  .as-gallery-figure{margin:0;border-radius:var(--as-radius-lg);background:#16264d;overflow:hidden}
+  .as-gallery-figure img{width:100%;aspect-ratio:16/10;display:block;object-fit:contain;background:#f4f6fb}
+  figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:20px 24px}
+  figcaption div{display:grid}
+  figcaption strong{font-size:21px;font-weight:800;letter-spacing:-.015em}
+  figcaption span{font-size:16px;color:#c9d4ee}
+  figcaption a{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+  @media(max-width:760px){.as-embla-slide{flex-basis:92%}}
 </style>

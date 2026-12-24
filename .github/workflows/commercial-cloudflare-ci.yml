@@ -114,6 +114,8 @@ jobs:
         run: node scripts/qa-holerites-landing.mjs
       - name: QA ArtiSys storefront Astro, Embla and real screenshots
         run: node scripts/qa-marketing-vitrine.mjs
+      - name: Verify public pages share the homepage design, fit phones and load screenshots
+        run: node scripts/qa-paginas-publicas.mjs
       - name: Upload Playwright screenshots and QA evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -13,7 +13,12 @@ const LINK_LABELS: Record<string, string> = {
   'tiktok': 'TikTok',
   'whatsapp-social': 'WhatsApp',
   'vitrine-artisys': 'Vitrine ArtiSys', // Cards inseridos pelo Worker artisys-links.
-  'kit-artisys': 'Kit ArtiSys (Hotmart)'
+  'kit-artisys': 'Kit ArtiSys (Hotmart)',
+  'ramo-obra': 'Ramo · Obra e instalações', // Abrem a página inicial já no ramo.
+  'ramo-loja': 'Ramo · Loja com equipe na rua',
+  'ramo-clinica': 'Ramo · Clínica',
+  'ramo-advocacia': 'Ramo · Advocacia',
+  'ramo-outro': 'Ramo · Outro ramo'
 };
 /**
  * Origem de campanha: rótulo curto escolhido pela ArtiSys para cada publicação
