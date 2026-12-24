@@ -172,7 +172,7 @@ for (const product of catalog.products) {
     assert.match(page, /<meta property="og:title"/i);
     assert.match(page, /<meta name="twitter:card"/i);
     assert.match(page, /<script type="application\/ld\+json">/i);
-    if (!['obra-na-mao', 'pospdv'].includes(product.slug)) assert.match(page, /class="product-hero(?: product-hero--(?:pdv|prato))?"/i);
+    if (!['obra-na-mao', 'pospdv'].includes(product.slug)) assert.match(page, /class="product-hero(?: product-hero--(?:pdv|corpo))?"/i);
     assert.match(page, /data-product-cta/i);
     if (product.slug === 'pospdv') {
       assert.match(page, /pospdv\/landing\.css/);
@@ -267,7 +267,7 @@ for (const product of catalog.products) {
   }
 }
 
-assert.deepEqual(individual.sort(), ['artisys-finance', 'nutridesk', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'pospdv'].sort());
+assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'pospdv'].sort());
 
 const lactation = catalog.products.find((product) => product.slug === 'consultora-amamentacao');
 assert.ok(lactation, 'Consultora de Amamentação must exist');

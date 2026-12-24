@@ -166,6 +166,21 @@
         mover(p, { strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }, 900, 2700 + i * 700, VAI));
     }
   };
+  /* Vídeo curto em repetição: toca só enquanto aparece. O servidor não entrega vídeo em partes e o iPhone
+     exige isso; por isso o arquivo desce inteiro antes de tocar. */
+  function girar(video) {
+    let arquivo, naTela = false;
+    const baixar = () => arquivo ??= fetch(video.dataset.video).then(async r => {
+      if (!r.ok) throw new Error(String(r.status));
+      video.src = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' }));
+    });
+    new IntersectionObserver(([x], perto) => { if (x.isIntersecting) { perto.disconnect(); baixar().catch(() => {}); } }, { rootMargin: '600px' }).observe(video);
+    new IntersectionObserver(([x]) => {
+      naTela = x.isIntersecting;
+      // No modo de pouca energia o iPhone não deixa tocar sozinho: fica a imagem parada.
+      if (naTela) baixar().then(() => naTela ? video.play() : undefined).catch(() => {}); else video.pause();
+    }, { threshold: .25 }).observe(video);
+  }
   document.addEventListener('DOMContentLoaded', () => {
     if (parado() || !('IntersectionObserver' in window)) return;
     const olho = new IntersectionObserver(entradas => {
@@ -176,5 +191,6 @@
       }
     }, { rootMargin: '0px 0px -22% 0px', threshold: .12 });
     document.querySelectorAll('[data-mov]').forEach(el => olho.observe(el));
+    document.querySelectorAll('video[data-video]').forEach(girar);
   });
 })();

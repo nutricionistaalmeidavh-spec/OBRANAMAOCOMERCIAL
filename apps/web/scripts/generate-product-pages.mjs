@@ -10,7 +10,7 @@ import { buildPageSeo, renderHeadTags } from '../vendor/artisys-seo/technical.mj
 
 const catalogUrl = new URL('../public/sistemas/products.json', import.meta.url);
 const outputRoot = new URL('../public/sistemas/', import.meta.url);
-const LEGACY_GENERATED_SLUGS = ['debora-lactacao', 'loja-online', 'oficina-agricola', 'sistema-lavoura', 'pecuaria', 'maquinas-agricolas', 'frota-manutencao'];
+const LEGACY_GENERATED_SLUGS = ['debora-lactacao', 'loja-online', 'oficina-agricola', 'sistema-lavoura', 'pecuaria', 'maquinas-agricolas', 'frota-manutencao', 'nutridesk'];
 
 function escapeHtml(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -107,8 +107,31 @@ function renderFinanceGallery() {
 }
 
 
-/** Prato de exemplo do NutriDesk: os alimentos entram e as barras somam (movimento.js). Valores da tabela TACO. */
+/** Prato de exemplo do NutriWay: os alimentos entram e as barras somam (movimento.js). Valores da tabela TACO. */
 const PRATO = `<div class="prato" data-mov="prato" role="img" aria-label="Exemplo de plano: 100 g de arroz, 100 g de feijão e 100 g de frango somam 363 kcal, 39,3 g de proteína e 41,7 g de carboidrato"><ul><li>Arroz branco cozido <span>100 g</span></li><li>Feijão carioca cozido <span>100 g</span></li><li>Frango grelhado <span>100 g</span></li></ul><dl><div data-soma="0,128,204,363" data-max="420" data-unidade="kcal"><dt>Energia</dt><dd>363 kcal</dd><i style="--v:.864"></i></div><div data-soma="0,2.5,7.3,39.3" data-max="50" data-unidade="g"><dt>Proteína</dt><dd>39,3 g</dd><i style="--v:.786"></i></div><div data-soma="0,28.1,41.7,41.7" data-max="60" data-unidade="g"><dt>Carboidrato</dt><dd>41,7 g</dd><i style="--v:.695"></i></div></dl><small>Exemplo com valores da tabela TACO</small></div>`;
+
+/** Corpo em 3D do NutriWay girando; o movimento.js toca só enquanto aparece. */
+const CORPO = `<figure class="corpo-hero"><video data-video="/videos/home/corpo-3d.mp4" poster="/images/home/corpo-3d.webp" width="720" height="1020" muted loop playsinline preload="none" aria-label="Corpo humano em 3D girando, com nove pontos de medida numerados"></video><figcaption>O corpo em 3D mostra onde medir cada dobra</figcaption></figure>`;
+
+/** Capturas do NutriWay licenciado, com consultório e pacientes fictícios. */
+const NUTRIWAY_TELAS = [
+  ['painel', 1440, 900, 'O dia começa organizado', 'Quem vem hoje, quem confirmou e quais planos ainda faltam entregar.', 'Painel do NutriWay com a agenda do dia e os planos em rascunho', ' nutriway-larga'],
+  ['consulta', 1200, 750, 'A consulta segue uma ordem', 'Anamnese, recordatório, antropometria, exames, gasto energético e entrega.', 'Consulta no NutriWay com as seis etapas e a anamnese preenchida'],
+  ['plano', 1200, 750, 'O total aparece enquanto você monta', 'Calorias e macros do dia ao lado da meta. No retorno, duplique o plano e ajuste só o que mudou.', 'Editor de plano alimentar com total do dia de 1.952 kcal'],
+  null,
+  ['evolucao', 1200, 491, 'O paciente vê o resultado', 'O gráfico mostra a evolução desde a primeira avaliação.', 'Gráfico do peso caindo de 72,4 para 67,8 kg em cinco avaliações', ' nutriway-inteira'],
+  ['prescricao', 1200, 750, 'Prescrição com o seu logotipo', 'O documento sai em PDF, pronto para entregar.', 'Prescrição alimentar com refeições, horários e porções'],
+  ['compras', 1200, 750, 'A lista de compras vai junto', 'O cardápio da semana vira a lista, com as quantidades somadas.', 'Lista de compras da semana gerada pelo cardápio'],
+];
+function renderNutriwayTelas() {
+  return `<section class="nutriway-telas" id="telas" aria-labelledby="telas-title">
+    <h2 id="telas-title">Do primeiro horário à prescrição entregue</h2>
+    <div>${NUTRIWAY_TELAS.map((t) => t
+    ? `<figure class="nutriway-tela${t[6] || ''}"><img src="../nutriway-telas/${t[0]}.webp" width="${t[1]}" height="${t[2]}" alt="${escapeHtml(t[5])}" loading="lazy" decoding="async"><figcaption><strong>${escapeHtml(t[3])}</strong><span>${escapeHtml(t[4])}</span></figcaption></figure>`
+    : `<figure class="nutriway-tela"><div class="nutriway-prato">${PRATO}</div><figcaption><strong>Chega de somar na planilha</strong><span>Busque o alimento, informe a quantidade e a conta sai na hora.</span></figcaption></figure>`).join('')}</div>
+    <p>Telas reais do NutriWay, com consultório e pacientes fictícios.</p>
+  </section>`;
+}
 
 /** Editorial Financeiro hero keeps all imagery from real, self-hosted Electron captures. */
 function renderFinanceHero(product, access, status) {
@@ -202,15 +225,16 @@ function renderProductPage(product) {
   <a class="skip-link" href="#product-title">Ir para o produto</a>
   ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
-    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : product.slug === 'nutridesk' ? ' product-hero--prato' : ''}" aria-labelledby="product-title">
+    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : product.slug === 'nutriway' ? ' product-hero--corpo' : ''}" aria-labelledby="product-title">
       <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${marcaDeCompra(product, 'topo')}${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('topo')}${access}</div></div>
-      ${product.slug === 'nutridesk' ? PRATO : ''}
+      ${product.slug === 'nutriway' ? CORPO : ''}
       ${product.slug === 'pdv-artisys' ? '<figure class="pdv-featured-picture"><div class="pdv-photo pdv-photo--overview" role="img" aria-label="PDV ArtiSys em notebook com periféricos de caixa, balança, leitor de código e QR Code."></div><figcaption>PDV ArtiSys · visão geral e periféricos</figcaption></figure>' : ''}
       ${product.slug === 'artisys-finance' ? '<figure class="finance-featured-picture"><a href="#financeiro-em-acao" aria-label="Conhecer as capturas reais do ArtiSys Financeiro"><img src="./media/dashboard-real.webp" width="1440" height="900" alt="Dashboard real do ArtiSys Financeiro com saldos, contas a pagar e receber e fluxo de caixa." fetchpriority="high" decoding="async"></a><figcaption>Dashboard real do aplicativo · dados de demonstração</figcaption></figure>' : ''}
       <aside class="product-facts" aria-label="Resumo comercial"><div><span>Status</span><strong>${escapeHtml(status)}</strong></div><div><span>Formato</span><strong>${escapeHtml(typeLabel(product.type))}</strong></div><div><span>Investimento</span><strong>${escapeHtml(product.priceLabel)}</strong></div></aside>
     </section>`}
     ${product.slug === 'artisys-finance' ? renderFinanceFeatures() : ''}
     ${product.slug === 'pdv-artisys' ? renderPdvGallery() : ''}
+    ${product.slug === 'nutriway' ? renderNutriwayTelas() : ''}
     ${product.slug === 'artisys-finance' ? '<div class="finance-gallery-shell">' + renderFinanceGallery() + '</div>' : ''}
     <div class="product-details">
     <section class="content-section split-section" aria-labelledby="audience-title"><div><p class="section-kicker">Para quem é</p><h2 id="audience-title">Feito para uma rotina real.</h2></div><p class="large-copy">${escapeHtml(product.audience)}</p></section>

@@ -5,7 +5,7 @@ import { compraNoWhatsapp } from './compra.mjs';
 const LISTINGS = Object.freeze({
   'pdv-artisys': 'https://produto.mercadolivre.com.br/MLB-5225444179-sistema-pdv-completo-bares-restaurantes-lanchonetes-delivery-_JM',
   'artisys-finance': 'https://produto.mercadolivre.com.br/MLB-7631634798-sistema-financeiro-completo-contas-caixa-e-relatorios-_JM',
-  nutridesk: 'https://produto.mercadolivre.com.br/MLB-5240301163-software-nutricionistas-prontuario-avaliaco-planos-e-_JM'
+  nutriway: 'https://produto.mercadolivre.com.br/MLB-8231818100-software-para-nutricionista-prontuario-e-plano-alimentar-_JM'
 });
 
 export function whatsappHref(productName, hasListing) {

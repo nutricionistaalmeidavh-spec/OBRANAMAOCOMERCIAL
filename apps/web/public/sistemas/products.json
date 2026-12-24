@@ -443,52 +443,61 @@
       }
     },
     {
-      "slug": "nutridesk",
-      "name": "NutriDesk",
+      "slug": "nutriway",
+      "name": "NutriWay",
       "category": "Saúde",
       "type": "desktop",
       "status": "available",
       "pageMode": "individual",
-      "priceLabel": "Sob consulta",
-      "summary": "Sistema desktop para rotina clínica de nutricionistas, com prontuário, avaliações, exames, planos alimentares, documentos e acompanhamento longitudinal.",
-      "audience": "Nutricionistas que precisam organizar pacientes, avaliações, exames, planos alimentares e documentos em uma rotina clínica estruturada.",
+      "priceLabel": "Pagamento único",
+      "summary": "Agenda, prontuário, avaliação e plano alimentar em um só programa, para você montar o plano ainda com o paciente na sua frente.",
+      "audience": "Nutricionistas que atendem em consultório e ainda somam caloria na planilha, procuram ficha antiga ou levam plano alimentar para terminar em casa.",
       "features": [
-        "Prontuário e acompanhamento longitudinal",
-        "Avaliações e exames laboratoriais",
-        "Planos alimentares e PDFs",
-        "Importação de pacientes e avaliações",
-        "Packs clínicos por contexto de atendimento"
+        "Agenda, pacientes e prontuário",
+        "597 alimentos da tabela TACO, e você inclui os seus",
+        "Dobras por Pollock 3, Pollock 7 e Durnin, com corpo em 3D",
+        "Gasto energético por Mifflin, Harris-Benedict ou FAO",
+        "Curvas da OMS para crianças",
+        "Prescrição em PDF com o seu logotipo"
       ],
       "benefits": [
-        "Centraliza o histórico do paciente e a evolução clínica",
-        "Conecta avaliações, exames e plano alimentar no mesmo prontuário",
-        "Reduz trabalho repetitivo com importações, templates e documentos"
+        "Calorias, proteínas, carboidratos e lipídeos somados enquanto você monta o plano",
+        "Consulta em sequência, da anamnese à entrega, com tudo guardado no prontuário",
+        "O paciente vê no gráfico o que mudou desde a primeira avaliação"
       ],
       "steps": [
-        "Cadastre ou importe o paciente e seus dados clínicos",
-        "Registre avaliações, exames e plano alimentar",
-        "Acompanhe a evolução e gere os documentos necessários para o atendimento"
+        "Compre e receba no seu e-mail o instalador e o código de ativação",
+        "Instale no computador, ative e cadastre seus pacientes",
+        "Atenda, monte o plano e entregue a prescrição em PDF"
       ],
       "faq": [
         {
-          "question": "O NutriDesk possui prontuário e acompanhamento?",
-          "answer": "Sim. O produto reúne histórico, avaliações, exames e acompanhamento longitudinal do paciente."
+          "question": "Tem mensalidade?",
+          "answer": "Não. Você paga uma vez, sem assinatura."
         },
         {
-          "question": "Há geração de plano alimentar e documentos?",
-          "answer": "Sim. O sistema possui planos alimentares, substituições, receitas e geração de PDFs e relatórios."
+          "question": "Funciona no celular?",
+          "answer": "Não. O NutriWay é para computador com Windows 10 ou 11, 64 bits."
         },
         {
-          "question": "É possível importar dados?",
-          "answer": "Sim. Há fluxos de importação para pacientes, avaliações e exames em formatos suportados."
+          "question": "Precisa de internet?",
+          "answer": "Só para baixar e ativar. Depois de ativado, o sistema abre mesmo quando a internet do consultório cai."
+        },
+        {
+          "question": "Onde ficam os dados dos pacientes?",
+          "answer": "No seu computador, com cópia de segurança criptografada."
+        },
+        {
+          "question": "O sistema decide a conduta?",
+          "answer": "Não. Ele faz as contas e organiza o atendimento. A avaliação e a conduta são sempre do nutricionista."
         }
       ],
       "featured": false,
-      "ctaLabel": "Quero conhecer o NutriDesk",
-      "ctaHref": "/#contato",
+      "ctaLabel": "Quero conhecer o NutriWay",
+      "ctaHref": "/?ramo=clinica#contato",
       "seo": {
-        "title": "NutriDesk | Sistema desktop para nutricionistas",
-        "description": "Organize prontuário, avaliações, exames, planos alimentares, documentos e acompanhamento clínico com o NutriDesk."
+        "title": "NutriWay | Sistema para nutricionistas",
+        "description": "Agenda, prontuário, avaliação com corpo em 3D e plano alimentar em um só programa para Windows. Pagamento único, sem mensalidade."
       }
     },
     {
