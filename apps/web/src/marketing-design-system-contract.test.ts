@@ -17,7 +17,7 @@ describe('ArtiSys marketing P1 design system', () => {
     expect(read('src/layouts/MarketingLayout.astro')).toContain('noindex,nofollow');
   });
   it('provides actual reusable sections without touching production', () => {
-    for(const name of ['ArtiSysButton','ArtiSysHero','ArtiSysProductCard','ArtiSysProductGrid','ArtiSysScreenshotFrame','ArtiSysCTA'])
+    for(const name of ['ArtiSysButton','ArtiSysHero','ArtiSysProductCard','ArtiSysProductGrid','ArtiSysCTA'])
       expect(existsSync(new URL('src/components/'+name+'.astro',app))).toBe(true);
     expect(read('src/data/catalog.mjs')).toContain("../../../web/catalog-contract.mjs");
     expect(read('src/pages/index.astro')).toContain('listPrimaryLandingProducts');

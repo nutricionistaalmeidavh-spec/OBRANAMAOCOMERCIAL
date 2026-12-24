@@ -21,7 +21,7 @@ assert.doesNotMatch(transformed, /id="sistemas-catalogo"/i, 'home não deve inse
 assert.doesNotMatch(transformed, /id="dos-videos"|id="servicos"/i, 'home não deve reexibir seções removidas');
 assert.match(transformed, /<h1 id="hero-title">[^<]+<\/h1>/i, 'home deve ter um título principal');
 assert.match(transformed, /href="\/sistemas\/obra-na-mao\/"/i, 'home deve levar ao Obra na Mão');
-assert.match(transformed, /href="\/sistemas\/"/i, 'home deve apontar para o catálogo público');
+assert.match(transformed, /href="\/outros-sistemas\/"/i, 'home deve apontar para os outros sistemas');
 
 const audit = auditSeoDocument({ html: transformed, expected: { canonical: model.canonical, index: true } });
 assert.equal(audit.summary.critical, 0, JSON.stringify(audit, null, 2));
@@ -31,7 +31,8 @@ const robots = buildRobotsTxt(artisysSeoConfig);
 const sitemap = buildSitemapXml(artisysSeoConfig);
 assert.match(robots, /Sitemap: https:\/\/artisys\.dev\/sitemap\.xml/);
 assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/<\/loc>/);
-assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/sistemas\/<\/loc>/);
+assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/outros-sistemas\/<\/loc>/);
+assert.doesNotMatch(sitemap, /<loc>https:\/\/artisys\.dev\/(sistemas|links)\/<\/loc>/);
 assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/sistemas\/agro\/<\/loc>/);
 assert.doesNotMatch(sitemap, /sistema\.html|gestao\.html|obra\.html|universidade\.html/i);
 assert.doesNotMatch(sitemap, /consultora-amamentacao|deboralactacao\.com/i, 'landing externa não deve virar URL ArtiSys duplicada');
@@ -39,7 +40,6 @@ for (const slug of ['sistema-lavoura', 'pecuaria', 'maquinas-agricolas', 'frota-
   assert.ok(!sitemap.includes(`https://artisys.dev/sistemas/${slug}/`), `${slug} deve permanecer apenas na coleção Agro`);
 }
 
-assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/links\/<\/loc>/, 'Central ArtiSys deve estar no sitemap');
 assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/guia\/<\/loc>/, 'Guia ArtiSys deve estar no sitemap');
 assert.match(read('public/guia/index.html'), /<link rel="canonical" href="https:\/\/artisys\.dev\/guia\/">/, 'Guia precisa ter URL canonica propria');
 const linksHtml = read('public/links/index.html');

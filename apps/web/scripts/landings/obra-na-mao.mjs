@@ -145,7 +145,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
       </div>
     </section>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>Obra na Mão · ArtiSys</span><a href="/sistemas/">Todos os sistemas</a><a href="/">Página inicial</a></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>Obra na Mão · ArtiSys</span><a href="/outros-sistemas/">Todos os sistemas</a><a href="/">Página inicial</a></div></footer>
 </body>
 </html>
 `;

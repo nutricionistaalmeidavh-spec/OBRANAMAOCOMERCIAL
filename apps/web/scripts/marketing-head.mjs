@@ -11,7 +11,7 @@ const baseUrl='https://artisys.dev';
 const primary=listPrimaryLandingProducts();
 
 export function approvedMarketingRoutes() {
-  const catalog={slug:'catalog',route:'/sistemas', product:null,model:buildPageSeo(artisysSeoConfig,'/sistemas')};
+  const catalog={slug:'catalog',route:'/outros-sistemas', product:null,model:buildPageSeo(artisysSeoConfig,'/outros-sistemas')};
   const landing=primary.map(product=>{
     const pathname=decodeURIComponent(new URL(product.href).pathname).replace(/\/$/,'');
     return {slug:product.slug,route:pathname,product,model:buildPageSeo(artisysSeoConfig,pathname)};

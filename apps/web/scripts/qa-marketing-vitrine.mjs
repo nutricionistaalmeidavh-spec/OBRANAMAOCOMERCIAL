@@ -49,7 +49,8 @@ await mkdir(output,{recursive:true});
 const port = server.address().port;
 const base = 'http://127.0.0.1:' + port;
 const browser = await chromium.launch({headless:true});
-const expected = loadCanonicalCatalog().products.length;
+const foraDaPagina = ['pdv-nexus','obra-na-mao','nutriway'];
+const expected = loadCanonicalCatalog().products.length - foraDaPagina.length;
 
 try {
   // Validate homepage first-party events with the same local endpoint: no production counters are touched.
@@ -62,7 +63,7 @@ try {
   await homeViewed;
   assert.ok(telemetry.some(event=>event.type==='view'&&event.product==='home'),
     'Homepage must emit only its canonical view:home event');
-  const homeLink=homePage.locator('a[href="/sistemas/"]').first();
+  const homeLink=homePage.locator('a[href="/outros-sistemas/"]').first();
   assert.equal(await homeLink.count()>0,true,'Home must link to canonical systems collection');
   await homeLink.evaluate(anchor=>anchor.addEventListener('click',event=>event.preventDefault(),{once:true}));
   const homeClick=homePage.waitForResponse(response=>
@@ -139,15 +140,15 @@ try {
       if(response.url().startsWith(base) && response.status()>=400) errors.push('HTTP '+response.status()+' '+response.url());
     });
     const beforeViews = telemetry.length;
-    await page.goto(base+'/sistemas/',{waitUntil:'networkidle'});
+    await page.goto(base+'/outros-sistemas/',{waitUntil:'networkidle'});
     assert.ok(telemetry.slice(beforeViews).some(event => event.type === 'view' && event.product === 'catalog'),
       'anonymous catalog page view not registered at '+width);
 
-    assert.match(await page.title(),/Sistemas ArtiSys/);
+    assert.match(await page.title(),/Outros sistemas ArtiSys/);
     assert.equal(await page.locator('[data-catalog-item]').count(),expected, 'missing static cards at '+width);
     const h1 = await page.locator('h1').innerText();
     assert.ok(h1.length>=15);
-    for (const product of listPrimaryLandingProducts()) {
+    for (const product of listPrimaryLandingProducts().filter(item => !foraDaPagina.includes(item.slug))) {
       const link = page.locator('[data-product="'+product.slug+'"] a').first();
       assert.equal(await link.count(),1,'primary landing missing: '+product.slug);
       assert.equal(new URL(await link.getAttribute('href'),base).href, product.href);
@@ -162,10 +163,6 @@ try {
     await clickResponse;
     assert.ok(telemetry.some(event => event.type === 'product_click' && event.product === 'pdv-artisys'),
       'anonymous product click not registered at '+width);
-    const hero = page.locator('.as-hero img').first();
-    assert.equal(await hero.count(),1,'real screenshot hero missing');
-    await hero.evaluate(img=>img.decode());
-    assert.ok(await hero.evaluate(img=>img.naturalWidth>20),'screenshot failed to decode at '+width);
     const search = page.locator('#catalog-search');
     await search.fill('holerite');
     assert.equal(await page.locator('[data-catalog-item]:visible').count(),1,'search not applied');
@@ -175,12 +172,10 @@ try {
     assert.equal(await page.locator('[data-catalog-filter][data-value="RH"]').getAttribute('aria-pressed'),'true');
     await page.locator('[data-catalog-filter][data-value="Todos"]').click();
     assert.equal(await page.locator('[data-catalog-item]:visible').count(),expected,'all products not restored');
-    const progress = page.locator('[data-embla-progress]');
-    const prior = await progress.innerText();
-    await page.locator('[data-embla-next]').click();
-    await page.waitForFunction(before=>document.querySelector('[data-embla-progress]')?.textContent !== before,prior,{timeout:6000});
-    assert.notEqual(await progress.innerText(),prior,'carousel navigation did not work');
-    await page.locator('[data-embla-prev]').click();
+    const card = page.locator('.as-product-card img').first();
+    await card.scrollIntoViewIfNeeded();
+    await card.evaluate(img=>img.decode());
+    assert.ok(await card.evaluate(img=>img.naturalWidth>20),'screenshot failed to decode at '+width);
     const metrics=await page.evaluate(()=>({
       total:document.documentElement.scrollWidth,
       viewport:document.documentElement.clientWidth,

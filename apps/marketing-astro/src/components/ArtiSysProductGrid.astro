@@ -4,8 +4,8 @@ interface Product {
   slug:string; name:string; category:string; summary:string; href:string;
   priceLabel?:string; pricePeriod?:string; featured?:boolean; media?:{cover?:{src:string;alt:string}};
 }
-interface Props { products:Product[]; title?:string; description?:string; }
-const {products,title='Sistemas ArtiSys',description='Explore cada produto em sua página oficial.'} = Astro.props;
+interface Props { products:Product[]; title?:string; }
+const {products,title='Sistemas ArtiSys'} = Astro.props;
 // "Consulte a landing page" é anotação interna do catálogo; para o visitante vira "Sob consulta".
 const priceOf = (product:Product) => product.priceLabel?.startsWith('R$')
   ? product.priceLabel + (product.pricePeriod ? ' por ' + product.pricePeriod : '')
@@ -13,10 +13,7 @@ const priceOf = (product:Product) => product.priceLabel?.startsWith('R$')
 const categories = [...new Set(products.map(product => product.category))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 ---
 <section class="as-container as-catalog" id="catalogo" aria-labelledby="as-catalog-title">
-  <div class="as-catalog-head" data-as-reveal>
-    <h2 class="as-section-title" id="as-catalog-title">{title}</h2>
-    <p class="as-section-description">{description}</p>
-  </div>
+  <h2 class="as-sr-only" id="as-catalog-title">{title}</h2>
   <div class="as-catalog-tools">
     <div class="as-search-wrap">
       <label for="catalog-search">Buscar um sistema</label>
@@ -41,18 +38,17 @@ const categories = [...new Set(products.map(product => product.category))].sort(
   <p class="as-marketplace-note">Outros produtos homologados podem ser encontrados na <a href="/sistemas/agro/">coleção Agro</a> e na <a href="https://www.mercadolivre.com.br/pagina/artisys" rel="noopener noreferrer" target="_blank">loja oficial ArtiSys</a>. </p>
 </section>
 <style>
-  .as-catalog{padding:clamp(20px,3vw,40px) 0 clamp(52px,6.4vw,92px)}
-  .as-catalog-head{margin-bottom:26px}
-  .as-catalog-tools{display:flex;flex-wrap:wrap;gap:18px 24px;align-items:end;justify-content:space-between}
+  .as-catalog{padding:0 0 clamp(40px,5vw,72px)}
+  .as-catalog-tools{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
   .as-search-wrap{display:grid;gap:6px;flex:0 1 345px;min-width:min(100%,250px)}
   label{font-weight:700}
   input{width:100%;min-height:52px;padding:0 16px;border:2px solid var(--as-noite);border-radius:var(--as-radius-sm);background:#fff;color:var(--as-text)}
   input::placeholder{color:#5b6785;opacity:1}
-  .as-filters{display:flex;gap:8px;flex-wrap:wrap}
+  .as-filters{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
   .as-filter{border:2px solid var(--as-border);background:#fff;color:var(--as-text);border-radius:12px;padding:6px 14px;min-height:46px;font-size:16px;font-weight:700;cursor:pointer}
   .as-filter:hover{border-color:var(--as-noite)}
   .as-filter[aria-pressed="true"]{background:var(--as-noite);border-color:var(--as-noite);color:#fff}
-  .as-results{margin:18px 0;font-size:16px;color:var(--as-muted)}
+  .as-results{margin:14px 0;font-size:16px;color:var(--as-muted)}
   .as-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
   .as-empty{border-radius:var(--as-radius-md);padding:36px 20px;text-align:center;background:var(--as-claro)}
   .as-empty h3{margin:0 0 6px}
@@ -61,5 +57,5 @@ const categories = [...new Set(products.map(product => product.category))].sort(
   .as-marketplace-note a{text-decoration:underline;text-underline-offset:3px}
   [hidden]{display:none!important}
   @media(max-width:1050px){.as-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:650px){.as-grid{grid-template-columns:minmax(0,1fr)}.as-search-wrap{flex-basis:100%}}
+  @media(max-width:650px){.as-grid{grid-template-columns:minmax(0,1fr)}.as-search-wrap{flex-basis:100%}.as-filters{flex-wrap:nowrap;overflow-x:auto;width:100%;padding-bottom:4px;scrollbar-width:none}.as-filter{flex:none}.as-grid{gap:12px}}
 </style>

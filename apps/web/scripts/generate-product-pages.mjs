@@ -223,7 +223,7 @@ function renderProductPage(product) {
 <body${product.slug === 'artisys-finance' ? ' class="finance-page"' : ''}>
   <!-- artisys-generated:product -->
   <a class="skip-link" href="#product-title">Ir para o produto</a>
-  ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/sistemas/">Todos os sistemas</a></header>'}
+  ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/outros-sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/outros-sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
     ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : product.slug === 'nutriway' ? ' product-hero--corpo' : ''}" aria-labelledby="product-title">
       <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${marcaDeCompra(product, 'topo')}${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('topo')}${access}</div></div>
@@ -245,7 +245,7 @@ function renderProductPage(product) {
     </div>
     <section class="product-cta" aria-labelledby="cta-title"><div><p class="section-kicker">ArtiSys</p><h2 id="cta-title">Quer colocar ${escapeHtml(product.name)} na sua operação?</h2></div><div class="hero-actions"><a class="button primary" data-product-cta${marcaDeCompra(product, 'final')} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('final')}${access}</div></section>
   </main>
-  <footer class="product-footer"><span>ArtiSys</span><a href="/sistemas/">Catálogo de sistemas</a><a href="/">Página inicial</a></footer>
+  <footer class="product-footer"><span>ArtiSys</span><a href="/outros-sistemas/">Catálogo de sistemas</a><a href="/">Página inicial</a></footer>
 </body>
 </html>
 `;
@@ -282,13 +282,13 @@ function renderCollectionPage(collection, products) {
 </head>
 <body>
   <!-- artisys-generated:collection -->
-  <header class="catalog-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="header-link" href="/sistemas/">Todos os sistemas</a></header>
+  <header class="catalog-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="header-link" href="/outros-sistemas/">Todos os sistemas</a></header>
   <main>
     <section class="catalog-hero" aria-labelledby="collection-title"><p class="eyebrow">${escapeHtml(segmentLabel)} · Coleção ArtiSys</p><h1 id="collection-title">${escapeHtml(collection.name)}</h1><p class="hero-copy">${escapeHtml(collection.summary)}</p>${products.length ? `<div class="hero-stats"><div><strong>${products.length}</strong><span>sistemas nesta coleção</span></div><div><strong>1</strong><span>página para comparar o portfólio</span></div><div><strong>${escapeHtml(segmentLabel)}</strong><span>segmento especializado</span></div></div>` : ''}</section>
     <section class="catalog-section" aria-labelledby="collection-products-title"><div class="section-heading"><div><p class="eyebrow">Portfólio</p><h2 id="collection-products-title">Soluções para diferentes rotinas de ${escapeHtml(segmentLabel.toLowerCase())}</h2></div><p class="result-count">Portfólio ArtiSys + aprovados no Mercado Livre</p></div><div class="catalog-grid">${products.map(renderCollectionCard).join('')}</div>${products.length ? '' : '<p class="catalog-empty">Não há sistemas desta área publicados para venda direta no momento.</p>'}<div id="marketplace-collection-extra" data-collection="${escapeHtml(collection.slug)}" class="catalog-grid marketplace-extra" hidden></div></section>
     <section class="catalog-note"><div><p class="eyebrow">ArtiSys</p><h2>Escolha pelo tipo de operação.</h2></div><p>Os produtos do portfólio ArtiSys aparecem aqui junto dos itens aprovados para esta coleção no catálogo comercial conectado.</p></section>
   </main>
-  <footer class="catalog-footer"><span>ArtiSys</span><a href="/sistemas/">Catálogo completo</a><a href="/">Página inicial</a></footer>
+  <footer class="catalog-footer"><span>ArtiSys</span><a href="/outros-sistemas/">Catálogo completo</a><a href="/">Página inicial</a></footer>
   <script src="../marketplace-feed.js" defer></script>
   <script src="../marketplace-collection.js" defer></script>
 </body>

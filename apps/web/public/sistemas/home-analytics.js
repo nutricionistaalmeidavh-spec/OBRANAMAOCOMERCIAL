@@ -4,7 +4,7 @@
   if (location.pathname !== '/' && location.pathname !== '/index.html') return;
   const endpoint='/api/marketing/metrics';
   const routes=[
-    {name:'sistemas',path:'/sistemas'},
+    {name:'sistemas',path:'/outros-sistemas'},
     {name:'academy',path:'/academy'},
     {name:'links',path:'/links'},
     {name:'advocacia',path:'/advocacia'}

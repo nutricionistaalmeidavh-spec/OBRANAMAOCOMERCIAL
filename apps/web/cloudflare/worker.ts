@@ -55,13 +55,13 @@ export default {
         'x-robots-tag':'noindex, nofollow, noarchive'
       }});
     }
+    const productShortcut = handleProductShortcutRedirect(request);
+    if (productShortcut) return productShortcut;
     // Only approved public SEO HTML routes are handled; body and static assets stay unchanged.
     const liveSeo = await handlePublicMarketingSeo(request,env);
     if(liveSeo)return liveSeo;
     const devkitRedirect = handleDevkitLegacyRedirect(request);
     if (devkitRedirect) return devkitRedirect;
-    const productShortcut = handleProductShortcutRedirect(request);
-    if (productShortcut) return productShortcut;
     const publicDownload=await handlePublicDownload(request);
     if(publicDownload)return publicDownload;
     const diagnostic = await handlePublicDiagnostic(request,env,ctx);

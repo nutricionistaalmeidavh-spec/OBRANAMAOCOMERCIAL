@@ -1,4 +1,3 @@
-import EmblaCarousel from 'embla-carousel';
 import { animate, inView } from 'motion';
 
 function normalize(text: string): string {
@@ -34,30 +33,6 @@ if (storefront) {
       for (const filter of filterButtons) filter.setAttribute('aria-pressed', String(filter === button));
       filterCatalog();
     });
-  }
-
-  const galleryRoot = document.querySelector<HTMLElement>('[data-embla]');
-  const viewport = galleryRoot?.querySelector<HTMLElement>('[data-embla-viewport]');
-  const prev = document.querySelector<HTMLButtonElement>('[data-embla-prev]');
-  const next = document.querySelector<HTMLButtonElement>('[data-embla-next]');
-  const progress = document.querySelector<HTMLElement>('[data-embla-progress]');
-  if (galleryRoot && viewport) {
-    const carousel = EmblaCarousel(viewport, { align: 'start', containScroll: 'trimSnaps', loop: false });
-    const update = () => {
-      const total = carousel.scrollSnapList().length;
-      if (prev) prev.disabled = !carousel.canScrollPrev();
-      if (next) next.disabled = !carousel.canScrollNext();
-      if (progress) progress.textContent = String(carousel.selectedScrollSnap() + 1) + ' de ' + String(total);
-    };
-    prev?.addEventListener('click', () => carousel.scrollPrev());
-    next?.addEventListener('click', () => carousel.scrollNext());
-    viewport.addEventListener('keydown', event => {
-      if (event.key === 'ArrowRight') { event.preventDefault(); carousel.scrollNext(); }
-      if (event.key === 'ArrowLeft') { event.preventDefault(); carousel.scrollPrev(); }
-    });
-    carousel.on('select', update);
-    carousel.on('reInit', update);
-    update();
   }
 
   // Content remains visible without JS. Animation is only progressive enhancement.

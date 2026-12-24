@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "astro": "5.17.0",
-    "motion": "14.10.1",
-    "embla-carousel": "8.6.0"
+    "motion": "14.10.1"
   }
 }

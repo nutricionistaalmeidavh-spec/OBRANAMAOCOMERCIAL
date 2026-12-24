@@ -5,7 +5,13 @@ const SHORTCUTS: Record<string, string> = {
   // O NutriDesk virou NutriWay em 12/2026.
   '/sistemas/nutridesk': '/sistemas/nutriway/',
   // Landing antiga: links já divulgados caíam na home.
-  '/comercial': '/sistemas/',
+  '/comercial': '/outros-sistemas/',
+  // As listas /sistemas/ e /links/ competiam com a página inicial e foram desativadas.
+  // As páginas de cada produto (/sistemas/<produto>/) continuam no ar.
+  '/sistemas': '/',
+  '/sistemas/index.html': '/',
+  '/links': '/',
+  '/links/index.html': '/',
 };
 
 export function handleProductShortcutRedirect(request: Request): Response | null {
