@@ -31,7 +31,10 @@ describe('página inicial por ramo', () => {
 
   it('destaca o Obra na Mão e deixa os demais sistemas só no rodapé', () => {
     expect(home).toContain('href="/sistemas/obra-na-mao/"');
-    expect(home).not.toContain('mercadolivre.com.br');
+    // Única exceção: o anúncio do NutriWay, dentro do ramo Clínica.
+    const clinica = home.split('id="painel-clinica"')[1].split('</article>')[0];
+    expect(home.match(/mercadolivre\.com\.br/g)).toHaveLength(1);
+    expect(clinica).toContain('href="https://produto.mercadolivre.com.br/MLB-8231818100-');
     expect(home.match(/href="\/sistemas\/"/g)).toHaveLength(1);
     expect(home.indexOf('href="/sistemas/"')).toBeGreaterThan(home.indexOf('<footer'));
   });
