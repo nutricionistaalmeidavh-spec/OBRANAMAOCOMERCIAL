@@ -106,6 +106,9 @@ function renderFinanceGallery() {
 }
 
 
+/** Prato de exemplo do NutriDesk: os alimentos entram e as barras somam (movimento.js). Valores da tabela TACO. */
+const PRATO = `<div class="prato" data-mov="prato" role="img" aria-label="Exemplo de plano: 100 g de arroz, 100 g de feijão e 100 g de frango somam 363 kcal, 39,3 g de proteína e 41,7 g de carboidrato"><ul><li>Arroz branco cozido <span>100 g</span></li><li>Feijão carioca cozido <span>100 g</span></li><li>Frango grelhado <span>100 g</span></li></ul><dl><div data-soma="0,128,204,363" data-max="420" data-unidade="kcal"><dt>Energia</dt><dd>363 kcal</dd><i style="--v:.864"></i></div><div data-soma="0,2.5,7.3,39.3" data-max="50" data-unidade="g"><dt>Proteína</dt><dd>39,3 g</dd><i style="--v:.786"></i></div><div data-soma="0,28.1,41.7,41.7" data-max="60" data-unidade="g"><dt>Carboidrato</dt><dd>41,7 g</dd><i style="--v:.695"></i></div></dl><small>Exemplo com valores da tabela TACO</small></div>`;
+
 /** Editorial Financeiro hero keeps all imagery from real, self-hosted Electron captures. */
 function renderFinanceHero(product, access, status) {
   return `<section class="product-hero" aria-labelledby="product-title">
@@ -160,7 +163,7 @@ function renderFinanceFeatures() {
         <div class="finance-feature-copy"><span>02 / Controle</span><h3>Financeiro organizado por você.</h3><p>Contas, recorrências e conciliação em uma visão centralizada.</p></div>
       </article>
       <article class="finance-feature finance-feature--insights">
-        <div class="finance-feature-art"><img src="${media}dre-real.webp" loading="lazy" decoding="async" width="1440" height="900" alt="DRE real do sistema"></div>
+        <div class="finance-feature-art"><div class="degraus" data-mov="degraus" role="img" aria-label="DRE de demonstração: receita de R$ 2.800, despesa de R$ 1.499 e resultado de R$ 1.301"><div data-pe="100%"><i style="--cor:#0257e6;--topo:0%;--alto:100%"></i><b>R$ 2.800</b><span>Receita</span></div><div data-pe="0%"><i style="--cor:#c2410c;--topo:0%;--alto:53.5%"></i><b>R$ 1.499</b><span>Despesa</span></div><div data-pe="100%"><i style="--cor:#1f6b41;--topo:53.5%;--alto:46.5%"></i><b>R$ 1.301</b><span>Resultado</span></div></div></div>
         <div class="finance-feature-copy"><span>03 / Resultado</span><h3>Decisões com números de verdade.</h3><p>DRE, fluxo de caixa e indicadores sem inflar valores com previsões comerciais.</p></div>
       </article>
     </div>
@@ -183,6 +186,8 @@ function renderProductPage(product) {
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/artisys-favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/artisys-apple-touch-icon.png">
   <link rel="stylesheet" href="/marca.css">
+  <link rel="stylesheet" href="/movimento.css">
+  <script src="/movimento.js"></script>
   <link rel="stylesheet" href="../product-page.css">
   ${product.slug === 'pdv-artisys' ? '<link rel="stylesheet" href="../pdv-artisys-gallery.css">' : ''}
   ${product.slug === 'artisys-finance' ? '<link rel="stylesheet" href="../artisys-finance-gallery.css">' : ''}
@@ -196,8 +201,9 @@ function renderProductPage(product) {
   <a class="skip-link" href="#product-title">Ir para o produto</a>
   ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
-    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ''}" aria-labelledby="product-title">
+    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : product.slug === 'nutridesk' ? ' product-hero--prato' : ''}" aria-labelledby="product-title">
       <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(product.ctaHref)}"${externalAttrs(product.ctaHref)}>${escapeHtml(product.ctaLabel)}</a>${sales('topo')}${access}</div></div>
+      ${product.slug === 'nutridesk' ? PRATO : ''}
       ${product.slug === 'pdv-artisys' ? '<figure class="pdv-featured-picture"><div class="pdv-photo pdv-photo--overview" role="img" aria-label="PDV ArtiSys em notebook com periféricos de caixa, balança, leitor de código e QR Code."></div><figcaption>PDV ArtiSys · visão geral e periféricos</figcaption></figure>' : ''}
       ${product.slug === 'artisys-finance' ? '<figure class="finance-featured-picture"><a href="#financeiro-em-acao" aria-label="Conhecer as capturas reais do ArtiSys Financeiro"><img src="./media/dashboard-real.webp" width="1440" height="900" alt="Dashboard real do ArtiSys Financeiro com saldos, contas a pagar e receber e fluxo de caixa." fetchpriority="high" decoding="async"></a><figcaption>Dashboard real do aplicativo · dados de demonstração</figcaption></figure>' : ''}
       <aside class="product-facts" aria-label="Resumo comercial"><div><span>Status</span><strong>${escapeHtml(status)}</strong></div><div><span>Formato</span><strong>${escapeHtml(typeLabel(product.type))}</strong></div><div><span>Investimento</span><strong>${escapeHtml(product.priceLabel)}</strong></div></aside>
@@ -245,6 +251,8 @@ function renderCollectionPage(collection, products) {
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/artisys-favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/artisys-apple-touch-icon.png">
   <link rel="stylesheet" href="/marca.css">
+  <link rel="stylesheet" href="/movimento.css">
+  <script src="/movimento.js"></script>
   <link rel="stylesheet" href="../catalog.css">
 </head>
 <body>

@@ -2,10 +2,39 @@
 const abas = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"][data-ramo]')];
 const form = document.querySelector<HTMLFormElement>('#contato-form');
 const enviar = document.querySelector<HTMLAnchorElement>('#contato-enviar');
+let pronta = false;
 const campo = (nome: string) => form?.elements.namedItem(nome) as HTMLInputElement | HTMLSelectElement | null;
 
+const calmo = matchMedia('(prefers-reduced-motion: reduce)');
+const VAI = 'cubic-bezier(.65,0,.3,1)', SAI = 'cubic-bezier(.2,.8,.2,1)';
+
+/** A cor do ramo nasce no botão tocado e toma o painel; o painel antigo fica por baixo até o fim. */
+function crescer(saindo: HTMLElement, aba: HTMLElement, novo: HTMLElement) {
+  document.querySelectorAll('.ramo-saindo').forEach(x => x.remove());
+  saindo.classList.add('ramo-saindo');
+  saindo.inert = true;
+  saindo.setAttribute('aria-hidden', 'true');
+  [saindo, ...saindo.querySelectorAll('[id],[data-mov]')].forEach(x => { x.removeAttribute('id'); x.removeAttribute('data-mov'); });
+  saindo.style.position = 'absolute';
+  saindo.style.top = `${novo.offsetTop}px`;
+  saindo.style.height = `${novo.offsetHeight}px`;
+  novo.before(saindo);
+  novo.style.position = 'relative';
+  const botao = aba.getBoundingClientRect(), painel = novo.getBoundingClientRect();
+  const x = botao.left + botao.width / 2 - painel.left, y = botao.bottom - painel.top;
+  const raio = Math.hypot(painel.width, painel.height - y);
+  novo.animate([{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${raio}px at ${x}px ${y}px)` }], { duration: 760, easing: VAI })
+    .finished.catch(() => {}).then(() => { saindo.remove(); novo.style.position = ''; });
+  novo.querySelector('h2')?.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: 220, easing: SAI, fill: 'backwards' });
+  novo.querySelector('.ramo-tela>*,.ramo-pedidos')?.animate([{ transform: 'translateY(38%)' }, { transform: 'none' }], { duration: 760, delay: 180, easing: SAI, fill: 'backwards' });
+}
+
 function escolher(ramo: string, foco = false) {
-  if (!abas.some(aba => aba.dataset.ramo === ramo)) return;
+  const escolhida = abas.find(aba => aba.dataset.ramo === ramo);
+  if (!escolhida) return;
+  const anterior = abas.find(aba => aba.getAttribute('aria-selected') === 'true');
+  const animar = pronta && !calmo.matches && anterior && anterior !== escolhida;
+  const saindo = animar ? document.getElementById(`painel-${anterior.dataset.ramo}`)!.cloneNode(true) as HTMLElement : null;
   for (const aba of abas) {
     const ativa = aba.dataset.ramo === ramo;
     aba.setAttribute('aria-selected', String(ativa));
@@ -16,6 +45,7 @@ function escolher(ramo: string, foco = false) {
   const seletor = campo('ramo');
   if (seletor) seletor.value = ramo;
   montarMensagem();
+  if (saindo) crescer(saindo, escolhida, document.getElementById(`painel-${ramo}`)!);
 }
 
 function montarMensagem() {
@@ -48,8 +78,62 @@ form?.addEventListener('submit', evento => { evento.preventDefault(); enviar?.cl
 
 // /?ramo=loja abre direto no ramo, para usar em anúncio, vídeo ou mensagem.
 escolher(new URLSearchParams(location.search).get('ramo') ?? 'obra');
+pronta = true;
 
 // As telas dos outros ramos só carregam depois da página pronta, para a troca ser imediata.
 addEventListener('load', () => setTimeout(() => {
   document.querySelectorAll<HTMLImageElement>('.ramo-tela img[loading="lazy"]').forEach(img => { img.loading = 'eager'; });
 }, 800));
+
+/** Equipe andando no mapa: cada um percorre a rua e para onde a tela do sistema mostra. */
+const mapa = document.querySelector<HTMLElement>('.mapa-vivo');
+if (mapa && !calmo.matches && 'IntersectionObserver' in window) {
+  const rotas = [...mapa.querySelectorAll('path')], selos = [...mapa.querySelectorAll('g')];
+  let vez = 0;
+  const andar = () => {
+    const minha = ++vez, inicio = performance.now(), tamanhos = rotas.map(r => r.getTotalLength());
+    const quadro = (agora: number) => {
+      if (minha !== vez) return;
+      const f = Math.min(1, Math.max(0, (agora - inicio - 350) / 6500));
+      rotas.forEach((rota, k) => {
+        const v = Math.min(1, Math.max(0, f * 1.16 - k * .08)), a = v * v * (3 - 2 * v);
+        const p = rota.getPointAtLength(tamanhos[k] * a);
+        rota.style.opacity = a > .004 ? '.85' : '0';
+        rota.style.strokeDasharray = `${tamanhos[k] * a} ${tamanhos[k] + 9}`;
+        selos[k].setAttribute('transform', `translate(${p.x} ${p.y})`);
+      });
+      if (f < 1) requestAnimationFrame(quadro);
+    };
+    requestAnimationFrame(quadro);
+  };
+  new IntersectionObserver(([x]) => { if (x.isIntersecting) andar(); }, { threshold: .35 }).observe(mapa);
+}
+
+/** O caminho da ordem de serviço: o ponto acompanha a rolagem e acende cada tela ao chegar. */
+const caminho = document.querySelector<HTMLElement>('#caminho');
+if (caminho) {
+  const telas = [...caminho.querySelectorAll<HTMLElement>('figure')], trilho = caminho.querySelector<HTMLElement>('.trilho')!;
+  const [fio, ponto] = trilho.children as unknown as HTMLElement[];
+  let centros: number[] = [], altura = 1, pedido = 0;
+  const seguir = () => {
+    pedido = 0;
+    const bruto = innerHeight * .64 - trilho.getBoundingClientRect().top;
+    const andado = Math.min(altura, Math.max(0, bruto));
+    fio.style.transform = `scaleY(${andado / altura})`;
+    ponto.style.transform = `translateY(${andado}px)`;
+    telas.forEach((tela, k) => { if (bruto >= tela.offsetTop - centros[0]) tela.classList.add('acesa'); });
+  };
+  const medir = () => {
+    centros = telas.map(tela => tela.offsetTop + tela.offsetHeight / 2);
+    altura = centros[centros.length - 1] - centros[0];
+    trilho.style.setProperty('--ini', `${centros[0]}px`);
+    trilho.style.setProperty('--alt', `${altura}px`);
+    if (!calmo.matches) seguir();
+  };
+  if (!calmo.matches) {
+    caminho.classList.add('viva');
+    addEventListener('scroll', () => { pedido ||= requestAnimationFrame(seguir); }, { passive: true });
+  }
+  new ResizeObserver(medir).observe(caminho);
+  medir();
+}

@@ -169,7 +169,7 @@ for (const product of catalog.products) {
     assert.match(page, /<meta property="og:title"/i);
     assert.match(page, /<meta name="twitter:card"/i);
     assert.match(page, /<script type="application\/ld\+json">/i);
-    if (!['obra-na-mao', 'pospdv'].includes(product.slug)) assert.match(page, /class="product-hero(?: product-hero--pdv)?"/i);
+    if (!['obra-na-mao', 'pospdv'].includes(product.slug)) assert.match(page, /class="product-hero(?: product-hero--(?:pdv|prato))?"/i);
     assert.match(page, /data-product-cta/i);
     if (product.slug === 'pospdv') {
       assert.match(page, /pospdv\/landing\.css/);
@@ -184,7 +184,8 @@ for (const product of catalog.products) {
     }
     if (product.slug === 'obra-na-mao') {
       assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');
-      for (const shot of ['painel', 'obras-zoom', 'rdo-zoom', 'estoque-zoom', 'dre-zoom', 'painel-zoom']) {
+      assert.match(page, /data-mov="grafico"/, 'Obra na Mão chart takes the place of the zoomed panel');
+      for (const shot of ['painel', 'obras-zoom', 'rdo-zoom', 'estoque-zoom', 'dre-zoom']) {
         assert.ok(page.includes(`/sistemas/obra-na-mao-media/${shot}.webp`), 'Obra na Mão real screenshot missing: ' + shot);
         assert.ok(existsSync(new URL(`sistemas/obra-na-mao-media/${shot}.webp`, publicRoot)), 'screenshot file missing: ' + shot);
       }
@@ -228,7 +229,8 @@ for (const product of catalog.products) {
       assert.equal((page.match(/class="pdv-gallery-card"/g) || []).length, 3, 'gallery shows three secondary previews');
       for (const name of ['Balcão e caixa', 'Mesas e comandas', 'Garçom e cozinha']) assert.ok(page.includes(name), 'PDV gallery missing ' + name);
       assert.match(page, /pdv-photo--overview/, 'PDV hero references the overview quadrant');
-      assert.doesNotMatch(page, /<script[^>]*src=|fetch\(|MutationObserver|createElement\(/i, 'gallery is static with no browser mutations');
+      // O único script permitido é o de movimento, comum a todo o site.
+      assert.doesNotMatch(page.replace('<script src="/movimento.js"></script>', ''), /<script[^>]*src=|fetch\(|MutationObserver|createElement\(/i, 'gallery is static with no browser mutations');
     } else {
       assert.doesNotMatch(page, /pdv-artisys-gallery\.css|pdv-em-acao|pdv-photo|product-hero--pdv/, 'other product pages must remain unchanged');
     }

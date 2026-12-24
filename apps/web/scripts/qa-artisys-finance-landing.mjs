@@ -219,7 +219,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(250);
   await page.locator('.finance-embla-root').waitFor({ state: 'visible', timeout: 12000 });
-  const activeMotion = await page.locator('.finance-hero-copy h1').evaluate((element) => element.getAnimations().length);
+  const activeMotion = await page.locator('.finance-hero-screenshot').evaluate((element) => element.getAnimations().length);
   assert.ok(activeMotion > 0, 'native motion should animate when allowed');
   const current = page.locator('.finance-embla-count');
   const before = await current.textContent();

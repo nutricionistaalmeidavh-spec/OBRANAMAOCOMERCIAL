@@ -44,7 +44,7 @@ describe('página inicial por ramo', () => {
   });
 
   it('não deixa texto por preencher nem imagem faltando', () => {
-    expect(home.replace(/<[^>]+>/g, '')).not.toMatch(/\[[^\]]*\]/);
+    expect(home.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, '')).not.toMatch(/\[[^\]]*\]/);
     const imagens = [...home.matchAll(/\/images\/home\/[a-z0-9-]+\.webp/g)].map(m => m[0]);
     expect(imagens.length).toBeGreaterThan(8);
     for (const src of new Set(imagens)) expect(existsSync(new URL(`../public${src}`, import.meta.url)), src).toBe(true);

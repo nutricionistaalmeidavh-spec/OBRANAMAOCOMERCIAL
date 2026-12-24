@@ -6,6 +6,9 @@ const MEDIA = '/sistemas/obra-na-mao-media';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// Gráfico com os números da tela real do painel (painel.webp): julho a dezembro, em milhares de reais.
+const GRAFICO = `<div class="grafico" data-mov="grafico" role="img" aria-label="De julho a dezembro, dados de demonstração. Em dezembro: receitas de R$ 91.000, despesas de R$ 52.000 e resultado de R$ 39.000"><dl class="grafico-numeros"><div style="--cor:#0257e6"><dt>Receitas</dt><dd data-serie="52,142,71,58,84,91">R$ 91.000</dd></div><div style="--cor:#12806a"><dt>Despesas</dt><dd data-serie="31,38,40,36,47,52">R$ 52.000</dd></div><div style="--cor:#6d28d9"><dt>Resultado</dt><dd data-serie="21,104,31,22,37,39">R$ 39.000</dd></div></dl><div class="grafico-area"><svg viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1H600M0 60H600M0 120H600M0 180H600M0 239H600" stroke="#dfe6f2" stroke-width="1.5" vector-effect="non-scaling-stroke"/><g class="grafico-curvas" fill="none"><path d="M0 162C54 162 66 27 120 27C174 27 186 133.5 240 133.5C294 133.5 306 153 360 153C414 153 426 114 480 114C534 114 546 103.5 600 103.5V240H0Z" fill="#dce8ff" opacity=".8"/><path d="M0 193.5C54 193.5 66 183 120 183C174 183 186 180 240 180C294 180 306 186 360 186C414 186 426 169.5 480 169.5C534 169.5 546 162 600 162V240H0Z" fill="#cfe9e2" opacity=".75"/><g stroke-width="4" stroke-linecap="round"><path d="M0 162C54 162 66 27 120 27C174 27 186 133.5 240 133.5C294 133.5 306 153 360 153C414 153 426 114 480 114C534 114 546 103.5 600 103.5" stroke="#0257e6" vector-effect="non-scaling-stroke"/><path d="M0 193.5C54 193.5 66 183 120 183C174 183 186 180 240 180C294 180 306 186 360 186C414 186 426 169.5 480 169.5C534 169.5 546 162 600 162" stroke="#12806a" vector-effect="non-scaling-stroke"/></g></g></svg><ul class="grafico-meses"><li>jul</li><li>ago</li><li>set</li><li>out</li><li>nov</li><li>dez</li></ul></div></div>`;
+
 const showcase = [
   ['rdo', 'Diário de obra', 'O RDO de cada dia, sem caderno.', 'Data, etapa, clima, atividades e status de cada dia de obra, em uma lista que você filtra por obra e etapa.', ['Equipe, equipamentos, ocorrências e anexos', 'Materiais usados ligados ao dia', 'PDF pronto para mandar ao cliente']],
   ['estoque', 'Estoque por obra', 'Quanto entrou, quanto saiu e quanto sobrou.', 'Cada material tem entradas, saídas e saldo por obra e etapa. A entrega parcial do fornecedor fica registrada.', ['Pedidos de compra e notas recebidas', 'Histórico de movimentações', 'Importação por planilha, Excel ou CSV']],
@@ -36,6 +39,8 @@ export function renderObraNaMaoPage(product, { headTags }) {
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/artisys-favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/artisys-apple-touch-icon.png">
   <link rel="stylesheet" href="/marca.css">
+  <link rel="stylesheet" href="/movimento.css">
+  <script src="/movimento.js"></script>
   <link rel="stylesheet" href="${MEDIA}/obra-na-mao.css">
 </head>
 <body>
@@ -86,9 +91,9 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <p class="section-lead">O RDO, o estoque, a medição e o financeiro usam a mesma obra, a mesma etapa e a mesma equipe. Você lança uma vez e a informação aparece onde precisa.</p>
         <div class="showcase" id="telas">${showcase.map(([k, tag, t, d, bullets], i) => `<article class="show${i % 2 ? ' show-rev' : ''}">
           <div class="show-copy"><p class="tag">${esc(tag)}</p><h3>${esc(t)}</h3><p>${esc(d)}</p><ul class="checks">${bullets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-          <figure class="show-shot"><div class="frame"><span></span><span></span><span></span></div><img src="${MEDIA}/${k}-zoom.webp" loading="lazy" decoding="async" alt="${esc(t)}: tela real do Obra na Mão."></figure>
+          <figure class="show-shot">${k === 'painel' ? GRAFICO : `<div class="frame"><span></span><span></span><span></span></div><img src="${MEDIA}/${k}-zoom.webp" loading="lazy" decoding="async" alt="${esc(t)}: tela real do Obra na Mão.">`}</figure>
         </article>`).join('')}</div>
-        <p class="note">Telas reais do aplicativo com dados de demonstração.</p>
+        <p class="note">Telas reais do aplicativo e gráfico com os mesmos dados de demonstração.</p>
       </div>
     </section>
 

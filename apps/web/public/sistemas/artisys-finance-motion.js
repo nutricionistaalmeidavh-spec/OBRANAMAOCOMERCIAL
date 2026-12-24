@@ -27,9 +27,7 @@
   }
 
   function intro() {
-    reveal(root.querySelector('.finance-hero-copy h1'), 40, 28);
-    reveal(root.querySelector('.finance-hero-copy .hero-summary'), 155, 24);
-    reveal(root.querySelector('.finance-hero-copy .hero-actions'), 260, 18);
+    // Título, texto e botões da abertura ficam com /movimento.js, igual nas outras páginas.
     const mainShot = root.querySelector('.finance-hero-screenshot');
     const insetShot = root.querySelector('.finance-hero-screenshot-secondary');
     if (mainShot && typeof mainShot.animate === 'function') {
