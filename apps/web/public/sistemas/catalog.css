@@ -165,6 +165,8 @@ body{line-height:1.5}
 main,.catalog-footer{width:min(var(--max),100% - clamp(40px,8vw,80px));margin-inline:auto}
 .header-link{min-height:46px;border:2px solid var(--text);border-radius:14px;font-size:16px}
 .header-link:hover{background:var(--text);color:#fff}
+/* Telefones estreitos: a marca e o botão cabem lado a lado sem encostar na borda. */
+@media(max-width:360px){.catalog-header{gap:10px;width:calc(100% - 32px)}.catalog-header .header-link{padding-inline:8px;font-size:15px}}
 .eyebrow{color:var(--azul);font-size:18px;font-weight:700;letter-spacing:0;text-transform:none}
 .catalog-hero{max-width:none;padding:clamp(20px,3.4vw,44px) 0 clamp(28px,4vw,48px)}
 .catalog-hero:before,.hero-stats{display:none}
