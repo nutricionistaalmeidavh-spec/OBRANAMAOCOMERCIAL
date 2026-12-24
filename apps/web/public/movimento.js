@@ -63,9 +63,11 @@
   document.addEventListener('click', e => { tocado = e.target.closest?.('a[href]') ?? null; }, true);
   const caminho = u => new URL(u, location.href).pathname.replace(/\/$/, '');
   const imagemDo = link => link.querySelector('img') ?? link.closest('article,li,.card,.ramo')?.querySelector('img');
+  // Se a outra página não participa da passagem, o navegador só troca normalmente, sem erro.
+  for (const nome of ['pageswap', 'pagereveal']) addEventListener(nome, ({ viewTransition: t }) => {
+    if (t) for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => {});
+  });
   const nomear = (transicao, pares) => {
-    // Se a outra página não participa da passagem, o navegador só troca normalmente.
-    transicao.ready.catch(() => {});
     const usados = pares.filter(([el]) => el && visivel(el));
     for (const [el, nome] of usados) el.style.viewTransitionName = nome;
     transicao.finished.catch(() => {}).then(() => { for (const [el] of usados) el.style.viewTransitionName = ''; });
