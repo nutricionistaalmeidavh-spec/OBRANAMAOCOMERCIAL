@@ -2,6 +2,8 @@
 const SHORTCUTS: Record<string, string> = {
   '/obranamao': '/sistemas/obra-na-mao/',
   '/obra-na-mao': '/sistemas/obra-na-mao/',
+  // O NutriDesk virou NutriWay em 12/2026.
+  '/sistemas/nutridesk': '/sistemas/nutriway/',
   // Landing antiga: links já divulgados caíam na home.
   '/comercial': '/sistemas/',
 };

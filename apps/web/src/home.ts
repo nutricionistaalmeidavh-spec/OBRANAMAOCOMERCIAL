@@ -87,7 +87,8 @@ form?.addEventListener('submit', evento => { evento.preventDefault(); enviar?.cl
 // /#rua e /#corpo também abrem o ramo dono da faixa.
 const daFaixa = document.querySelector<HTMLElement>('[data-so-ramo]' + (/^#(rua|corpo)$/.test(location.hash) ? location.hash : ':not(*)'));
 escolher(daFaixa?.dataset.soRamo ?? new URLSearchParams(location.search).get('ramo') ?? 'obra');
-daFaixa?.scrollIntoView();
+// O ramo muda a altura da página: volta ao ponto pedido no endereço, como /?ramo=clinica#contato.
+if (/^#[a-z-]+$/.test(location.hash)) document.querySelector(location.hash)?.scrollIntoView();
 pronta = true;
 
 // As telas dos outros ramos só carregam depois da página pronta, para a troca ser imediata.
@@ -119,9 +120,9 @@ if (mapa && !calmo.matches && 'IntersectionObserver' in window) {
   new IntersectionObserver(([x]) => { if (x.isIntersecting) andar(); }, { threshold: .35 }).observe(mapa);
 }
 
-/** Corpo em 3D: gira enquanto está na tela e acende os pontos do lado que aparece. */
+/** Corpo em 3D: o movimento.js toca o vídeo; aqui acendem os pontos do lado que aparece. */
 const corpo = document.querySelector<HTMLElement>('#corpo'), giro = document.querySelector<HTMLVideoElement>('#corpo-video');
-if (corpo && giro && !calmo.matches && 'IntersectionObserver' in window) {
+if (corpo && giro) {
   const pontos = [...corpo.querySelectorAll<HTMLElement>('[data-lado]')];
   const VOLTA = 126 / 24;
   let vez = 0;
@@ -137,19 +138,6 @@ if (corpo && giro && !calmo.matches && 'IntersectionObserver' in window) {
     const seguir = () => { if (minha !== vez || giro.paused) return; acender(); requestAnimationFrame(seguir); };
     seguir();
   });
-  // O servidor não entrega vídeo em partes e o iPhone exige isso; por isso o arquivo desce inteiro antes de tocar.
-  let arquivo: Promise<void> | undefined;
-  const baixar = () => arquivo ??= fetch(giro.dataset.video!).then(async r => {
-    if (!r.ok) throw new Error(String(r.status));
-    giro.src = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' }));
-  });
-  let naTela = false;
-  new IntersectionObserver(([x], perto) => { if (x.isIntersecting) { perto.disconnect(); baixar().catch(() => {}); } }, { rootMargin: '600px' }).observe(giro);
-  new IntersectionObserver(([x]) => {
-    naTela = x.isIntersecting;
-    // No modo de pouca energia o iPhone não deixa tocar sozinho: fica a imagem parada, com tudo legível.
-    if (naTela) baixar().then(() => naTela ? giro.play() : undefined).catch(() => {}); else giro.pause();
-  }, { threshold: .25 }).observe(giro);
 }
 
 /** O caminho da ordem de serviço: o ponto acompanha a rolagem e acende cada tela ao chegar. */

@@ -12,6 +12,11 @@ describe('product shortcut redirect', () => {
     expect(response?.status).toBe(301);
     expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/?cupom=X');
   });
+  it.each(['/sistemas/nutridesk', '/sistemas/nutridesk/'])('301 %s to the NutriWay page', (path) => {
+    const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?utm_source=tiktok'));
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/nutriway/?utm_source=tiktok');
+  });
   it('ignores other paths and non-GET', () => {
     expect(handleProductShortcutRedirect(new Request('https://artisys.dev/sistemas/'))).toBeNull();
     expect(handleProductShortcutRedirect(new Request('https://artisys.dev/obranamao', { method: 'POST' }))).toBeNull();

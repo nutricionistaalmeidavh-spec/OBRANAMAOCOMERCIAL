@@ -14,7 +14,7 @@ function canonicalCatalogPath() {
 }
 export const PRIMARY_LANDING_SLUGS = Object.freeze([
   'wppprospector','pdv-artisys','pdv-nexus','pospdv','obra-na-mao',
-  'artisys-finance','nutridesk','gestao-holerites','oficina'
+  'artisys-finance','nutriway','gestao-holerites','oficina'
 ]);
 export function loadCanonicalCatalog() {
   const data = JSON.parse(readFileSync(canonicalCatalogPath(), 'utf8'));

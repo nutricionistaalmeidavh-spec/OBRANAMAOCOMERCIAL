@@ -8,7 +8,7 @@ import { generateCatalogPages } from '../scripts/generate-product-pages.mjs';
 import { COMPRA_PELO_WHATSAPP } from '../scripts/landings/compra.mjs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const listed = ['pdv-artisys', 'artisys-finance', 'nutridesk'];
+const listed = ['pdv-artisys', 'artisys-finance', 'nutriway'];
 // Sem anúncio confirmado: a venda vai direto para o WhatsApp, não para a loja.
 const whatsappOnly = ['pdv-nexus', 'obra-na-mao'];
 
