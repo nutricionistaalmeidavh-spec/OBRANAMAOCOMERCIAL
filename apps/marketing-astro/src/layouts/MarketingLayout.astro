@@ -6,7 +6,7 @@ interface Props {
   canonical?: string;
   preview?: boolean;
 }
-const { title, description, canonical='https://artisys.dev/sistemas/', preview=true } = Astro.props;
+const { title, description, canonical='https://artisys.dev/outros-sistemas/', preview=true } = Astro.props;
 ---
 <!doctype html>
 <html lang="pt-BR" data-artisys-marketing={preview ? 'preview' : 'p2-p3'}>
@@ -45,7 +45,7 @@ const { title, description, canonical='https://artisys.dev/sistemas/', preview=t
       </div>
     </header>
     <main id="conteudo"><slot /></main>
-    <footer class="as-footer"><div class="as-container"><span>ArtiSys · Ribeirão Preto, SP</span><span><a href="/">Página inicial</a><a href="/links/">Canais oficiais</a></span></div></footer>
+    <footer class="as-footer"><div class="as-container"><span>ArtiSys · Ribeirão Preto, SP</span><span><a href="/">Página inicial</a><a href="/vitrine/">Vitrine gratuita</a></span></div></footer>
   </body>
 </html>
 <style>

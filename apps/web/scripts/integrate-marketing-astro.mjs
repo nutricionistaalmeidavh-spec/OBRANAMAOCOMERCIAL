@@ -14,14 +14,14 @@ export function overlayMarketingAssets({ productionDir, astroDir }) {
   if (!existsSync(assetsPath) || !statSync(assetsPath).isDirectory()) throw new Error('Astro assets not found');
   const html = readFileSync(htmlPath, 'utf8');
   if (!html.includes('data-artisys-marketing="p2-p3"') ||
-      !html.includes('https://artisys.dev/sistemas/') ||
+      !html.includes('https://artisys.dev/outros-sistemas/') ||
       !html.includes('data-catalog-item')) {
     throw new Error('Unexpected Astro HTML: refusing to replace the catalog');
   }
   const assets = readdirSync(assetsPath, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile()).length;
   if (assets < 1) throw new Error('Astro bundle contains no assets');
-  mkdirSync(resolve(destination, 'sistemas'), { recursive: true });
+  mkdirSync(resolve(destination, 'outros-sistemas'), { recursive: true });
   cpSync(assetsPath, resolve(destination, '_artisys-marketing'), { recursive: true, force: true });
-  copyFileSync(htmlPath, resolve(destination, 'sistemas/index.html'));
-  return { assets, page: '/sistemas/index.html' };
+  copyFileSync(htmlPath, resolve(destination, 'outros-sistemas/index.html'));
+  return { assets, page: '/outros-sistemas/index.html' };
 }

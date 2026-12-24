@@ -49,7 +49,8 @@ await mkdir(output,{recursive:true});
 const port = server.address().port;
 const base = 'http://127.0.0.1:' + port;
 const browser = await chromium.launch({headless:true});
-const expected = loadCanonicalCatalog().products.length;
+const foraDaPagina = ['pdv-nexus','obra-na-mao','nutriway'];
+const expected = loadCanonicalCatalog().products.length - foraDaPagina.length;
 
 try {
   // Validate homepage first-party events with the same local endpoint: no production counters are touched.
@@ -62,7 +63,7 @@ try {
   await homeViewed;
   assert.ok(telemetry.some(event=>event.type==='view'&&event.product==='home'),
     'Homepage must emit only its canonical view:home event');
-  const homeLink=homePage.locator('a[href="/sistemas/"]').first();
+  const homeLink=homePage.locator('a[href="/outros-sistemas/"]').first();
   assert.equal(await homeLink.count()>0,true,'Home must link to canonical systems collection');
   await homeLink.evaluate(anchor=>anchor.addEventListener('click',event=>event.preventDefault(),{once:true}));
   const homeClick=homePage.waitForResponse(response=>
@@ -139,7 +140,7 @@ try {
       if(response.url().startsWith(base) && response.status()>=400) errors.push('HTTP '+response.status()+' '+response.url());
     });
     const beforeViews = telemetry.length;
-    await page.goto(base+'/sistemas/',{waitUntil:'networkidle'});
+    await page.goto(base+'/outros-sistemas/',{waitUntil:'networkidle'});
     assert.ok(telemetry.slice(beforeViews).some(event => event.type === 'view' && event.product === 'catalog'),
       'anonymous catalog page view not registered at '+width);
 
@@ -147,7 +148,7 @@ try {
     assert.equal(await page.locator('[data-catalog-item]').count(),expected, 'missing static cards at '+width);
     const h1 = await page.locator('h1').innerText();
     assert.ok(h1.length>=15);
-    for (const product of listPrimaryLandingProducts().filter(item => item.slug !== 'pdv-nexus')) {
+    for (const product of listPrimaryLandingProducts().filter(item => !foraDaPagina.includes(item.slug))) {
       const link = page.locator('[data-product="'+product.slug+'"] a').first();
       assert.equal(await link.count(),1,'primary landing missing: '+product.slug);
       assert.equal(new URL(await link.getAttribute('href'),base).href, product.href);

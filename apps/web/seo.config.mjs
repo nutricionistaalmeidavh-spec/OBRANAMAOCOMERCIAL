@@ -166,6 +166,7 @@ export const artisysSeoConfig = defineSeoConfig({
     },
     {
       path: '/links',
+      index: false, // redireciona para a página inicial
       canonical: 'https://artisys.dev/links/',
       title: 'Central ArtiSys | Sistemas e canais oficiais',
       description: 'Sistemas ArtiSys no Mercado Livre, orçamento de sistema sob medida e canais oficiais no TikTok e WhatsApp.',
@@ -191,7 +192,18 @@ export const artisysSeoConfig = defineSeoConfig({
       priority: 0.85
     },
     {
+      path: '/outros-sistemas',
+      image: new URL('/wppprospector/media/hero-showcase-real.webp', 'https://artisys.dev').href,
+      canonical: 'https://artisys.dev/outros-sistemas/',
+      title: 'Outros sistemas ArtiSys | Comércio, financeiro, RH e mais',
+      description: 'Sistemas ArtiSys prontos para comércio, financeiro, RH, oficina, CRM e amamentação, com telas e página de cada um.',
+      schemaType: 'CollectionPage',
+      changeFrequency: 'weekly',
+      priority: 0.7
+    },
+    {
       path: '/sistemas',
+      index: false, // redireciona para a página inicial
       image: new URL('/wppprospector/media/hero-showcase-real.webp', 'https://artisys.dev').href,
       canonical: 'https://artisys.dev/sistemas/',
       title: 'Sistemas ArtiSys | Softwares para empresas',

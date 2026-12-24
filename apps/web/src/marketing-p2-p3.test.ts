@@ -64,7 +64,7 @@ describe('P3 real captures and client-side motion', () => {
 });
 
 describe('P2/P3 safe static overlay', () => {
-  it('copies only /sistemas/index.html and isolated Astro assets, leaving API and existing landing pages unchanged', async () => {
+  it('copies only /outros-sistemas/index.html and isolated Astro assets, leaving API and existing landing pages unchanged', async () => {
     const { overlayMarketingAssets } = await import('../scripts/integrate-marketing-astro.mjs');
     const base = mkdtempSync(join(tmpdir(), 'artisys-marketing-'));
     try {
@@ -77,11 +77,11 @@ describe('P2/P3 safe static overlay', () => {
       writeFileSync(join(website,'sistemas/index.html'), 'OLD CATALOG');
       writeFileSync(join(website,'api/health'), 'KEEP API');
       writeFileSync(join(website,'oficina/index.html'), 'KEEP OFICINA');
-      writeFileSync(join(astro,'index.html'), '<!doctype html><html data-artisys-marketing="p2-p3"><head><link rel="canonical" href="https://artisys.dev/sistemas/"></head><body><h1>Vitrine</h1><article data-catalog-item>Produto</article></body></html>');
+      writeFileSync(join(astro,'index.html'), '<!doctype html><html data-artisys-marketing="p2-p3"><head><link rel="canonical" href="https://artisys.dev/outros-sistemas/"></head><body><h1>Vitrine</h1><article data-catalog-item>Produto</article></body></html>');
       writeFileSync(join(astro,'_artisys-marketing/index.css'), 'body{color:purple}');
       const result = overlayMarketingAssets({productionDir:website,astroDir:astro});
       expect(result.assets).toBe(1);
-      expect(readFileSync(join(website,'sistemas/index.html'),'utf8')).toContain('data-artisys-marketing="p2-p3"');
+      expect(readFileSync(join(website,'outros-sistemas/index.html'),'utf8')).toContain('data-artisys-marketing="p2-p3"');
       expect(readFileSync(join(website,'api/health'),'utf8')).toBe('KEEP API');
       expect(readFileSync(join(website,'oficina/index.html'),'utf8')).toBe('KEEP OFICINA');
     } finally { rmSync(base, {recursive:true,force:true}); }

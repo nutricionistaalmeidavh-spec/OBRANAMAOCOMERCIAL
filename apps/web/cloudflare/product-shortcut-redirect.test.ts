@@ -10,15 +10,20 @@ describe('product shortcut redirect', () => {
   it.each(['/comercial', '/comercial/'])('301 %s to the catalog, keeping the query', (path) => {
     const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?cupom=X'));
     expect(response?.status).toBe(301);
-    expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/?cupom=X');
+    expect(response?.headers.get('location')).toBe('https://artisys.dev/outros-sistemas/?cupom=X');
   });
   it.each(['/sistemas/nutridesk', '/sistemas/nutridesk/'])('301 %s to the NutriWay page', (path) => {
     const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?utm_source=tiktok'));
     expect(response?.status).toBe(301);
     expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/nutriway/?utm_source=tiktok');
   });
+  it.each(['/sistemas', '/sistemas/', '/links/', '/links/index.html'])('301 %s to the home page', (path) => {
+    const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?utm_source=tiktok'));
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('location')).toBe('https://artisys.dev/?utm_source=tiktok');
+  });
   it('ignores other paths and non-GET', () => {
-    expect(handleProductShortcutRedirect(new Request('https://artisys.dev/sistemas/'))).toBeNull();
+    expect(handleProductShortcutRedirect(new Request('https://artisys.dev/sistemas/agro/'))).toBeNull();
     expect(handleProductShortcutRedirect(new Request('https://artisys.dev/obranamao', { method: 'POST' }))).toBeNull();
   });
 });

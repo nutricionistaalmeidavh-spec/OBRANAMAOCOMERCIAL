@@ -5,10 +5,9 @@ import ArtiSysProductGrid from '../components/ArtiSysProductGrid.astro';
 import ArtiSysCTA from '../components/ArtiSysCTA.astro';
 import { listPrimaryLandingProducts, loadCanonicalCatalog, canonicalLandingUrl } from '../data/catalog.mjs';
 
-// O Obra na Mão abre a lista; os demais seguem a ordem do catálogo.
-// Fora da lista por decisão comercial; a página própria continua no ar para links antigos.
-const foraDaLista = new Set(['pdv-nexus']);
-const mainProducts = listPrimaryLandingProducts().filter(product => !foraDaLista.has(product.slug)).sort((a, b) => Number(b.slug === 'obra-na-mao') - Number(a.slug === 'obra-na-mao'));
+// Obra na Mão e NutriWay já aparecem na página inicial; o PDV Nexus saiu da lista por decisão comercial.
+const foraDaLista = new Set(['obra-na-mao', 'nutriway', 'pdv-nexus']);
+const mainProducts = listPrimaryLandingProducts().filter(product => !foraDaLista.has(product.slug));
 const extraProducts = loadCanonicalCatalog().products
   .filter(product => product.slug === 'consultora-amamentacao')
   .map(product => ({...product,href:canonicalLandingUrl(product)}));
@@ -16,9 +15,9 @@ const products = [...mainProducts, ...extraProducts];
 const itemList = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
-  name: 'Sistemas ArtiSys',
-  url: 'https://artisys.dev/sistemas/',
-  description: 'Conheça os sistemas ArtiSys para empresas, comércio, construção, RH, CRM, saúde e financeiro.',
+  name: 'Outros sistemas ArtiSys',
+  url: 'https://artisys.dev/outros-sistemas/',
+  description: 'Sistemas ArtiSys prontos para comércio, financeiro, RH, oficina, CRM e amamentação, com telas e página de cada um.',
   mainEntity: {
     '@type': 'ItemList',
     itemListElement: products.map((product, index) => ({
@@ -31,16 +30,16 @@ const itemList = {
 };
 ---
 <MarketingLayout
-  title="Sistemas ArtiSys | Softwares para empresas"
-  description="Conheça os sistemas ArtiSys para comércio, construção, CRM, RH, saúde e financeiro. Veja telas reais e acesse a página de cada produto."
-  canonical="https://artisys.dev/sistemas/"
+  title="Outros sistemas ArtiSys | Comércio, financeiro, RH e mais"
+  description="Sistemas ArtiSys prontos para comércio, financeiro, RH, oficina, CRM e amamentação, com telas e página de cada um."
+  canonical="https://artisys.dev/outros-sistemas/"
   preview={false}>
   <script slot="seo" type="application/ld+json" set:html={JSON.stringify(itemList)} />
   <ArtiSysHero
-    title="Sistemas prontos para a sua empresa"
-    description="Telas reais de cada um. Escolha o seu ramo."
+    title="Outros sistemas prontos"
+    description="Caixa, financeiro, holerite, oficina e mais. Cada um com sua página e telas."
   />
-  <ArtiSysProductGrid products={products} />
+  <ArtiSysProductGrid title="Outros sistemas" products={products} />
   <ArtiSysCTA
     title="Nenhum resolve o seu caso?"
     description="Conte como o trabalho acontece hoje. A gente diz se dá para adaptar um deles ou se vale fazer sob medida."

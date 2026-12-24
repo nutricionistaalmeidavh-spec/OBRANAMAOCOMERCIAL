@@ -35,8 +35,9 @@ describe('página inicial por ramo', () => {
     const clinica = home.split('id="painel-clinica"')[1].split('</article>')[0];
     expect(home.match(/mercadolivre\.com\.br/g)).toHaveLength(1);
     expect(clinica).toContain('href="https://produto.mercadolivre.com.br/MLB-8231818100-');
-    expect(home.match(/href="\/sistemas\/"/g)).toHaveLength(1);
-    expect(home.indexOf('href="/sistemas/"')).toBeGreaterThan(home.indexOf('<footer'));
+    expect(home.match(/href="\/outros-sistemas\/"/g)).toHaveLength(1);
+    expect(home.indexOf('href="/outros-sistemas/"')).toBeGreaterThan(home.indexOf('<footer'));
+    expect(home).not.toMatch(/href="\/(sistemas|links)\/"/);
   });
 
   it('mostra a faixa de rastreio só na loja e a do corpo em 3D só na clínica', () => {

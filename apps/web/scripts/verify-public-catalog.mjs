@@ -244,7 +244,7 @@ for (const product of catalog.products) {
     assert.match(page, /href="\/marca\.css"/, 'brand typography');
     assert.match(page, /<div class="product-details">/, 'readable light content wrapper');
     assert.match(page, /<aside class="product-facts" aria-label="Resumo comercial">/, 'facts remain accessible');
-    assert.match(page, /<a class="back-link" href="\/sistemas\/">Todos os sistemas<\/a>/, 'catalogue back-link preserved');
+    assert.match(page, /<a class="back-link" href="\/outros-sistemas\/">Todos os sistemas<\/a>/, 'catalogue back-link preserved');
     assert.match(page, /<a class="brand(?: marca)?" href="\/" aria-label="ArtiSys, página inicial">/, 'home link preserved');
     assert.ok(page.includes(`<strong>${product.priceLabel}</strong>`), 'commercial price unchanged');
     }
