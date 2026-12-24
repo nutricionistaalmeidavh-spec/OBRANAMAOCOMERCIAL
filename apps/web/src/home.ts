@@ -42,6 +42,13 @@ function escolher(ramo: string, foco = false) {
     document.getElementById(`painel-${aba.dataset.ramo}`)!.hidden = !ativa;
     if (ativa && foco) aba.focus();
   }
+  // A faixa escura é do ramo: ordem de serviço só na loja, corpo em 3D só na clínica.
+  let faixa = '';
+  for (const secao of document.querySelectorAll<HTMLElement>('[data-so-ramo]')) {
+    secao.hidden = secao.dataset.soRamo !== ramo;
+    if (!secao.hidden) faixa = secao.id;
+  }
+  document.querySelector('#ver-funcionando')?.setAttribute('href', `#${faixa || 'ramos'}`);
   const seletor = campo('ramo');
   if (seletor) seletor.value = ramo;
   montarMensagem();
@@ -77,7 +84,10 @@ form?.addEventListener('input', montarMensagem);
 form?.addEventListener('submit', evento => { evento.preventDefault(); enviar?.click(); });
 
 // /?ramo=loja abre direto no ramo, para usar em anúncio, vídeo ou mensagem.
-escolher(new URLSearchParams(location.search).get('ramo') ?? 'obra');
+// /#rua e /#corpo também abrem o ramo dono da faixa.
+const daFaixa = document.querySelector<HTMLElement>('[data-so-ramo]' + (/^#(rua|corpo)$/.test(location.hash) ? location.hash : ':not(*)'));
+escolher(daFaixa?.dataset.soRamo ?? new URLSearchParams(location.search).get('ramo') ?? 'obra');
+daFaixa?.scrollIntoView();
 pronta = true;
 
 // As telas dos outros ramos só carregam depois da página pronta, para a troca ser imediata.
@@ -109,6 +119,39 @@ if (mapa && !calmo.matches && 'IntersectionObserver' in window) {
   new IntersectionObserver(([x]) => { if (x.isIntersecting) andar(); }, { threshold: .35 }).observe(mapa);
 }
 
+/** Corpo em 3D: gira enquanto está na tela e acende os pontos do lado que aparece. */
+const corpo = document.querySelector<HTMLElement>('#corpo'), giro = document.querySelector<HTMLVideoElement>('#corpo-video');
+if (corpo && giro && !calmo.matches && 'IntersectionObserver' in window) {
+  const pontos = [...corpo.querySelectorAll<HTMLElement>('[data-lado]')];
+  const VOLTA = 126 / 24;
+  let vez = 0;
+  const acender = () => {
+    // Mesma curva usada na gravação da volta.
+    const t = Math.min(1, giro.currentTime / VOLTA), e = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
+    const lado = Math.cos((.55 * t + .45 * e) * 2 * Math.PI) >= 0 ? 'frente' : 'costas';
+    pontos.forEach(p => p.classList.toggle('a-vista', p.dataset.lado === lado));
+  };
+  giro.addEventListener('playing', () => {
+    const minha = ++vez;
+    corpo.classList.add('girando');
+    const seguir = () => { if (minha !== vez || giro.paused) return; acender(); requestAnimationFrame(seguir); };
+    seguir();
+  });
+  // O servidor não entrega vídeo em partes e o iPhone exige isso; por isso o arquivo desce inteiro antes de tocar.
+  let arquivo: Promise<void> | undefined;
+  const baixar = () => arquivo ??= fetch(giro.dataset.video!).then(async r => {
+    if (!r.ok) throw new Error(String(r.status));
+    giro.src = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'video/mp4' }));
+  });
+  let naTela = false;
+  new IntersectionObserver(([x], perto) => { if (x.isIntersecting) { perto.disconnect(); baixar().catch(() => {}); } }, { rootMargin: '600px' }).observe(giro);
+  new IntersectionObserver(([x]) => {
+    naTela = x.isIntersecting;
+    // No modo de pouca energia o iPhone não deixa tocar sozinho: fica a imagem parada, com tudo legível.
+    if (naTela) baixar().then(() => naTela ? giro.play() : undefined).catch(() => {}); else giro.pause();
+  }, { threshold: .25 }).observe(giro);
+}
+
 /** O caminho da ordem de serviço: o ponto acompanha a rolagem e acende cada tela ao chegar. */
 const caminho = document.querySelector<HTMLElement>('#caminho');
 if (caminho) {
@@ -117,6 +160,7 @@ if (caminho) {
   let centros: number[] = [], altura = 1, pedido = 0;
   const seguir = () => {
     pedido = 0;
+    if (!caminho.offsetHeight) return;
     const bruto = innerHeight * .64 - trilho.getBoundingClientRect().top;
     const andado = Math.min(altura, Math.max(0, bruto));
     fio.style.transform = `scaleY(${andado / altura})`;
@@ -124,6 +168,7 @@ if (caminho) {
     telas.forEach((tela, k) => { if (bruto >= tela.offsetTop - centros[0]) tela.classList.add('acesa'); });
   };
   const medir = () => {
+    if (!caminho.offsetHeight) return;
     centros = telas.map(tela => tela.offsetTop + tela.offsetHeight / 2);
     altura = centros[centros.length - 1] - centros[0];
     trilho.style.setProperty('--ini', `${centros[0]}px`);

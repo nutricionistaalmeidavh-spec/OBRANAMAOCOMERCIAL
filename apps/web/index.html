@@ -21,7 +21,7 @@
   <header class="topo largura" id="topo">
     <a class="marca" href="#topo" aria-label="ArtiSys, início"><img src="/images/home/logo.webp" alt="" width="38" height="38">ArtiSys</a>
     <nav aria-label="Navegação principal">
-      <a href="#rua">Ver funcionando</a>
+      <a href="#ramos" id="ver-funcionando">Ver funcionando</a>
       <a href="#contato">Contato</a>
       <a class="nav-login" href="./sistema.html#portal" title="Acessar o sistema Obra na Mão">Área do cliente</a>
     </nav>
@@ -87,11 +87,12 @@
             <ul>
               <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Consulta em etapas, da anamnese à entrega</span></li>
               <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Prontuário, exames e documentos em PDF</span></li>
-              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>O paciente acompanha o plano pelo celular</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Corpo em 3D que mostra onde medir cada dobra</span></li>
             </ul>
-            <p class="ramo-produto"><strong>NutriWay, gestão para nutricionistas</strong><span>Em fase de piloto. Também adaptamos para outras áreas da saúde</span></p>
+            <p class="ramo-produto"><strong>NutriWay, gestão para nutricionistas</strong><span>Para computador com Windows 10 ou 11. Também adaptamos para outras áreas da saúde</span></p>
             <div class="ramo-acoes">
               <a class="botao escuro" data-wa-cta="ramo-clinica" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Cl%C3%ADnica.%20Quero%20saber%20mais%20sobre%3A%20NutriWay%2C%20gest%C3%A3o%20para%20nutricionistas." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="https://produto.mercadolivre.com.br/MLB-8231818100-software-para-nutricionista-prontuario-e-plano-alimentar-_JM" target="_blank" rel="noopener">Comprar no Mercado Livre</a>
             </div>
           </div>
           <div class="ramo-tela"><img src="/images/home/clinica-1440.webp" srcset="/images/home/clinica-800.webp 800w, /images/home/clinica-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Painel do NutriWay com a agenda do dia e os planos a entregar, dados fictícios" loading="lazy"><div class="prato" data-mov="prato" role="img" aria-label="Exemplo de plano: 100 g de arroz, 100 g de feijão e 100 g de frango somam 363 kcal, 39,3 g de proteína e 41,7 g de carboidrato"><ul><li>Arroz branco cozido <span>100 g</span></li><li>Feijão carioca cozido <span>100 g</span></li><li>Frango grelhado <span>100 g</span></li></ul><dl><div data-soma="0,128,204,363" data-max="420" data-unidade="kcal"><dt>Energia</dt><dd>363 kcal</dd><i style="--v:.864"></i></div><div data-soma="0,2.5,7.3,39.3" data-max="50" data-unidade="g"><dt>Proteína</dt><dd>39,3 g</dd><i style="--v:.786"></i></div><div data-soma="0,28.1,41.7,41.7" data-max="60" data-unidade="g"><dt>Carboidrato</dt><dd>41,7 g</dd><i style="--v:.695"></i></div></dl><small>Exemplo com valores da tabela TACO</small></div></div>
@@ -139,7 +140,19 @@
       </figure>
     </section>
 
-    <section class="rua" id="rua" aria-labelledby="rua-titulo">
+    <section class="rua corpo" id="corpo" data-so-ramo="clinica" aria-labelledby="corpo-titulo" hidden>
+      <div class="largura">
+        <div class="corpo-texto">
+          <h2 id="corpo-titulo">O corpo em 3D mostra onde medir</h2>
+          <p class="rua-intro">Gire o boneco e toque no número: o campo daquela medida abre para preencher. Com as medidas, sai a composição corporal.</p>
+          <ol class="corpo-pontos"><li data-lado="frente"><b>1</b>Peitoral</li><li data-lado="costas"><b>2</b>Axilar média</li><li data-lado="costas"><b>3</b>Tríceps</li><li data-lado="costas"><b>4</b>Subescapular</li><li data-lado="frente"><b>5</b>Abdominal</li><li data-lado="frente"><b>6</b>Suprailíaca</li><li data-lado="frente"><b>7</b>Coxa</li><li data-lado="frente"><b>8</b>Cintura</li><li data-lado="frente"><b>9</b>Quadril</li></ol>
+          <p class="rua-nota">Boneco real do NutriWay, no protocolo de 7 dobras.</p>
+        </div>
+        <video class="corpo-video" id="corpo-video" data-video="/videos/home/corpo-3d.mp4" poster="/images/home/corpo-3d.webp" width="720" height="1020" muted loop playsinline preload="none" aria-label="Corpo humano em 3D girando, com nove pontos de medida numerados"></video>
+      </div>
+    </section>
+
+    <section class="rua" id="rua" data-so-ramo="loja" aria-labelledby="rua-titulo" hidden>
       <div class="largura">
         <h2 id="rua-titulo">Uma ordem de serviço, do balcão à porta do cliente</h2>
         <p class="rua-intro">Caixa, rastreio da equipe e celular do dono no mesmo sistema. Ninguém digita a mesma coisa duas vezes.</p>
