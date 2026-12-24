@@ -25,7 +25,11 @@ export const VITRINE_DESTINATIONS = [
   {id:'whatsapp',label:'WhatsApp'},
   {id:'produto-artisys',label:'Produto ArtiSys (compra)'},
   {id:'github',label:'GitHub (sistema gratuito)'},
-  {id:'segmento-advocacia',label:'Soluções por segmento · Advocacia'}
+  {id:'segmento-advocacia',label:'Soluções por segmento · Advocacia'},
+  {id:'segmento-obra',label:'Soluções por segmento · Obra e instalações'},
+  {id:'segmento-loja',label:'Soluções por segmento · Loja com equipe na rua'},
+  {id:'segmento-clinica',label:'Soluções por segmento · Clínica'},
+  {id:'segmento-outro',label:'Soluções por segmento · Outro ramo'}
 ] as const;
 const vitrineDestinations=new Set<string>(VITRINE_DESTINATIONS.map(x=>x.id));
 /** Landing de serviços para advocacia (/advocacia/): origem própria, cliques por serviço. */
