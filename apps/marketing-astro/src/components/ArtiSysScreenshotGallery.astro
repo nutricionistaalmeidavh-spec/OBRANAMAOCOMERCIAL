@@ -53,7 +53,7 @@ const screens=products.flatMap(product=>(product.media?.gallery || []).map(media
   .as-embla-container{display:flex;gap:16px;touch-action:pan-y pinch-zoom}
   .as-embla-slide{flex:0 0 min(74%,830px);min-width:0}
   .as-gallery-figure{margin:0;border-radius:var(--as-radius-lg);background:#16264d;overflow:hidden}
-  .as-gallery-figure img{width:100%;aspect-ratio:16/10;display:block;object-fit:contain;background:#f4f6fb}
+  .as-gallery-figure img{width:100%;height:auto;aspect-ratio:16/10;display:block;object-fit:cover;object-position:left top;background:#f4f6fb}
   figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;padding:20px 24px}
   figcaption div{display:grid}
   figcaption strong{font-size:21px;font-weight:800;letter-spacing:-.015em}

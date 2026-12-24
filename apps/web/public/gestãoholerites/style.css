@@ -66,7 +66,7 @@ figcaption{margin-top:10px;font-size:16px;color:var(--apoio)}
 .screen-container{display:flex;gap:16px;min-width:0}
 .screen-card{flex:0 0 min(86vw,700px);min-width:0;overflow:hidden;scroll-snap-align:start;border-radius:22px;background:var(--noite-cartao);text-decoration:none}
 .screen-media{height:clamp(320px,44vw,560px);padding:14px;background:#f4f6fb}
-.screen-card img{width:100%;height:100%;object-fit:contain}
+.screen-card img{width:100%;height:100%;object-fit:contain;object-position:center top}
 .screen-card>div:last-child{padding:20px 24px 22px}
 .screen-card strong{font-size:23px;font-weight:800;letter-spacing:-.02em}
 .screen-card:hover strong{text-decoration:underline;text-underline-offset:5px}

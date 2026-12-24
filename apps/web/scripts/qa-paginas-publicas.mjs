@@ -53,10 +53,13 @@ try{
       await Promise.race([Promise.all(telas.map(i=>i.decode().catch(()=>{}))),new Promise(ok=>setTimeout(ok,4000))]);
       return {sobra:document.documentElement.scrollWidth-document.documentElement.clientWidth,
         vazias:telas.filter(i=>!i.naturalWidth).map(i=>i.src),
+        // Altura presa no atributo da imagem deixa uma faixa vazia em volta da tela.
+        folga:telas.filter(i=>i.naturalWidth>150&&getComputedStyle(i).objectFit==='contain'&&!i.closest('.screen-card')&&i.clientHeight>1.6*i.clientWidth*i.naturalHeight/i.naturalWidth).map(i=>i.src),
         fonte:getComputedStyle(document.querySelector('h1')).fontFamily};
     });
     assert.ok(m.sobra<=0,`${nome} ${width}px: ${m.sobra}px mais larga que a tela`);
     assert.deepEqual(m.vazias,[],nome+': tela sem carregar');
+    assert.deepEqual(m.folga,[],`${nome} ${width}px: tela com faixa vazia`);
     assert.match(m.fonte,/Rethink Sans/,nome+': fonte da marca');
     assert.deepEqual(erros,[],nome+' '+width);
     if(nome==='links'){
