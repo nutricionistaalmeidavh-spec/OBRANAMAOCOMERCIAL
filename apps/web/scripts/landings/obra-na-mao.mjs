@@ -1,6 +1,7 @@
 // Landing dedicada do Obra na Mão. Gerada por generate-product-pages.mjs no lugar do template genérico.
 // Prints em /sistemas/obra-na-mao-media/ vêm do app real com dados de demonstração.
 import { renderSalesLinks } from './sales-links.mjs';
+import { COMPRA_PELO_WHATSAPP, linkDeCompra, marcaDeCompra, textoDeCompra } from './compra.mjs';
 
 const MEDIA = '/sistemas/obra-na-mao-media';
 
@@ -22,12 +23,14 @@ const faq = [
   ['Em que computador ele roda?', 'O sistema principal é um aplicativo para Windows. Ele vem com um complemento web para acompanhar e registrar pelo celular.'],
   ['Funciona para mais de uma obra e mais de uma empresa?', 'Sim. Você cadastra várias obras e empresas, e cada tela filtra por empresa, obra e período.'],
   ['Consigo trazer o que eu já tenho em planilha?', 'Sim. Obras, materiais e outros cadastros podem ser importados por planilha.'],
-  ['Como recebo depois de comprar?', 'Após o pagamento, você recebe por e-mail o acesso, a licença e o link de download.'],
+  ['Como recebo depois de comprar?', COMPRA_PELO_WHATSAPP
+    ? 'Você combina o pagamento com a gente pelo WhatsApp e, depois de confirmado, recebe o acesso, a licença e o link de download.'
+    : 'Após o pagamento, você recebe por e-mail o acesso, a licença e o link de download.'],
   ['Já sou cliente. Por onde eu entro?', 'Pelo botão "Já sou cliente", no topo e no fim desta página.'],
 ];
 
 export function renderObraNaMaoPage(product, { headTags }) {
-  const buy = (label, cls = 'btn btn-primary') => `<a class="${cls}" data-product-cta href="${esc(product.ctaHref)}">${esc(label)}</a>`;
+  const buy = (label, posicao, cls = 'btn btn-primary') => `<a class="${cls}" data-product-cta${marcaDeCompra(product, posicao)} href="${esc(linkDeCompra(product))}"${COMPRA_PELO_WHATSAPP ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(textoDeCompra(product, label))}</a>`;
   const access = `<a class="btn btn-ghost" href="${esc(product.accessHref)}">Já sou cliente</a>`;
   return `<!doctype html>
 <html lang="pt-BR">
@@ -61,7 +64,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <p class="eyebrow">Obra na Mão · gestão de obras</p>
           <h1 id="product-title">O RDO de hoje, o material que chegou e <em>quanto a obra já deu de lucro.</em></h1>
           <p class="lead">Tudo na mesma tela. O Obra na Mão foi feito dentro de uma empresa de instalações hidráulicas, para resolver a bagunça de caderno, WhatsApp e planilha que toda obra tem.</p>
-          <div class="hero-actions">${buy('Comprar por ' + product.priceLabel + '/ano')}${renderSalesLinks(product, 'topo', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}${access}</div>
+          <div class="hero-actions">${buy('Comprar por ' + product.priceLabel + '/ano', 'topo')}${renderSalesLinks(product, 'topo', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}${access}</div>
           <ul class="hero-points"><li>Licença anual, sem mensalidade</li><li>Windows + acesso pelo celular</li><li>Várias obras e empresas</li></ul>
         </div>
         <figure class="hero-shot">
@@ -116,7 +119,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <h2 id="como-title">Da compra ao uso em quatro passos.</h2>
         <ol class="steps">
           <li><strong>Compre</strong><span>Licença anual de ${esc(product.priceLabel)}.</span></li>
-          <li><strong>Receba o acesso</strong><span>Licença e link de download chegam no seu e-mail.</span></li>
+          <li><strong>Receba o acesso</strong><span>${COMPRA_PELO_WHATSAPP ? 'Pagamento confirmado, a gente envia a licença e o link de download.' : 'Licença e link de download chegam no seu e-mail.'}</span></li>
           <li><strong>Cadastre ou importe</strong><span>Empresa, obras e materiais, à mão ou por planilha.</span></li>
           <li><strong>Use no dia a dia</strong><span>RDO, estoque e financeiro alimentando o mesmo painel.</span></li>
         </ol>
@@ -130,7 +133,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <h2 id="preco-title">${esc(product.priceLabel)} <small>por ano · menos de R$ 25 por mês</small></h2>
           <ul class="checks"><li>RDO, estoque, compras e medições</li><li>Financeiro, fluxo de caixa e DRE por obra</li><li>Várias obras e empresas</li><li>Complemento web para o celular</li><li>Importação de planilhas e relatórios em PDF</li></ul>
         </div>
-        <div class="price-actions">${buy('Comprar Obra na Mão')}${renderSalesLinks(product, 'final', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}</div>
+        <div class="price-actions">${buy('Comprar Obra na Mão', 'final')}${renderSalesLinks(product, 'final', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}</div>
       </div>
     </section>
 

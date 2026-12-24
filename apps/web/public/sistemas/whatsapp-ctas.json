@@ -45,21 +45,29 @@
   "pdv-artisys": [
     "duvida-topo",
     "duvida-final",
+    "comprar-topo",
+    "comprar-final",
     "outro-botao"
   ],
   "pdv-nexus": [
     "duvida-topo",
     "duvida-final",
+    "comprar-topo",
+    "comprar-final",
     "outro-botao"
   ],
   "obra-na-mao": [
     "duvida-topo",
     "duvida-final",
+    "comprar-topo",
+    "comprar-final",
     "outro-botao"
   ],
   "artisys-finance": [
     "duvida-topo",
     "duvida-final",
+    "comprar-topo",
+    "comprar-final",
     "outro-botao"
   ],
   "nutridesk": [

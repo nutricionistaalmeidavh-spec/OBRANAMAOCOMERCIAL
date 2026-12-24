@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { COMPRA_PELO_WHATSAPP, linkDeCompra, textoDeCompra } from './landings/compra.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 
 const publicRoot = new URL('../public/', import.meta.url);
@@ -111,7 +112,9 @@ for (const [slug, [offerId, price]] of directCheckoutOffers) {
   assert.equal(product.priceLabel, new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'}).format(price).replace(/\u00a0/g, ' '), 'public price mismatch: '+slug);
   const page = readCatalog(slug+'/index.html');
   assert.equal((page.match(/data-product-cta/g)||[]).length, 2, 'both buy buttons must target checkout');
-  assert.ok(page.includes('href="'+product.ctaHref+'"'), 'checkout must appear in generated product page: ' + slug);
+  // Com a compra pelo WhatsApp ligada (landings/compra.mjs), nenhum botão pode levar ao checkout.
+  assert.ok(page.includes('href="'+linkDeCompra(product)+'"'), 'purchase link must appear in generated product page: ' + slug);
+  assert.equal(new RegExp('<a [^>]*href="[^"]*comprar\\?oferta=').test(page), !COMPRA_PELO_WHATSAPP, 'purchase channel mismatch: ' + slug);
   // 12/2026: Mercado Livre e WhatsApp são opções extras; o checkout segue sendo o botão principal.
   assert.doesNotMatch(page, /data-product-cta[^>]*mercadolivre/, 'Mercado Livre cannot replace the direct checkout: ' + slug);
   const marketplaceAt = page.indexOf('mercadolivre.com.br');
@@ -246,8 +249,8 @@ for (const product of catalog.products) {
     assert.ok(page.includes(`<strong>${product.priceLabel}</strong>`), 'commercial price unchanged');
     }
     assert.equal((page.match(/data-product-cta/g) || []).length, 2, 'both original CTA locations remain');
-    assert.ok(page.includes(`href="${product.ctaHref}"`), 'the original call-to-action URL remains unchanged');
-    assert.ok(page.includes(`>${product.ctaLabel}</a>`), 'CTA copy must remain unchanged');
+    assert.ok(page.includes(`href="${linkDeCompra(product)}"`), 'the call-to-action follows the purchase channel');
+    assert.ok(page.includes(`>${textoDeCompra(product)}</a>`), 'CTA copy follows the purchase channel');
     if (product.accessHref) {
       assert.ok(page.includes(`href="${product.accessHref}"`), 'customer portal URL must remain unchanged');
       assert.equal((page.match(/>Já sou cliente<\/a>/g) || []).length, 2);
