@@ -21,7 +21,7 @@
   <header class="topo largura" id="topo">
     <a class="marca" href="#topo" aria-label="ArtiSys, início"><img src="/images/home/logo.webp" alt="" width="38" height="38">ArtiSys</a>
     <nav aria-label="Navegação principal">
-      <a href="#rua">Ver funcionando</a>
+      <a href="#ramos" id="ver-funcionando">Ver funcionando</a>
       <a href="#contato">Contato</a>
       <a class="nav-login" href="./sistema.html#portal" title="Acessar o sistema Obra na Mão">Área do cliente</a>
     </nav>
@@ -140,7 +140,19 @@
       </figure>
     </section>
 
-    <section class="rua" id="rua" aria-labelledby="rua-titulo">
+    <section class="rua corpo" id="corpo" data-so-ramo="clinica" aria-labelledby="corpo-titulo" hidden>
+      <div class="largura">
+        <div class="corpo-texto">
+          <h2 id="corpo-titulo">O corpo em 3D mostra onde medir</h2>
+          <p class="rua-intro">Gire o boneco e toque no número: o campo daquela medida abre para preencher. Com as medidas, sai a composição corporal.</p>
+          <ol class="corpo-pontos"><li data-lado="frente"><b>1</b>Peitoral</li><li data-lado="costas"><b>2</b>Axilar média</li><li data-lado="costas"><b>3</b>Tríceps</li><li data-lado="costas"><b>4</b>Subescapular</li><li data-lado="frente"><b>5</b>Abdominal</li><li data-lado="frente"><b>6</b>Suprailíaca</li><li data-lado="frente"><b>7</b>Coxa</li><li data-lado="frente"><b>8</b>Cintura</li><li data-lado="frente"><b>9</b>Quadril</li></ol>
+          <p class="rua-nota">Boneco real do NutriWay, no protocolo de 7 dobras.</p>
+        </div>
+        <video class="corpo-video" id="corpo-video" data-video="/videos/home/corpo-3d.mp4" poster="/images/home/corpo-3d.webp" width="720" height="1020" muted loop playsinline preload="none" aria-label="Corpo humano em 3D girando, com nove pontos de medida numerados"></video>
+      </div>
+    </section>
+
+    <section class="rua" id="rua" data-so-ramo="loja" aria-labelledby="rua-titulo" hidden>
       <div class="largura">
         <h2 id="rua-titulo">Uma ordem de serviço, do balcão à porta do cliente</h2>
         <p class="rua-intro">Caixa, rastreio da equipe e celular do dono no mesmo sistema. Ninguém digita a mesma coisa duas vezes.</p>

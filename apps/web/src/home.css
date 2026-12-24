@@ -105,6 +105,18 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .telas figcaption{padding:24px 26px 28px}
 .telas strong{display:block;font-weight:800;font-size:26px;line-height:1.15;letter-spacing:-.02em}
 .telas span{display:block;margin-top:8px;color:var(--noite-texto)}
+.rua[hidden]{display:none}
+.corpo .largura{display:flex;flex-wrap:wrap;align-items:center;gap:32px clamp(32px,6vw,96px)}
+.corpo-texto{flex:1.3 1 420px;min-width:0}
+.corpo-video{flex:0 1 420px;width:100%;min-width:0;height:auto;aspect-ratio:720/1020;border-radius:22px;background:var(--noite-cartao)}
+.corpo-pontos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:clamp(24px,3vw,40px);padding:0;list-style:none}
+.corpo-pontos li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;background:var(--noite-cartao);transition:opacity .4s}
+.corpo-pontos b{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#2a7d4f;color:#fff;font-size:16px;transition:background .4s,color .4s}
+.corpo.girando li{opacity:.7}
+.corpo.girando li.a-vista{opacity:1}
+.corpo.girando li.a-vista b{background:#ffc81e;color:var(--noite)}
+/* No celular o boneco fica logo acima da lista, para ver os pontos acenderem junto. */
+@media (max-width:760px){.corpo .largura{display:grid;gap:0}.corpo-texto{display:contents}.corpo-video{order:1;width:min(300px,100%);margin:28px auto 0}.corpo-pontos{order:2}.corpo .rua-nota{order:3}.corpo-pontos{grid-template-columns:repeat(2,minmax(0,1fr))}.corpo-pontos li{padding:10px;font-size:17px;gap:10px}}
 .rua-nota{margin-top:20px;font-size:16px;color:var(--noite-texto)}
 
 .passos h2{font-size:clamp(36px,4.4vw,60px);line-height:1}

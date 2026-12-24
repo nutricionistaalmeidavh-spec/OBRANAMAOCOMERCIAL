@@ -39,6 +39,13 @@ describe('página inicial por ramo', () => {
     expect(home.indexOf('href="/sistemas/"')).toBeGreaterThan(home.indexOf('<footer'));
   });
 
+  it('mostra a faixa de rastreio só na loja e a do corpo em 3D só na clínica', () => {
+    const faixas = [...home.matchAll(/<section class="rua[^>]*id="([^"]+)" data-so-ramo="([^"]+)"[^>]* hidden>/g)].map(m => [m[1], m[2]]);
+    expect(faixas).toEqual([['corpo', 'clinica'], ['rua', 'loja']]);
+    expect(home.match(/<section class="rua/g)).toHaveLength(2);
+    expect(existsSync(new URL('../public/videos/home/corpo-3d.mp4', import.meta.url))).toBe(true);
+  });
+
   it('não mostra preço para loja, clínica, advocacia nem sob medida', () => {
     for (const ramo of ramos.slice(1)) {
       const painel = home.split(`id="painel-${ramo}"`)[1].split('</article>')[0];

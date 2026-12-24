@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { systemDestination } from './landing-route';
 
 describe('commercial landing route compatibility', () => {
-  it.each(['', '#', '#topo', '#conteudo', '#servicos', '#prova', '#processo', '#ramos', '#rua', '#contato'])('keeps %s on the public site', hash => {
+  it.each(['', '#', '#topo', '#conteudo', '#servicos', '#prova', '#processo', '#ramos', '#rua', '#corpo', '#contato'])('keeps %s on the public site', hash => {
     expect(systemDestination(hash)).toBeNull();
   });
 
