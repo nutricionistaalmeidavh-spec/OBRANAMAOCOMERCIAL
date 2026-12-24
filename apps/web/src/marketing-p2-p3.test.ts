@@ -13,7 +13,7 @@ describe('P2 central ArtiSys storefront', () => {
     expect(page).toContain('listPrimaryLandingProducts');
     expect(page).toContain('preview={false}');
     expect(page).toContain('<ArtiSysProductGrid');
-    expect(page).toContain('<ArtiSysScreenshotGallery');
+    expect(page).toContain("'pdv-nexus'");
     expect(read('src/layouts/MarketingLayout.astro')).not.toContain("import 'astro-component-kit/global.css'");
     expect(read('src/styles/tokens.css')).not.toContain('@import');
     expect(page).toContain('ItemList');
@@ -56,13 +56,8 @@ describe('P3 real captures and client-side motion', () => {
     }
     expect(read('src/components/ArtiSysProductGrid.astro')).not.toContain('const screenshots:');
   });
-  it('provides Embla keyboard controls and Motion with reduced-motion protection', () => {
-    const source = read('src/components/ArtiSysScreenshotGallery.astro');
-    expect(source).toContain('data-embla');
-    expect(source).toContain('aria-label');
-    expect(source).toContain('aria-live');
+  it('provides Motion with reduced-motion protection', () => {
     const js = read('src/scripts/marketing-interactions.ts');
-    expect(js).toContain('embla-carousel');
     expect(js).toContain("from 'motion'");
     expect(js).toContain('prefers-reduced-motion');
   });

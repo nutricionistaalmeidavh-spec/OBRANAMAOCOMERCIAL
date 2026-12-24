@@ -66,10 +66,7 @@
       },
       "checkoutOfferId": "pdv-artisys-restaurantes",
       "media": {
-        "cover": {
-          "src": "/sistemas/pdv-artisys/media/pdv-gallery-atlas.avif",
-          "alt": "Montagem de capturas reais da operação do PDV ArtiSys"
-        }
+        "cover": {"src": "/sistemas/pdv-artisys/media/capa.webp", "alt": "PDV ArtiSys no notebook com os periféricos de caixa"}
       }
     },
     {
@@ -308,6 +305,7 @@
     },
     {
       "slug": "consultora-amamentacao",
+      "media": {"hero": {"src": "/sistemas/amamentacao/capa.webp", "alt": "Tela inicial do sistema para consultoras de amamentação"}, "cover": {"src": "/sistemas/amamentacao/capa.webp", "alt": "Tela inicial do sistema para consultoras de amamentação"}},
       "name": "Consultora de Amamentação",
       "category": "Saúde",
       "type": "web",
@@ -444,6 +442,7 @@
     },
     {
       "slug": "nutriway",
+      "media": {"hero": {"src": "/sistemas/nutriway-telas/painel.webp", "alt": "Painel do NutriWay com dados de demonstração"}, "cover": {"src": "/sistemas/nutriway-telas/painel.webp", "alt": "Painel do NutriWay com dados de demonstração"}},
       "name": "NutriWay",
       "category": "Saúde",
       "type": "desktop",

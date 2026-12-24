@@ -13,11 +13,11 @@ assert.ok(page.includes('href="https://artisys.dev/sistemas/"'), 'canonical miss
 assert.ok(page.includes('content="index,follow"'), 'public catalog accidentally noindexed');
 assert.ok(page.includes('application/ld+json'), 'structured data absent');
 assert.ok(page.includes('data-catalog-filter'), 'static filter absent');
-assert.ok(page.includes('data-embla'), 'real screenshot carousel absent');
+assert.ok(!page.includes('data-product="pdv-nexus"'), 'PDV Nexus voltou à lista');
 assert.ok(!page.includes('data-marketplace-item="MLB7417818080"'), 'retired Oficina marketplace item has returned');
 const productCount = (page.match(/data-catalog-item/g) || []).length;
-assert.equal(productCount, loadCanonicalCatalog().products.length, 'not all canonical products are in the static storefront');
-for (const product of primary) {
+assert.equal(productCount, loadCanonicalCatalog().products.length - 1, 'not all canonical products are in the static storefront');
+for (const product of primary.filter(item => item.slug !== 'pdv-nexus')) {
   const path = new URL(product.href).pathname;
   assert.ok(page.includes('href="' + path + '"') || page.includes('href="' + product.href + '"'), 'system link absent: ' + product.slug);
 }
