@@ -16,7 +16,7 @@ const LINK_LABELS: Record<string, string> = {
   'kit-artisys': 'Kit ArtiSys (Hotmart)',
   'ramo-obra': 'Ramo · Obra e instalações', // Abrem a página inicial já no ramo.
   'ramo-loja': 'Ramo · Loja com equipe na rua',
-  'ramo-clinica': 'Ramo · Clínica',
+  'ramo-clinica': 'Ramo · Nutrição',
   'ramo-advocacia': 'Ramo · Advocacia',
   'ramo-outro': 'Ramo · Outro ramo'
 };
