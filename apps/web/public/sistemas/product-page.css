@@ -261,6 +261,10 @@ body:not(.finance-page){
 .nutriway-tela{display:flex;flex-direction:column;margin:0;overflow:hidden;border-radius:24px;background:#d9ede0}
 .nutriway-tela>img,.nutriway-prato{margin:20px 20px 0;border-radius:14px}
 .nutriway-tela>img{display:block;width:calc(100% - 40px);height:auto;aspect-ratio:8/5;object-fit:cover;object-position:left top;background:#fff}
+.clinica-tela>img{aspect-ratio:1366/820}
+.clinica-mes>div{flex:1;min-height:260px;margin:20px 20px 0;border-radius:14px;background:#fff}
+.product-hero>.fila{align-self:center}
+@media(max-width:899px){.product-hero>.fila{margin-top:32px}}
 .nutriway-inteira>img{object-fit:contain;object-position:center}
 .nutriway-prato{display:grid}
 .nutriway-tela figcaption{padding:20px 24px 24px}

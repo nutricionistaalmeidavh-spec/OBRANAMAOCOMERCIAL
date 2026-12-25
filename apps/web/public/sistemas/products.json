@@ -500,6 +500,78 @@
       }
     },
     {
+      "slug": "clinica",
+      "media": {
+        "hero": {
+          "src": "/sistemas/clinica-telas/agenda.webp",
+          "alt": "Agenda do ArtiSys Clínica com dados de demonstração"
+        },
+        "cover": {
+          "src": "/sistemas/clinica-telas/agenda.webp",
+          "alt": "Agenda do ArtiSys Clínica com dados de demonstração"
+        }
+      },
+      "name": "ArtiSys Clínica",
+      "category": "Saúde",
+      "type": "desktop",
+      "status": "available",
+      "pageMode": "individual",
+      "priceLabel": "Sob consulta",
+      "summary": "Agenda, recepção, prontuário e financeiro da clínica em um só programa, com a ficha certa para cada profissional.",
+      "audience": "Clínicas e consultórios com médicos, dentistas, psicólogos, fisioterapeutas e outras áreas, que hoje dividem a rotina entre agenda de papel, planilha e mensagem.",
+      "features": [
+        "Agenda por profissional e quadro da recepção",
+        "Ficha por profissão, com odontograma e mapa corporal",
+        "Cobrança, caixa, recibo em PDF e repasse dos profissionais",
+        "Arquivo do Receita Saúde para conferir e importar no e-CAC",
+        "Guias de convênio em lote TISS e controle de glosa",
+        "Pacotes de sessões, estoque e lista de contatos"
+      ],
+      "benefits": [
+        "A recepção vê quem chegou, há quanto tempo espera e quem falta pagar",
+        "Cada profissional registra do seu jeito, e o registro de psicologia fica fechado para os colegas",
+        "O mês fecha com entradas, saídas e repasses no mesmo lugar"
+      ],
+      "steps": [
+        "Marque uma demonstração e veja o sistema com uma clínica de exemplo",
+        "Combinamos a instalação no computador da clínica e o acesso da equipe",
+        "Cadastre profissionais e pacientes e comece pela agenda"
+      ],
+      "faq": [
+        {
+          "question": "Funciona sem internet?",
+          "answer": "Sim. O sistema fica no computador da clínica. A internet é usada na ativação, nas atualizações e em serviços online, como nota fiscal e WhatsApp."
+        },
+        {
+          "question": "Onde ficam os dados dos pacientes?",
+          "answer": "No computador da clínica, com cópia de segurança criptografada. A ArtiSys não recebe cadastro nem prontuário."
+        },
+        {
+          "question": "Dá para usar em mais de um computador ou no celular?",
+          "answer": "Sim, pelo Wi-Fi da clínica, em aparelhos autorizados por vocês. O computador principal precisa ter Windows 10 ou 11, 64 bits."
+        },
+        {
+          "question": "O que é contratado por fora?",
+          "answer": "Emissão de nota fiscal, mensagens automáticas pelo WhatsApp e certificado digital dependem de serviços de outras empresas, se a clínica quiser usar."
+        },
+        {
+          "question": "Dá para testar antes?",
+          "answer": "Sim. O programa abre completo por 14 dias. Depois, sem a licença, você continua consultando tudo e fazendo cópia de segurança, só não lança dados novos."
+        },
+        {
+          "question": "A recepção vê o prontuário?",
+          "answer": "Não. Cada perfil abre só o que precisa, e os acessos ao prontuário ficam registrados."
+        }
+      ],
+      "featured": false,
+      "ctaLabel": "Marcar uma demonstração",
+      "ctaHref": "/?ramo=consultorio#contato",
+      "seo": {
+        "title": "ArtiSys Clínica | Sistema para clínicas",
+        "description": "Agenda, recepção, prontuário por profissão e financeiro em um só programa para Windows. Para clínicas e consultórios de várias áreas."
+      }
+    },
+    {
       "slug": "wppprospector",
       "name": "WppProspector",
       "category": "CRM",

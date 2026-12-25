@@ -3,6 +3,7 @@
     "contato-projeto",
     "ramo-obra",
     "ramo-loja",
+    "ramo-consultorio",
     "ramo-clinica",
     "ramo-advocacia",
     "ramo-outro",
@@ -71,6 +72,11 @@
     "outro-botao"
   ],
   "nutriway": [
+    "duvida-topo",
+    "duvida-final",
+    "outro-botao"
+  ],
+  "clinica": [
     "duvida-topo",
     "duvida-final",
     "outro-botao"

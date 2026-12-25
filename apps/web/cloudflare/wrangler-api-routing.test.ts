@@ -41,7 +41,7 @@ describe('production Worker asset routing regression', () => {
     }
     for (const path of [
       '/sistemas/','/sistemas/pdv-artisys/','/sistemas/pdv-nexus/','/sistemas/obra-na-mao/',
-      '/sistemas/artisys-finance/','/sistemas/nutriway/','/sistemas/nutridesk','/sistemas/nutridesk/','/wppprospector/','/oficina/',
+      '/sistemas/artisys-finance/','/sistemas/nutriway/','/sistemas/clinica/','/sistemas/nutridesk','/sistemas/nutridesk/','/wppprospector/','/oficina/',
       '/gest%C3%A3oholerites/','/devkits/catalogo', '/devkits/catalogo/kits.json'
     ]) {
       expect(invokesWorker(path), path).toBe(true);

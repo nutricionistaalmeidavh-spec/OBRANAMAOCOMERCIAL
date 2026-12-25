@@ -47,8 +47,8 @@ const seo={
   image:'/oficina/media/dashboard.webp'
 };
 describe('Marketing SEO owner dashboard backend',()=>{
-  it('limits routes to the nine local landings plus catalog',()=>{
-    expect(marketingPages()).toHaveLength(10);
+  it('limits routes to the ten local landings plus catalog',()=>{
+    expect(marketingPages()).toHaveLength(11);
     expect(marketingPages().map(p=>p.slug)).toContain('gestao-holerites');
     expect(marketingPages().find(p=>p.slug==='pospdv')?.path).toBe('/sistemas/pospdv/');
     expect(marketingPages().map(p=>p.slug)).not.toContain('consultora-amamentacao');
@@ -63,12 +63,12 @@ describe('Marketing SEO owner dashboard backend',()=>{
     expect(badSave?.status).toBe(403);
     expect(env.DB.prepare).not.toHaveBeenCalled();
   });
-  it('returns all ten pages and editable source metadata without needing a paid service',async()=>{
+  it('returns all eleven pages and editable source metadata without needing a paid service',async()=>{
     const env=environment();
     const list=await handleOwnerMarketingSeo(new Request(url),env as never,owner,now);
     expect(list?.status).toBe(200);
     const data=await list!.json() as any;
-    expect(data.pages).toHaveLength(10);
+    expect(data.pages).toHaveLength(11);
     const detail=await handleOwnerMarketingSeo(new Request(url+'?slug=oficina'),env as never,owner,now);
     const state=await detail!.json() as any;
     expect(state.page.original.title).toBe('Old title');

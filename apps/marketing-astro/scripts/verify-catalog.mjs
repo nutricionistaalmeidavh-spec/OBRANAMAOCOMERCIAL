@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { listPrimaryLandingProducts } from '../../web/catalog-contract.mjs';
 const products=listPrimaryLandingProducts();
-assert.equal(products.length,9);
-assert.equal(new Set(products.map(p=>p.href)).size,9);
+assert.equal(products.length,10);
+assert.equal(new Set(products.map(p=>p.href)).size,10);
 assert.ok(products.some(p => p.slug === 'pospdv' && p.href === 'https://artisys.dev/sistemas/pospdv/'));
 for(const p of products) {
   assert.ok(p.href.startsWith('https://artisys.dev/'));

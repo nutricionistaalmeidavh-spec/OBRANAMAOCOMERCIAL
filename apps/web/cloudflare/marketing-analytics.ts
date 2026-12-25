@@ -15,6 +15,7 @@ export const HOME_DESTINATIONS = [
   {id:'advocacia',label:'Página de advocacia'},
   {id:'ramo-obra',label:'Escolheu o ramo · Obra e instalações'},
   {id:'ramo-loja',label:'Escolheu o ramo · Loja com equipe na rua'},
+  {id:'ramo-consultorio',label:'Escolheu o ramo · Clínica'},
   {id:'ramo-clinica',label:'Escolheu o ramo · Nutrição'},
   {id:'ramo-advocacia',label:'Escolheu o ramo · Advocacia'},
   {id:'ramo-outro',label:'Escolheu o ramo · Outro ramo'}

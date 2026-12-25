@@ -133,6 +133,29 @@ function renderNutriwayTelas() {
   </section>`;
 }
 
+/** Um atendimento andando da confirmação ao pagamento (movimento.js). A página inicial usa a mesma peça. */
+const FILA = `<div class="fila" data-mov="fila" role="img" aria-label="Exemplo de atendimento: Marina confirma às 8h02, chega às 8h51, é atendida às 9h e paga por Pix às 9h42"><p>Marina Teste Alves <span>Consulta, 9h</span></p><ol><li><b>Confirmou presença</b><span>8h02</span></li><li><b>Chegou na recepção</b><span>8h51</span></li><li><b>Em atendimento</b><span>9h00</span></li><li><b>Pagou por Pix</b><span>9h42</span></li></ol><dl><dt>Atendidos hoje</dt><dd data-de="7" data-ate="8">8</dd></dl></div>`;
+/** Resultado do mês da tela Financeiro, em barras que crescem (movimento.js). */
+const MES = `<div class="degraus" data-mov="degraus" role="img" aria-label="Mês de demonstração: entrou R$ 5.710, saiu R$ 4.190 e sobrou R$ 1.520"><div data-pe="100%"><i style="--cor:#04716c;--topo:0%;--alto:100%"></i><b>R$ 5.710</b><span>Entrou</span></div><div data-pe="0%"><i style="--cor:#c2410c;--topo:0%;--alto:73.4%"></i><b>R$ 4.190</b><span>Saiu</span></div><div data-pe="100%"><i style="--cor:#0257e6;--topo:73.4%;--alto:26.6%"></i><b>R$ 1.520</b><span>Sobrou</span></div></div>`;
+
+/** Capturas do ArtiSys Clínica, com clínica e pacientes fictícios. Usa o mesmo bloco de telas do NutriWay. */
+const CLINICA_TELAS = [
+  ['agenda', 'O dia de todos os profissionais', 'Cada um na sua coluna, com confirmação, retorno e encaixe.', 'Agenda do ArtiSys Clínica com os profissionais lado a lado', ' nutriway-larga'],
+  ['recepcao', 'A recepção sabe quem chegou', 'O quadro mostra há quanto tempo cada pessoa espera e quem falta pagar.', 'Quadro da recepção com os pacientes do dia'],
+  ['registro', 'O atendimento em uma tela', 'Histórico, evolução e documentos do paciente ficam juntos.', 'Registro do atendimento no ArtiSys Clínica'],
+  ['odontograma', 'Odontograma que vira orçamento', 'Marque o dente e o procedimento, e o orçamento sai pronto.', 'Odontograma com os procedimentos marcados'],
+  ['fisioterapia', 'Fisioterapia com mapa corporal', 'Ponto de dor, escala e evolução a cada sessão.', 'Ficha de fisioterapia com mapa corporal e escala de dor'],
+  ['resultado', 'O mês fechado sem planilha', 'Quanto entrou, quanto saiu e o repasse de cada profissional.', 'Resultado do mês com entradas, saídas e repasses'],
+  null,
+];
+function renderClinicaTelas() {
+  return `<section class="nutriway-telas" id="telas" aria-labelledby="telas-title">
+    <h2 id="telas-title">Da recepção ao fechamento do mês</h2>
+    <div>${CLINICA_TELAS.map((tela) => { if (!tela) return `<figure class="nutriway-tela clinica-mes"><div>${MES}</div><figcaption><strong>O que sobrou, sem fazer conta</strong><span>Entrou, saiu e sobrou, pela data de cada pagamento.</span></figcaption></figure>`; const [nome, titulo, texto, alt, classe] = tela; return `<figure class="nutriway-tela clinica-tela${classe || ''}"><img src="../clinica-telas/${nome}.webp" width="1366" height="820" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"><figcaption><strong>${escapeHtml(titulo)}</strong><span>${escapeHtml(texto)}</span></figcaption></figure>`; }).join('')}</div>
+    <p>Telas reais do ArtiSys Clínica, com clínica e pacientes fictícios.</p>
+  </section>`;
+}
+
 /** Editorial Financeiro hero keeps all imagery from real, self-hosted Electron captures. */
 function renderFinanceHero(product, access, status) {
   return `<section class="product-hero" aria-labelledby="product-title">
@@ -225,9 +248,10 @@ function renderProductPage(product) {
   <a class="skip-link" href="#product-title">Ir para o produto</a>
   ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/outros-sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/outros-sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
-    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : product.slug === 'nutriway' ? ' product-hero--corpo' : ''}" aria-labelledby="product-title">
+    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ['nutriway', 'clinica'].includes(product.slug) ? ' product-hero--corpo' : ''}" aria-labelledby="product-title">
       <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${marcaDeCompra(product, 'topo')}${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('topo')}${access}</div></div>
       ${product.slug === 'nutriway' ? CORPO : ''}
+      ${product.slug === 'clinica' ? FILA : ''}
       ${product.slug === 'pdv-artisys' ? '<figure class="pdv-featured-picture"><div class="pdv-photo pdv-photo--overview" role="img" aria-label="PDV ArtiSys em notebook com periféricos de caixa, balança, leitor de código e QR Code."></div><figcaption>PDV ArtiSys · visão geral e periféricos</figcaption></figure>' : ''}
       ${product.slug === 'artisys-finance' ? '<figure class="finance-featured-picture"><a href="#financeiro-em-acao" aria-label="Conhecer as capturas reais do ArtiSys Financeiro"><img src="./media/dashboard-real.webp" width="1440" height="900" alt="Dashboard real do ArtiSys Financeiro com saldos, contas a pagar e receber e fluxo de caixa." fetchpriority="high" decoding="async"></a><figcaption>Dashboard real do aplicativo · dados de demonstração</figcaption></figure>' : ''}
       <aside class="product-facts" aria-label="Resumo comercial"><div><span>Status</span><strong>${escapeHtml(status)}</strong></div><div><span>Formato</span><strong>${escapeHtml(typeLabel(product.type))}</strong></div><div><span>Investimento</span><strong>${escapeHtml(product.priceLabel)}</strong></div></aside>
@@ -235,6 +259,7 @@ function renderProductPage(product) {
     ${product.slug === 'artisys-finance' ? renderFinanceFeatures() : ''}
     ${product.slug === 'pdv-artisys' ? renderPdvGallery() : ''}
     ${product.slug === 'nutriway' ? renderNutriwayTelas() : ''}
+    ${product.slug === 'clinica' ? renderClinicaTelas() : ''}
     ${product.slug === 'artisys-finance' ? '<div class="finance-gallery-shell">' + renderFinanceGallery() + '</div>' : ''}
     <div class="product-details">
     <section class="content-section split-section" aria-labelledby="audience-title"><div><p class="section-kicker">Para quem é</p><h2 id="audience-title">Feito para uma rotina real.</h2></div><p class="large-copy">${escapeHtml(product.audience)}</p></section>

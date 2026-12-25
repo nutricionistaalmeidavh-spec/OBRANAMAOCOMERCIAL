@@ -155,6 +155,22 @@
         setTimeout(() => somar(k + 1), 480 + k * 850);
       });
     },
+    // Um atendimento do começo ao fim: a linha desce, cada etapa acende e o contador do dia sobe.
+    fila(el) {
+      const etapas = [...el.querySelectorAll('li')], total = el.querySelector('dd'), fim = total.textContent;
+      total.textContent = total.dataset.de;
+      etapas.forEach((li, k) => {
+        const t = 300 + k * 750;
+        mover(li, { opacity: .3 }, { opacity: 1 }, 360, t);
+        for (const x of li.children) mover(x, { transform: 'translateX(22px)' }, { transform: 'none' }, 460, t);
+        li.animate([{ transform: 'scaleY(0)' }, { transform: 'none' }], { pseudoElement: '::before', duration: 420, delay: t - 380, easing: VAI, fill: 'backwards' });
+        li.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.25)', offset: .6 }, { transform: 'none' }], { pseudoElement: '::after', duration: 460, delay: t, easing: SAI, fill: 'backwards' });
+      });
+      setTimeout(() => {
+        total.textContent = fim;
+        total.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: .4 }, { transform: 'none' }], { duration: 480, easing: SAI });
+      }, 300 + etapas.length * 750);
+    },
     impressora(el) {
       const folha = el.querySelector('a');
       const y = p => `translateY(${-p}%)`;

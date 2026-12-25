@@ -5,7 +5,7 @@ import { HOME_DESTINATIONS } from '../cloudflare/marketing-analytics';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const home = read('../index.html');
-const ramos = ['obra', 'loja', 'clinica', 'advocacia', 'outro'];
+const ramos = ['obra', 'loja', 'consultorio', 'clinica', 'advocacia', 'outro'];
 
 describe('página inicial por ramo', () => {
   it('tem aba, painel, opção no formulário e contagem própria para cada ramo', () => {
@@ -31,7 +31,7 @@ describe('página inicial por ramo', () => {
 
   it('destaca o Obra na Mão e deixa os demais sistemas só no rodapé', () => {
     expect(home).toContain('href="/sistemas/obra-na-mao/"');
-    // Única exceção: o anúncio do NutriWay, dentro do ramo Clínica.
+    // Única exceção: o anúncio do NutriWay, dentro do ramo Nutrição.
     const clinica = home.split('id="painel-clinica"')[1].split('</article>')[0];
     expect(home.match(/mercadolivre\.com\.br/g)).toHaveLength(1);
     expect(clinica).toContain('href="https://produto.mercadolivre.com.br/MLB-8231818100-');
@@ -40,10 +40,10 @@ describe('página inicial por ramo', () => {
     expect(home).not.toMatch(/href="\/(sistemas|links)\/"/);
   });
 
-  it('mostra a faixa de rastreio só na loja e a do corpo em 3D só na clínica', () => {
+  it('mostra a faixa de rastreio só na loja a do paciente só na clínica e a do corpo em 3D só na nutrição', () => {
     const faixas = [...home.matchAll(/<section class="rua[^>]*id="([^"]+)" data-so-ramo="([^"]+)"[^>]* hidden>/g)].map(m => [m[1], m[2]]);
-    expect(faixas).toEqual([['corpo', 'clinica'], ['rua', 'loja']]);
-    expect(home.match(/<section class="rua/g)).toHaveLength(2);
+    expect(faixas).toEqual([['corpo', 'clinica'], ['paciente', 'consultorio'], ['rua', 'loja']]);
+    expect(home.match(/<section class="rua/g)).toHaveLength(3);
     expect(existsSync(new URL('../public/videos/home/corpo-3d.mp4', import.meta.url))).toBe(true);
   });
 

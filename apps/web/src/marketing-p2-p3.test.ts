@@ -17,8 +17,8 @@ describe('P2 central ArtiSys storefront', () => {
     expect(read('src/layouts/MarketingLayout.astro')).not.toContain("import 'astro-component-kit/global.css'");
     expect(read('src/styles/tokens.css')).not.toContain('@import');
     expect(page).toContain('ItemList');
-    expect(listPrimaryLandingProducts()).toHaveLength(9);
-    expect(new Set(listPrimaryLandingProducts().map(p => p.href)).size).toBe(9);
+    expect(listPrimaryLandingProducts()).toHaveLength(10);
+    expect(new Set(listPrimaryLandingProducts().map(p => p.href)).size).toBe(10);
   });
   it('filters server-rendered cards without a duplicated in-browser product store', () => {
     const grid = read('src/components/ArtiSysProductGrid.astro');
