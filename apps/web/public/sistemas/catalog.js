@@ -16,7 +16,7 @@
   const dialogFeatures = document.getElementById('dialog-features');
   const dialogActions = document.getElementById('dialog-actions');
   const typeLabel = { desktop: 'Desktop', web: 'Web', saas: 'SaaS', marketplace: 'ArtiSys' };
-  const statusLabel = { available: 'Disponível', managed: 'Integrado à Central', coming_soon: 'Em breve' };
+  const statusLabel = { available: 'Disponível', demo: 'Sob demonstração', managed: 'Integrado à Central', coming_soon: 'Em breve' };
 
   function normalize(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

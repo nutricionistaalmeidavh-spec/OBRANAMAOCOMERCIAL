@@ -91,7 +91,7 @@ assert.doesNotMatch(financeDesignJs, /https?:\/\/|MutationObserver|fetch\(/, 'no
 const catalog = JSON.parse(readCatalog('products.json'));
 
 assert.equal(catalog.version, 3, 'catalog version must be 3 after presentation-mode rollout');
-assert.equal(catalog.products.length, 10, 'the six existing items and three dedicated landing destinations must be present');
+assert.equal(catalog.products.length, 11, 'the six existing items and four dedicated landing destinations must be present');
 assert.equal(catalog.collections.length, 1, 'only Agro collection is approved for this rollout');
 assert.equal(catalog.collections[0].slug, 'agro');
 
@@ -267,7 +267,7 @@ for (const product of catalog.products) {
   }
 }
 
-assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'pospdv'].sort());
+assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'plennus-clinic', 'pospdv'].sort());
 
 const lactation = catalog.products.find((product) => product.slug === 'consultora-amamentacao');
 assert.ok(lactation, 'Consultora de Amamentação must exist');

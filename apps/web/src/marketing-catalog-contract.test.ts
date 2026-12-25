@@ -5,9 +5,9 @@ const root = new URL('../public/', import.meta.url);
 describe('marketing P0 canonical contract', () => {
   it('lists nine approved commercial landings with unique URLs', () => {
     const products = listPrimaryLandingProducts();
-    expect(products).toHaveLength(9);
+    expect(products).toHaveLength(10);
     expect(products.map(p => p.slug)).toEqual([...PRIMARY_LANDING_SLUGS]);
-    expect(new Set(products.map(p => p.href)).size).toBe(9);
+    expect(new Set(products.map(p => p.href)).size).toBe(10);
     for (const product of products) {
       expect(product.href.startsWith('https://artisys.dev/')).toBe(true);
       expect(product.href.includes('oficina-agricola')).toBe(false);

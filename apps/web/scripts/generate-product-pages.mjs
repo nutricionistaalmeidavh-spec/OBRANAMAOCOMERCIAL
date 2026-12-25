@@ -133,6 +133,24 @@ function renderNutriwayTelas() {
   </section>`;
 }
 
+/** Capturas do Plennus Clinic, com clínica e pacientes fictícios. Usa o mesmo bloco de telas do NutriWay. */
+const PLENNUS_TELAS = [
+  ['agenda', 'O dia de todos os profissionais', 'Cada um na sua coluna, com confirmação, retorno e encaixe.', 'Agenda do Plennus Clinic com os profissionais lado a lado', ' nutriway-larga'],
+  ['recepcao', 'A recepção sabe quem chegou', 'O quadro mostra há quanto tempo cada pessoa espera e quem falta pagar.', 'Quadro da recepção com os pacientes do dia'],
+  ['registro', 'O atendimento em uma tela', 'Histórico, evolução e documentos do paciente ficam juntos.', 'Registro do atendimento no Plennus Clinic'],
+  ['odontograma', 'Odontograma que vira orçamento', 'Marque o dente e o procedimento, e o orçamento sai pronto.', 'Odontograma com os procedimentos marcados'],
+  ['fisioterapia', 'Fisioterapia com mapa corporal', 'Ponto de dor, escala e evolução a cada sessão.', 'Ficha de fisioterapia com mapa corporal e escala de dor'],
+  ['resultado', 'O mês fechado sem planilha', 'Quanto entrou, quanto saiu e o repasse de cada profissional.', 'Resultado do mês com entradas, saídas e repasses'],
+  ['contatos', 'Ninguém fica esquecido', 'Lembra orçamento sem resposta, pagamento atrasado e quem sumiu.', 'Lista de contatos a fazer no Plennus Clinic'],
+];
+function renderPlennusTelas() {
+  return `<section class="nutriway-telas" id="telas" aria-labelledby="telas-title">
+    <h2 id="telas-title">Da recepção ao fechamento do mês</h2>
+    <div>${PLENNUS_TELAS.map(([nome, titulo, texto, alt, classe]) => `<figure class="nutriway-tela plennus-tela${classe || ''}"><img src="../plennus-telas/${nome}.webp" width="1366" height="820" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"><figcaption><strong>${escapeHtml(titulo)}</strong><span>${escapeHtml(texto)}</span></figcaption></figure>`).join('')}</div>
+    <p>Telas reais do Plennus Clinic, com clínica e pacientes fictícios.</p>
+  </section>`;
+}
+
 /** Editorial Financeiro hero keeps all imagery from real, self-hosted Electron captures. */
 function renderFinanceHero(product, access, status) {
   return `<section class="product-hero" aria-labelledby="product-title">
@@ -199,7 +217,7 @@ function renderProductPage(product) {
   if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
   const sales = (position) => renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
-  const status = product.status === 'available' ? 'Disponível' : 'Integrado à Central';
+  const status = ({ available: 'Disponível', demo: 'Sob demonstração' })[product.status] || 'Integrado à Central';
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -235,6 +253,7 @@ function renderProductPage(product) {
     ${product.slug === 'artisys-finance' ? renderFinanceFeatures() : ''}
     ${product.slug === 'pdv-artisys' ? renderPdvGallery() : ''}
     ${product.slug === 'nutriway' ? renderNutriwayTelas() : ''}
+    ${product.slug === 'plennus-clinic' ? renderPlennusTelas() : ''}
     ${product.slug === 'artisys-finance' ? '<div class="finance-gallery-shell">' + renderFinanceGallery() + '</div>' : ''}
     <div class="product-details">
     <section class="content-section split-section" aria-labelledby="audience-title"><div><p class="section-kicker">Para quem é</p><h2 id="audience-title">Feito para uma rotina real.</h2></div><p class="large-copy">${escapeHtml(product.audience)}</p></section>
