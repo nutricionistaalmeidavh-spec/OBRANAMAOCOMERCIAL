@@ -15,7 +15,7 @@ export const HOME_DESTINATIONS = [
   {id:'advocacia',label:'Página de advocacia'},
   {id:'ramo-obra',label:'Escolheu o ramo · Obra e instalações'},
   {id:'ramo-loja',label:'Escolheu o ramo · Loja com equipe na rua'},
-  {id:'ramo-clinica',label:'Escolheu o ramo · Clínica'},
+  {id:'ramo-clinica',label:'Escolheu o ramo · Nutrição'},
   {id:'ramo-advocacia',label:'Escolheu o ramo · Advocacia'},
   {id:'ramo-outro',label:'Escolheu o ramo · Outro ramo'}
 ] as const;
@@ -28,7 +28,7 @@ export const VITRINE_DESTINATIONS = [
   {id:'segmento-advocacia',label:'Soluções por segmento · Advocacia'},
   {id:'segmento-obra',label:'Soluções por segmento · Obra e instalações'},
   {id:'segmento-loja',label:'Soluções por segmento · Loja com equipe na rua'},
-  {id:'segmento-clinica',label:'Soluções por segmento · Clínica'},
+  {id:'segmento-clinica',label:'Soluções por segmento · Nutrição'},
   {id:'segmento-outro',label:'Soluções por segmento · Outro ramo'}
 ] as const;
 const vitrineDestinations=new Set<string>(VITRINE_DESTINATIONS.map(x=>x.id));

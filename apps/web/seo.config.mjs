@@ -176,8 +176,8 @@ export const artisysSeoConfig = defineSeoConfig({
     },
     {
       path: '/',
-      title: 'ArtiSys | Sistema para obra, loja, clínica e advocacia',
-      description: 'Escolha o ramo da sua empresa e veja o sistema funcionando: obra, loja com equipe na rua, clínica e advocacia. Mais de 150 sistemas vendidos.',
+      title: 'ArtiSys | Sistema para obra, loja, nutrição e advocacia',
+      description: 'Escolha o ramo da sua empresa e veja o sistema funcionando: obra, loja com equipe na rua, nutrição e advocacia. Mais de 150 sistemas vendidos.',
       schemaType: 'WebPage',
       changeFrequency: 'weekly',
       priority: 1
