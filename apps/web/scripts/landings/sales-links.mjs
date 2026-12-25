@@ -20,7 +20,7 @@ export function renderSalesLinks(product, position, { button, text }) {
     ? `<a class="${button}" href="${listing}" target="_blank" rel="noopener noreferrer">Comprar no Mercado Livre</a>`
     : '';
   // Com a compra já no WhatsApp, este botão fica só para dúvida: dois "comprar" iguais confundem.
-  const soDuvida = product.status === 'demo' || Boolean(listing) || compraNoWhatsapp(product);
+  const soDuvida = Boolean(listing) || compraNoWhatsapp(product);
   const label = soDuvida ? 'Tirar dúvida no WhatsApp' : 'Comprar ou tirar dúvida no WhatsApp';
   return market
     + `<a class="${text}" data-wa-cta="duvida-${position}" href="${whatsappHref(product.name, soDuvida)}" target="_blank" rel="noopener noreferrer">${label}</a>`;

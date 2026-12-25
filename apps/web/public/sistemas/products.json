@@ -500,21 +500,21 @@
       }
     },
     {
-      "slug": "plennus-clinic",
+      "slug": "clinica",
       "media": {
         "hero": {
-          "src": "/sistemas/plennus-telas/agenda.webp",
-          "alt": "Agenda do Plennus Clinic com dados de demonstração"
+          "src": "/sistemas/clinica-telas/agenda.webp",
+          "alt": "Agenda do ArtiSys Clínica com dados de demonstração"
         },
         "cover": {
-          "src": "/sistemas/plennus-telas/agenda.webp",
-          "alt": "Agenda do Plennus Clinic com dados de demonstração"
+          "src": "/sistemas/clinica-telas/agenda.webp",
+          "alt": "Agenda do ArtiSys Clínica com dados de demonstração"
         }
       },
-      "name": "Plennus Clinic",
+      "name": "ArtiSys Clínica",
       "category": "Saúde",
       "type": "desktop",
-      "status": "demo",
+      "status": "available",
       "pageMode": "individual",
       "priceLabel": "Sob consulta",
       "summary": "Agenda, recepção, prontuário e financeiro da clínica em um só programa, com a ficha certa para cada profissional.",
@@ -555,15 +555,19 @@
           "answer": "Emissão de nota fiscal, mensagens automáticas pelo WhatsApp e certificado digital dependem de serviços de outras empresas, se a clínica quiser usar."
         },
         {
+          "question": "Dá para testar antes?",
+          "answer": "Sim. O programa abre completo por 14 dias. Depois, sem a licença, você continua consultando tudo e fazendo cópia de segurança, só não lança dados novos."
+        },
+        {
           "question": "A recepção vê o prontuário?",
           "answer": "Não. Cada perfil abre só o que precisa, e os acessos ao prontuário ficam registrados."
         }
       ],
       "featured": false,
       "ctaLabel": "Marcar uma demonstração",
-      "ctaHref": "/?ramo=outro#contato",
+      "ctaHref": "/?ramo=consultorio#contato",
       "seo": {
-        "title": "Plennus Clinic | Sistema para clínicas",
+        "title": "ArtiSys Clínica | Sistema para clínicas",
         "description": "Agenda, recepção, prontuário por profissão e financeiro em um só programa para Windows. Para clínicas e consultórios de várias áreas."
       }
     },

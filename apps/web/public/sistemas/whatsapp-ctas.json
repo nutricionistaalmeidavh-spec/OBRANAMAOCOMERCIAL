@@ -3,6 +3,7 @@
     "contato-projeto",
     "ramo-obra",
     "ramo-loja",
+    "ramo-consultorio",
     "ramo-clinica",
     "ramo-advocacia",
     "ramo-outro",
@@ -75,7 +76,7 @@
     "duvida-final",
     "outro-botao"
   ],
-  "plennus-clinic": [
+  "clinica": [
     "duvida-topo",
     "duvida-final",
     "outro-botao"

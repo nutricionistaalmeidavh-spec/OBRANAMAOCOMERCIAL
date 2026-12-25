@@ -36,7 +36,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const base='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.QA_CHROME||undefined});
-const paginas={links:'/links/',diagnostico:'/links/diagnostico/',sistemas:'/outros-sistemas/',obra:'/sistemas/obra-na-mao/',pdv:'/sistemas/pdv-artisys/',nexus:'/sistemas/pdv-nexus/',nutriway:'/sistemas/nutriway/',plennus:'/sistemas/plennus-clinic/',financeiro:'/sistemas/artisys-finance/',saude:'/sistemas/saude/',agro:'/sistemas/agro/',negocios:'/sistemas/negocios/',oficina:'/oficina/',pospdv:'/sistemas/pospdv/',holerites:'/gest%C3%A3oholerites/',wppprospector:'/wppprospector/'};
+const paginas={links:'/links/',diagnostico:'/links/diagnostico/',sistemas:'/outros-sistemas/',obra:'/sistemas/obra-na-mao/',pdv:'/sistemas/pdv-artisys/',nexus:'/sistemas/pdv-nexus/',nutriway:'/sistemas/nutriway/',clinica:'/sistemas/clinica/',financeiro:'/sistemas/artisys-finance/',saude:'/sistemas/saude/',agro:'/sistemas/agro/',negocios:'/sistemas/negocios/',oficina:'/oficina/',pospdv:'/sistemas/pospdv/',holerites:'/gest%C3%A3oholerites/',wppprospector:'/wppprospector/'};
 try{
   for(const [nome,url] of Object.entries(paginas))for(const width of [320,390,1440]){
     const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
@@ -68,7 +68,7 @@ try{
     assert.deepEqual(erros,[],nome+' '+width);
     if(nome==='links'){
       const ordem=await page.locator('[data-link-id]').evaluateAll(a=>a.map(x=>x.dataset.linkId));
-      assert.deepEqual(ordem,['site-logo','ramo-obra','ramo-loja','ramo-clinica','ramo-advocacia','ramo-outro','diagnostico','mercado-livre','vitrine-artisys','kit-artisys','sistemas','whatsapp-social','tiktok']);
+      assert.deepEqual(ordem,['site-logo','ramo-obra','ramo-loja','ramo-consultorio','ramo-clinica','ramo-advocacia','ramo-outro','diagnostico','mercado-livre','vitrine-artisys','kit-artisys','sistemas','whatsapp-social','tiktok']);
       eventos.length=0;
       await page.locator('[data-link-id=ramo-loja]').click();
       await page.waitForURL('**/?ramo=loja');

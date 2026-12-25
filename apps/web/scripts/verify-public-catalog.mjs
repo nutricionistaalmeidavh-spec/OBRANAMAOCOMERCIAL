@@ -267,7 +267,7 @@ for (const product of catalog.products) {
   }
 }
 
-assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'plennus-clinic', 'pospdv'].sort());
+assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'clinica', 'pospdv'].sort());
 
 const lactation = catalog.products.find((product) => product.slug === 'consultora-amamentacao');
 assert.ok(lactation, 'Consultora de Amamentação must exist');

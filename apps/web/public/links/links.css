@@ -23,7 +23,7 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .ramo:hover{border-color:var(--tinta)}
 .ramo strong{font-size:21px;font-weight:800;line-height:1.15;letter-spacing:-.015em}
 .ramo small{font-size:16px;line-height:1.35;color:#2f3b59}
-.ramo-obra{--fundo:#dce8ff}.ramo-loja{--fundo:#ffedb8}.ramo-clinica{--fundo:#d9ede0}.ramo-advocacia{--fundo:#efe5d3}.ramo-outro{--fundo:#e3eaf4}
+.ramo-obra{--fundo:#dce8ff}.ramo-loja{--fundo:#ffedb8}.ramo-consultorio{--fundo:#cfeedf}.ramo-clinica{--fundo:#d9ede0}.ramo-advocacia{--fundo:#efe5d3}.ramo-outro{--fundo:#e3eaf4}
 
 .choices{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;margin-top:12px}
 .diagnostic-callout,.ready-callout{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:clamp(24px,3vw,36px);border-radius:22px}

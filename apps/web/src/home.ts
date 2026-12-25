@@ -42,7 +42,7 @@ function escolher(ramo: string, foco = false) {
     document.getElementById(`painel-${aba.dataset.ramo}`)!.hidden = !ativa;
     if (ativa && foco) aba.focus();
   }
-  // A faixa escura é do ramo: ordem de serviço só na loja, corpo em 3D só na clínica.
+  // A faixa escura é do ramo: ordem de serviço na loja, paciente na clínica, corpo em 3D na nutrição.
   let faixa = '';
   for (const secao of document.querySelectorAll<HTMLElement>('[data-so-ramo]')) {
     secao.hidden = secao.dataset.soRamo !== ramo;
@@ -85,7 +85,7 @@ form?.addEventListener('submit', evento => { evento.preventDefault(); enviar?.cl
 
 // /?ramo=loja abre direto no ramo, para usar em anúncio, vídeo ou mensagem.
 // /#rua e /#corpo também abrem o ramo dono da faixa.
-const daFaixa = document.querySelector<HTMLElement>('[data-so-ramo]' + (/^#(rua|corpo)$/.test(location.hash) ? location.hash : ':not(*)'));
+const daFaixa = document.querySelector<HTMLElement>('[data-so-ramo]' + (/^#(rua|corpo|paciente)$/.test(location.hash) ? location.hash : ':not(*)'));
 escolher(daFaixa?.dataset.soRamo ?? new URLSearchParams(location.search).get('ramo') ?? 'obra');
 // O ramo muda a altura da página: volta ao ponto pedido no endereço, como /?ramo=clinica#contato.
 if (/^#[a-z-]+$/.test(location.hash)) document.querySelector(location.hash)?.scrollIntoView();
@@ -140,9 +140,8 @@ if (corpo && giro) {
   });
 }
 
-/** O caminho da ordem de serviço: o ponto acompanha a rolagem e acende cada tela ao chegar. */
-const caminho = document.querySelector<HTMLElement>('#caminho');
-if (caminho) {
+/** O caminho da ordem de serviço e o do paciente: o ponto acompanha a rolagem e acende cada tela ao chegar. */
+for (const caminho of document.querySelectorAll<HTMLElement>('.telas')) {
   const telas = [...caminho.querySelectorAll<HTMLElement>('figure')], trilho = caminho.querySelector<HTMLElement>('.trilho')!;
   const [fio, ponto] = trilho.children as unknown as HTMLElement[];
   let centros: number[] = [], altura = 1, pedido = 0;

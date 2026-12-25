@@ -25,7 +25,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const base='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.QA_CHROME||undefined});
-const ramos=['obra','loja','clinica','advocacia','outro'];
+const ramos=['obra','loja','consultorio','clinica','advocacia','outro'];
 const mensagem=async locator=>new URL(await locator.getAttribute('href')).searchParams.get('text');
 try{
   for(const width of [320,375,390,768,1024,1440]){

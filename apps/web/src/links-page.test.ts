@@ -102,7 +102,7 @@ describe('Central ArtiSys /links — navegação pública independente', () => {
     const script = read('../public/links/links-analytics.js');
     const server = read('../cloudflare/links-analytics.ts');
     const ramos = [...html.matchAll(/href="\/\?ramo=([a-z]+)" data-link-id="ramo-([a-z]+)"/g)].map(m => [m[1], m[2]]);
-    expect(ramos).toHaveLength(5);
+    expect(ramos).toHaveLength(6);
     for (const [ramo, id] of ramos) {
       expect(id).toBe(ramo);
       expect(home).toContain(`data-ramo="${ramo}"`);
