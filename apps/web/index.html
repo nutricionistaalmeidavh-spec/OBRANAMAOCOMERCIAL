@@ -22,8 +22,8 @@
   <header class="topo largura" id="topo">
     <a class="marca" href="#topo" aria-label="ArtiSys, início"><img src="/images/home/logo.webp" alt="" width="38" height="38">ArtiSys</a>
     <nav aria-label="Navegação principal">
-      <a href="#ramos" id="ver-funcionando">Ver funcionando</a>
-      <a href="#contato">Contato</a>
+      <a class="so-largo" href="#ramos" id="ver-funcionando">Ver funcionando</a>
+      <a class="so-largo" href="#contato">Contato</a>
       <a class="nav-login" href="./sistema.html#portal" title="Acessar o sistema Obra na Mão">Área do cliente</a>
     </nav>
   </header>
@@ -38,10 +38,20 @@
         <div class="abas" role="tablist" aria-label="Ramo da empresa">
           <button type="button" role="tab" id="aba-obra" data-ramo="obra" aria-controls="painel-obra" aria-selected="true">Obra e instalações</button>
           <button type="button" role="tab" id="aba-loja" data-ramo="loja" aria-controls="painel-loja" aria-selected="false" tabindex="-1">Loja com equipe na rua</button>
-          <button type="button" role="tab" id="aba-consultorio" data-ramo="consultorio" aria-controls="painel-consultorio" aria-selected="false" tabindex="-1">Clínica</button>
-          <button type="button" role="tab" id="aba-clinica" data-ramo="clinica" aria-controls="painel-clinica" aria-selected="false" tabindex="-1">Nutrição</button>
-          <button type="button" role="tab" id="aba-advocacia" data-ramo="advocacia" aria-controls="painel-advocacia" aria-selected="false" tabindex="-1">Advocacia</button>
-          <button type="button" role="tab" id="aba-outro" data-ramo="outro" aria-controls="painel-outro" aria-selected="false" tabindex="-1">Outro ramo</button>
+          <button type="button" role="tab" id="aba-saude" data-grupo="saude" aria-controls="escolha-saude" aria-selected="false" tabindex="-1">Saúde</button>
+          <button type="button" role="tab" id="aba-outros" data-grupo="outros" aria-controls="escolha-outros" aria-selected="false" tabindex="-1">Outro ramo</button>
+        </div>
+        <!-- Segunda escolha: fica por cima do painel e a marca escura desliza até a opção tocada. -->
+        <div class="escolha escolha-dupla" id="escolha-saude" role="tablist" aria-label="Área da saúde" hidden><i class="polegar" aria-hidden="true"></i>
+          <button type="button" role="tab" id="aba-consultorio" data-ramo="consultorio" aria-controls="painel-consultorio" aria-selected="false" tabindex="-1">Clínica<small>Vários profissionais</small></button>
+          <button type="button" role="tab" id="aba-clinica" data-ramo="clinica" aria-controls="painel-clinica" aria-selected="false" tabindex="-1">Nutrição<small>Consulta e plano</small></button>
+        </div>
+        <div class="escolha" id="escolha-outros" role="tablist" aria-label="Outros ramos" hidden><i class="polegar" aria-hidden="true"></i>
+          <button type="button" role="tab" id="aba-restaurante" data-ramo="restaurante" aria-controls="painel-restaurante" aria-selected="false" tabindex="-1">Restaurante<small>Mesas e cozinha</small></button>
+          <button type="button" role="tab" id="aba-comercio" data-ramo="comercio" aria-controls="painel-comercio" aria-selected="false" tabindex="-1">Comércio<small>Caixa e estoque</small></button>
+          <button type="button" role="tab" id="aba-oficina" data-ramo="oficina" aria-controls="painel-oficina" aria-selected="false" tabindex="-1">Oficina<small>Ordens e peças</small></button>
+          <button type="button" role="tab" id="aba-advocacia" data-ramo="advocacia" aria-controls="painel-advocacia" aria-selected="false" tabindex="-1">Advocacia<small>Prazos e clientes</small></button>
+          <button type="button" role="tab" id="aba-outro" data-ramo="outro" aria-controls="painel-outro" aria-selected="false" tabindex="-1">Não achei o meu<small>Fale com a gente</small></button>
         </div>
         <article class="ramo ramo-obra" id="painel-obra" role="tabpanel" aria-labelledby="aba-obra">
           <div class="ramo-texto">
@@ -115,6 +125,54 @@
           </div>
           <div class="ramo-tela"><img src="/images/home/clinica-1440.webp" srcset="/images/home/clinica-800.webp 800w, /images/home/clinica-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Painel do NutriWay com a agenda do dia e os planos a entregar, dados fictícios" loading="lazy"><div class="prato" data-mov="prato" role="img" aria-label="Exemplo de plano: 100 g de arroz, 100 g de feijão e 100 g de frango somam 363 kcal, 39,3 g de proteína e 41,7 g de carboidrato"><ul><li>Arroz branco cozido <span>100 g</span></li><li>Feijão carioca cozido <span>100 g</span></li><li>Frango grelhado <span>100 g</span></li></ul><dl><div data-soma="0,128,204,363" data-max="420" data-unidade="kcal"><dt>Energia</dt><dd>363 kcal</dd><i style="--v:.864"></i></div><div data-soma="0,2.5,7.3,39.3" data-max="50" data-unidade="g"><dt>Proteína</dt><dd>39,3 g</dd><i style="--v:.786"></i></div><div data-soma="0,28.1,41.7,41.7" data-max="60" data-unidade="g"><dt>Carboidrato</dt><dd>41,7 g</dd><i style="--v:.695"></i></div></dl><small>Exemplo com valores da tabela TACO</small></div></div>
         </article>
+        <article class="ramo ramo-restaurante" id="painel-restaurante" role="tabpanel" aria-labelledby="aba-restaurante" hidden>
+          <div class="ramo-texto">
+            <h2>Da mesa à cozinha, sem pedido perdido</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Mesas, comandas e garçons no mesmo mapa</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>A cozinha vê o que chegou, o que está no fogo e o que saiu</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Delivery, estoque e financeiro juntos</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>POSPDV Pro</strong><span>Para restaurante, bar e lanchonete</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-restaurante" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Restaurante.%20Quero%20saber%20mais%20sobre%3A%20POSPDV%20Pro." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="/sistemas/pospdv/">Ver o sistema</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><img src="/images/home/restaurante-1440.webp" srcset="/images/home/restaurante-800.webp 800w, /images/home/restaurante-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Mapa de mesas do POSPDV Pro com ocupação e consumo, dados fictícios" loading="lazy"><div class="fila" data-mov="fila" role="img" aria-label="Exemplo de pedido: a mesa 4 pede às 20h10, a cozinha prepara às 20h12, fica pronto às 20h27 e é servido às 20h29"><p>Mesa 4 <span>2 pessoas, pizza e suco</span></p><ol><li><b>Pedido feito</b><span>20h10</span></li><li><b>Na cozinha</b><span>20h12</span></li><li><b>Pronto</b><span>20h27</span></li><li><b>Servido</b><span>20h29</span></li></ol><dl><dt>Pedidos servidos</dt><dd data-de="31" data-ate="32">32</dd></dl></div></div>
+        </article>
+        <article class="ramo ramo-comercio" id="painel-comercio" role="tabpanel" aria-labelledby="aba-comercio" hidden>
+          <div class="ramo-texto">
+            <h2>Venda rápido no caixa e saiba o que tem na prateleira</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Código de barras, balança e pagamento misto</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Estoque com lote, validade e inventário</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Cada operador fecha o seu caixa</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>PDV Nexus</strong><span>R$ 39,90</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-comercio" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Com%C3%A9rcio.%20Quero%20saber%20mais%20sobre%3A%20PDV%20Nexus." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="/sistemas/pdv-nexus/">Ver o sistema</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><div class="cupom" data-mov="cupom" role="img" aria-label="Exemplo de venda: café, pão francês por peso, queijo e leite somam 54 reais e 10 centavos, pagos por Pix"><p>Venda no caixa <span>Exemplo com valores fictícios</span></p><ul><li data-valor="18.9">Café 500 g <span>R$ 18,90</span></li><li data-valor="7.2">Pão francês, 0,400 kg <span>R$ 7,20</span></li><li data-valor="22.5">Queijo minas <span>R$ 22,50</span></li><li data-valor="5.5">Leite 1 L <span>R$ 5,50</span></li></ul><dl><dt>Total</dt><dd>R$ 54,10</dd></dl><b class="pago">Pago por Pix</b></div></div>
+        </article>
+        <article class="ramo ramo-oficina" id="painel-oficina" role="tabpanel" aria-labelledby="aba-oficina" hidden>
+          <div class="ramo-texto">
+            <h2>Da entrada à entrega, cada serviço no seu lugar</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>O quadro mostra em que etapa está cada ordem</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Orçamento aprovado fica no histórico do cliente</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Peças, vendas e caixa ligados à ordem de serviço</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>ArtiSys Oficina</strong><span>Para computador com Windows. Os dados ficam na sua oficina</span></p>
+            <div class="ramo-acoes">
+              <a class="botao escuro" data-wa-cta="ramo-oficina" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Oficina.%20Quero%20saber%20mais%20sobre%3A%20ArtiSys%20Oficina." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="/oficina/">Ver o sistema</a>
+            </div>
+          </div>
+          <div class="ramo-tela"><img src="/images/home/oficina-1440.webp" srcset="/images/home/oficina-800.webp 800w, /images/home/oficina-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Quadro de ordens de serviço do ArtiSys Oficina, dados fictícios" loading="lazy"><div class="fila" data-mov="fila" role="img" aria-label="Exemplo de serviço: entra às 8h30, o orçamento é aprovado às 9h15, vai para a bancada às 9h40 e fica pronto às 11h20"><p>Ordem 5 <span>Troca de bateria</span></p><ol><li><b>Entrada</b><span>8h30</span></li><li><b>Orçamento aprovado</b><span>9h15</span></li><li><b>Em serviço</b><span>9h40</span></li><li><b>Pronta para retirar</b><span>11h20</span></li></ol><dl><dt>Prontas hoje</dt><dd data-de="4" data-ate="5">5</dd></dl></div></div>
+        </article>
         <article class="ramo ramo-advocacia" id="painel-advocacia" role="tabpanel" aria-labelledby="aba-advocacia" hidden>
           <div class="ramo-texto">
             <h2>Prazo, documento e cliente no mesmo lugar</h2>
@@ -142,11 +200,27 @@
             <p class="ramo-produto"><strong>Projeto sob medida</strong><span>Primeira conversa gratuita e sem compromisso</span></p>
             <div class="ramo-acoes">
               <a class="botao escuro" data-wa-cta="ramo-outro" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Outro%20ramo.%20Quero%20saber%20mais%20sobre%3A%20Projeto%20sob%20medida." target="_blank" rel="noopener">Conversar no WhatsApp</a>
+              <a class="botao contorno" href="/outros-sistemas/">Ver todos os sistemas</a>
             </div>
           </div>
           <div class="ramo-pedidos"><h3>Pedidos que já chegaram até a gente</h3><ul><li>Ponto facial ligado ao sistema da obra</li><li>Frota e manutenção de caminhões</li><li>Prontuário para consultora de amamentação</li><li>Pedido de marmita pelo celular</li></ul></div>
         </article>
-        <script>{const ramo=new URLSearchParams(location.search).get('ramo'),aba=ramo&&document.getElementById('aba-'+ramo);if(aba)for(const b of document.querySelectorAll('[role=tab]')){b.setAttribute('aria-selected',b===aba);document.getElementById('painel-'+b.dataset.ramo).hidden=b!==aba}}</script>
+        <script>{const r=new URLSearchParams(location.search).get('ramo'),$=i=>document.getElementById(i),aba=r&&/^[a-z]+$/.test(r)&&$('aba-'+r);if(aba&&aba.dataset.ramo){for(const b of document.querySelectorAll('[data-ramo]')){b.setAttribute('aria-selected',b===aba);$('painel-'+b.dataset.ramo).hidden=b!==aba}const lista=aba.closest('.escolha');if(lista){lista.hidden=false;$('aba-'+lista.id.slice(8)).setAttribute('aria-selected',true)}}}</script>
+      </div>
+    </section>
+
+    <section class="seguranca" id="seguranca" aria-labelledby="seguranca-titulo">
+      <div class="largura">
+        <div>
+          <p class="seguranca-marca">Blindora, da ArtiSys</p>
+          <h2 id="seguranca-titulo">Seu site está protegido?</h2>
+          <p class="seguranca-texto">Veja o que falta e o que corrigir primeiro. Grátis e em português.</p>
+          <form id="blindora-form" action="https://blindora.artisys.dev/saas#criar-conta" method="get">
+            <label for="blindora-site">Endereço do seu site</label>
+            <div><input id="blindora-site" name="site" type="text" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="url" required maxlength="253" placeholder="seusite.com.br"><button class="botao claro" type="submit">Auditar grátis</button></div>
+          </form>
+        </div>
+        <svg class="placas" data-mov="placas" viewBox="0 0 340 296" aria-hidden="true"><defs><linearGradient id="pA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#e1e8f0"/><stop offset="1" stop-color="#a9b9c9"/></linearGradient><linearGradient id="pB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b5a69"/><stop offset="0.49" stop-color="#6f8093"/><stop offset="0.51" stop-color="#96a7b8"/><stop offset="1" stop-color="#596979"/></linearGradient><linearGradient id="pC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc08f"/><stop offset="0.45" stop-color="#ff8a45"/><stop offset="1" stop-color="#ec5f12"/></linearGradient><linearGradient id="pD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d2b00"/><stop offset="0.49" stop-color="#a83c03"/><stop offset="0.51" stop-color="#cf4f0a"/><stop offset="1" stop-color="#8d3200"/></linearGradient></defs><g transform="translate(30 136)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 102)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 68)"><g class="placa solta"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><g class="alerta"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pD)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pC)"/></g><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 34)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 0)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g></svg>
       </div>
     </section>
 
@@ -247,6 +321,9 @@
               <option value="loja">Loja com equipe na rua</option>
               <option value="consultorio">Clínica</option>
               <option value="clinica">Nutrição</option>
+              <option value="restaurante">Restaurante</option>
+              <option value="comercio">Comércio</option>
+              <option value="oficina">Oficina</option>
               <option value="advocacia">Advocacia</option>
               <option value="outro">Outro ramo</option>
             </select></label>
@@ -263,6 +340,7 @@
   <footer class="largura rodape">
     <span>ArtiSys · Ribeirão Preto, SP</span>
     <nav aria-label="Canais e páginas da ArtiSys">
+      <a href="#contato">Contato</a>
       <a href="/outros-sistemas/">Outros sistemas</a>
       <a href="/vitrine/">Vitrine gratuita</a>
       <a href="https://kit.artisys.dev/" target="_blank" rel="noopener noreferrer">Kit ArtiSys</a>
