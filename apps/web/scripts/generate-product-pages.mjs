@@ -222,11 +222,11 @@ function renderProductPage(product) {
   const seo = buildPageSeo(artisysSeoConfig, `/sistemas/${product.slug}`);
   if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
-  // Em lista de espera não há compra: o botão principal já abre o WhatsApp e o segundo leva às telas.
+  // Antes da liberação não há compra: o botão principal já abre o WhatsApp e o segundo leva às telas.
   const espera = product.status === 'waitlist';
   const marca = (position) => espera ? ` data-wa-cta="avisar-${position}"` : marcaDeCompra(product, position);
   const sales = (position) => espera ? (position === 'topo' ? '<a class="button whatsapp" href="#telas">Ver as telas</a>' : '') : renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
-  const status = ({ available: 'Disponível', waitlist: 'Lista de espera' })[product.status] ?? 'Integrado à Central';
+  const status = ({ available: 'Disponível', waitlist: 'Em breve' })[product.status] ?? 'Integrado à Central';
   return `<!doctype html>
 <html lang="pt-BR">
 <head>

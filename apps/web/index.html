@@ -38,6 +38,7 @@
         <div class="abas" role="tablist" aria-label="Ramo da empresa">
           <!-- Segurança serve a qualquer ramo: card próprio, de ponta a ponta. Os desenhos das placas moram aqui porque este card está sempre visível. -->
           <button type="button" role="tab" class="aba-seguranca" id="aba-seguranca" data-ramo="seguranca" aria-controls="painel-seguranca" aria-selected="false" tabindex="-1"><svg class="placas placas-mini" data-mov="placas" viewBox="0 0 340 296" aria-hidden="true"><defs><linearGradient id="pA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#e1e8f0"/><stop offset="1" stop-color="#a9b9c9"/></linearGradient><linearGradient id="pB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b5a69"/><stop offset="0.49" stop-color="#6f8093"/><stop offset="0.51" stop-color="#96a7b8"/><stop offset="1" stop-color="#596979"/></linearGradient><linearGradient id="pC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc08f"/><stop offset="0.45" stop-color="#ff8a45"/><stop offset="1" stop-color="#ec5f12"/></linearGradient><linearGradient id="pD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d2b00"/><stop offset="0.49" stop-color="#a83c03"/><stop offset="0.51" stop-color="#cf4f0a"/><stop offset="1" stop-color="#8d3200"/></linearGradient><g id="placa-aco"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/></g><g id="placa-solta"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pD)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pC)"/></g><path id="placa-brilho" d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></defs><g transform="translate(30 136)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 102)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 68)"><g class="placa solta"><use href="#placa-aco"/><g class="alerta"><use href="#placa-solta"/></g><use href="#placa-brilho"/></g></g><g transform="translate(30 34)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 0)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g></svg><span>Seu site está protegido?<small>Blindora, auditoria grátis</small></span><svg class="seta" aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5l6 6 6-6"/></svg></button>
+          <button type="button" role="tab" class="aba-agente" id="aba-agente" data-ramo="agente" aria-controls="painel-agente" aria-selected="false" tabindex="-1"><svg class="balao" data-mov="balao" viewBox="0 0 66 58" aria-hidden="true"><g class="pergunta"><rect x="0" y="0" width="42" height="24" rx="10" fill="#fff"/><path d="M10 12H32" stroke="#8aa79a" stroke-width="4" stroke-linecap="round"/></g><g class="resposta"><path d="M24 28H56A10 10 0 0 1 66 38V58H24A10 10 0 0 1 14 48V38A10 10 0 0 1 24 28Z" fill="#5fdc92"/><path class="certo" d="M32 43.5l6 5.5 11-12" pathLength="1" fill="none" stroke="#06331f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg><span>Seu WhatsApp com IA<small>Agente Vendas, 24 horas</small></span><svg class="seta" aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l7 7 7-7"/></svg></button>
           <button type="button" role="tab" id="aba-obra" data-ramo="obra" aria-controls="painel-obra" aria-selected="true">Obra e instalações</button>
           <button type="button" role="tab" id="aba-loja" data-ramo="loja" aria-controls="painel-loja" aria-selected="false" tabindex="-1">Loja com equipe na rua</button>
           <button type="button" role="tab" id="aba-saude" data-grupo="saude" aria-controls="escolha-saude" aria-selected="false" tabindex="-1">Saúde</button>
@@ -65,6 +66,26 @@
           </form>
           </div>
           <svg class="placas placas-grande" data-mov="placas" viewBox="0 0 340 296" aria-hidden="true"><g transform="translate(30 136)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 102)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 68)"><g class="placa solta"><use href="#placa-aco"/><g class="alerta"><use href="#placa-solta"/></g><use href="#placa-brilho"/></g></g><g transform="translate(30 34)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 0)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g></svg>
+        </article>
+        <article class="ramo agente" id="painel-agente" role="tabpanel" aria-labelledby="aba-agente" hidden>
+          <div class="ramo-texto">
+            <p class="agente-marca">Agente Vendas, da ArtiSys</p>
+            <h2>Seu WhatsApp responde na hora, até de madrugada</h2>
+            <ul>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Responde preço, horário e endereço da sua loja</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Manda a foto do produto e anota o pedido</span></li>
+              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Você assume a conversa quando quiser</span></li>
+            </ul>
+            <p class="ramo-produto"><strong>R$ 39,90 por número por mês</strong><span>Liberação em breve. Conte da sua loja e saia na frente</span></p>
+            <div class="ramo-acoes">
+              <a class="botao agente-botao" data-wa-cta="ramo-agente" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys%20e%20quero%20o%20Agente%20Vendas%20na%20minha%20loja.%20Minha%20loja%20%C3%A9%3A" target="_blank" rel="noopener">Quero na minha loja</a>
+              <a class="botao contorno" href="/sistemas/agente-vendas/">Ver o sistema</a>
+            </div>
+          </div>
+          <div class="agente-conversa"><div class="papo" data-mov="papo" role="img" aria-label="Exemplo de conversa às 21h14, com a loja fechada: a cliente pergunta do bolo de cenoura, a IA responde o preço de R$ 68,00 com foto, e o pedido para sexta fica anotado para a equipe">
+            <p><img src="/sistemas/agente-vendas-telas/bolo.webp" width="520" height="312" alt="" loading="lazy">Doce Esquina <span>21h14, loja fechada</span></p>
+            <ol><li>Tem bolo de cenoura?</li><li class="ia"><img src="/sistemas/agente-vendas-telas/bolo.webp" width="520" height="312" alt="" loading="lazy">Tem sim! Sai R$&nbsp;68,00 e serve 12 pessoas.</li><li>Quero um para sexta</li><li class="ia">Anotei! A equipe confirma assim que abrir.</li></ol>
+            <dl><dt>Pedidos anotados hoje</dt><dd data-de="4" data-ate="5">5</dd></dl></div></div>
         </article>
         <article class="ramo ramo-obra" id="painel-obra" role="tabpanel" aria-labelledby="aba-obra">
           <div class="ramo-texto">
@@ -308,6 +329,7 @@
               <option value="advocacia">Advocacia</option>
               <option value="outro">Outro ramo</option>
               <option value="seguranca">Segurança do site</option>
+              <option value="agente">Atendimento no WhatsApp</option>
             </select></label>
           <label>O que mais toma tempo hoje?
             <textarea name="problema" rows="3" maxlength="600" placeholder="Ex.: controlo o estoque em três planilhas e nunca bate"></textarea></label>

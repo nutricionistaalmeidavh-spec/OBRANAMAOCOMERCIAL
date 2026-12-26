@@ -227,6 +227,13 @@
       mover(el.querySelector('.arco'), { transform: 'translateY(-5px)' }, { transform: 'none' }, 260, 2480, VAI);
       selo.animate([{ transform: 'none' }, { transform: 'scale(1.09)', offset: .4 }, { transform: 'none' }], { duration: 380, delay: 2700, easing: SAI });
     },
+    // A pergunta chega, a resposta salta e o visto é desenhado.
+    balao(el) {
+      const salta = (g, t) => g.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 460, delay: t, easing: SAI, fill: 'backwards' });
+      salta(el.querySelector('.pergunta'), 700);
+      salta(el.querySelector('.resposta'), 1700);
+      mover(el.querySelector('.certo'), { strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }, 420, 2100, VAI);
+    },
     // As placas caem uma a uma; a laranja está fora do lugar, encaixa e vira aço.
     placas(el) {
       const placas = [...el.querySelectorAll('.placa')], solta = el.querySelector('.solta'), alerta = el.querySelector('.alerta');

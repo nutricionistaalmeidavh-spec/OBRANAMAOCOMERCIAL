@@ -627,14 +627,14 @@
         "O pedido chega com nome e telefone, pronto para a equipe confirmar"
       ],
       "steps": [
-        "Entre na lista de espera pelo WhatsApp e conte qual é a sua loja",
+        "Chame no WhatsApp e conte qual é a sua loja",
         "Quando liberar, cadastre produtos, horários e formas de pagamento",
         "Conecte o número, ligue a IA e acompanhe as conversas pelo painel"
       ],
       "faq": [
         {
           "question": "Quando vou poder usar?",
-          "answer": "O sistema já funciona no número da ArtiSys. Para conectar o número de outras lojas, falta a aprovação da Meta, que está em análise. Quem está na lista é avisado assim que liberar."
+          "answer": "O sistema já funciona no número da ArtiSys. Para conectar o número de outras lojas, falta a aprovação da Meta, que está em análise. Quem já falou com a gente é avisado assim que liberar."
         },
         {
           "question": "Quanto custa?",
@@ -658,11 +658,11 @@
         }
       ],
       "featured": true,
-      "ctaLabel": "Entrar na lista de espera",
-      "ctaHref": "https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pela%20p%C3%A1gina%20do%20Agente%20Vendas%20e%20quero%20entrar%20na%20lista%20de%20espera.%20Minha%20loja%20%C3%A9%3A",
+      "ctaLabel": "Quero na minha loja",
+      "ctaHref": "https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pela%20p%C3%A1gina%20do%20Agente%20Vendas%20e%20quero%20na%20minha%20loja.%20Minha%20loja%20%C3%A9%3A",
       "seo": {
         "title": "Agente Vendas | IA que atende o WhatsApp da loja",
-        "description": "A IA responde preço, manda foto do produto e anota pedidos no WhatsApp da sua loja, mesmo fechada. R$ 39,90 por número por mês. Entre na lista de espera."
+        "description": "A IA responde preço, manda foto do produto e anota pedidos no WhatsApp da sua loja, mesmo fechada. R$ 39,90 por número por mês. Liberação em breve."
       }
     },
     {
