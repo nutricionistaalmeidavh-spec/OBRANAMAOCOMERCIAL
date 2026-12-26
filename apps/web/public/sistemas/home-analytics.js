@@ -29,9 +29,9 @@
   document.addEventListener('click',event=>{
     const el=event.target;
     if(!(el instanceof Element))return;
-    const tab=el.closest('[data-ramo]');
+    const tab=el.closest('[data-ramo],[data-grupo]');
     if(tab) {
-      const ramo=tab.getAttribute('data-ramo');
+      const ramo=tab.getAttribute('data-ramo')||tab.getAttribute('data-grupo');
       if(!chosen.has(ramo)){chosen.add(ramo);record({type:'site_click',product:'home',destination:'ramo-'+ramo});}
       return;
     }
@@ -47,5 +47,8 @@
       if(matched)destination=matched.name;
     }
     if(destination)record({type:'site_click',product:'home',destination});
+  },{capture:true});
+  document.addEventListener('submit',event=>{
+    if(event.target instanceof Element&&event.target.id==='blindora-form')record({type:'site_click',product:'home',destination:'blindora'});
   },{capture:true});
 })();

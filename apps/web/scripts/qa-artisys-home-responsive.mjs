@@ -25,7 +25,9 @@ const server=createServer(async(req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const base='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.QA_CHROME||undefined});
-const ramos=['obra','loja','consultorio','clinica','advocacia','outro'];
+const ramos=['seguranca','obra','loja','consultorio','clinica','restaurante','oficina','advocacia','outro'];
+const grupoDe=r=>['consultorio','clinica'].includes(r)?'saude':['seguranca','obra','loja'].includes(r)?'':'outros';
+const abrir=async(page,r)=>{const g=grupoDe(r);if(g&&await page.locator('#escolha-'+g).isHidden())await page.locator('#aba-'+g).click();await page.locator('#aba-'+r).click()};
 const mensagem=async locator=>new URL(await locator.getAttribute('href')).searchParams.get('text');
 try{
   for(const width of [320,375,390,768,1024,1440]){
@@ -37,7 +39,7 @@ try{
     eventos.length=0;
     await page.goto(base+'/',{waitUntil:'networkidle'});
     for(const ramo of ramos){
-      await page.locator('#aba-'+ramo).click();
+      await abrir(page,ramo);
       assert.equal(await page.locator('[role=tabpanel]:visible').count(),1,'só um ramo visível');
       assert.ok(await page.locator('#painel-'+ramo).isVisible(),ramo+' não abriu');
       const tela=page.locator('#painel-'+ramo+' .ramo-tela img');
@@ -49,13 +51,18 @@ try{
     }
     await page.locator('#aba-obra').click();
     const escolhas=eventos.filter(e=>e.destination?.startsWith('ramo-')).map(e=>e.destination);
-    assert.deepEqual(escolhas,ramos.map(r=>'ramo-'+r),'cada ramo conta uma vez por abertura');
+    assert.deepEqual(escolhas,['seguranca','obra','loja','saude','consultorio','clinica','outros','restaurante','oficina','advocacia','outro'].map(r=>'ramo-'+r),'cada ramo conta uma vez por abertura');
     assert.equal(eventos.filter(e=>e.type==='view').length,1);
 
     // Teclado
     await page.locator('#aba-obra').focus();
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'aba-loja');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'aba-saude');
+    await page.locator('#aba-clinica').click();await page.locator('#aba-loja').click();await page.locator('#aba-saude').click();
+    assert.ok(await page.locator('#painel-clinica').isVisible(),'Saúde lembra a última opção');
+    await page.locator('#aba-loja').click();
 
     // Formulário: a mensagem leva as respostas e a origem, e o clique é contado.
     await page.locator('[name=problema]').fill('Estoque nunca bate & a OS some');
@@ -73,8 +80,13 @@ try{
 
     await page.goto(base+'/?ramo=clinica',{waitUntil:'networkidle'});
     assert.ok(await page.locator('#painel-clinica').isVisible(),'link direto do ramo');
+    assert.ok(await page.locator('#escolha-saude').isVisible(),'link direto abre a segunda escolha');
+    assert.equal(await page.locator('#aba-saude').getAttribute('aria-selected'),'true');
     await page.goto(base+'/?ramo=inexistente',{waitUntil:'networkidle'});
     assert.ok(await page.locator('#painel-obra').isVisible(),'ramo desconhecido volta ao primeiro');
+    await page.locator('#aba-saude').click();
+    assert.ok(await page.locator('#painel-consultorio').isVisible(),'Saúde abre na primeira opção');
+    await page.locator('#aba-obra').click();
     if([390,1440].includes(width)){
       await page.evaluate(async()=>{for(const i of document.images){i.loading='eager';await i.decode().catch(()=>{})}});
       await page.screenshot({path:path.join(artifacts,`pagina-${width}.png`),fullPage:true});

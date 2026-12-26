@@ -93,7 +93,8 @@ const catalogModel = buildPageSeo(artisysSeoConfig, '/sistemas');
 const catalogAudit = auditSeoDocument({ html: catalogIndex, expected: { canonical: catalogModel.canonical, index: true } });
 assert.equal(catalogAudit.summary.critical, 0, `catálogo público com falha SEO: ${JSON.stringify(catalogAudit, null, 2)}`);
 
-const individualProducts = catalog.products.filter((product) => product.pageMode === 'individual');
+for (const product of catalog.products.filter((item) => item.hidden)) assert.ok(!sitemap.includes(`/sistemas/${product.slug}/`), `${product.slug} fora de venda não pode ir ao sitemap`);
+const individualProducts = catalog.products.filter((product) => product.pageMode === 'individual' && !product.hidden);
 for (const product of individualProducts) {
   const pagePath = `/sistemas/${product.slug}`;
   const productModel = buildPageSeo(artisysSeoConfig, pagePath);

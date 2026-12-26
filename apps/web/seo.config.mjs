@@ -48,6 +48,7 @@ const productPages = individualProducts.map((product) => {
   }
   return {
     path: `/sistemas/${product.slug}`,
+    ...(product.hidden ? { index: false } : {}),
     canonical: url,
     ...(canonicalSocialImage(product.slug) ? { image: canonicalSocialImage(product.slug) } : {}),
     title: product.seo.title,
@@ -215,7 +216,7 @@ export const artisysSeoConfig = defineSeoConfig({
         '@context': 'https://schema.org',
         '@type': 'ItemList',
         name: 'Sistemas ArtiSys',
-        itemListElement: catalog.products.map((product, index) => ({
+        itemListElement: catalog.products.filter((product) => !product.hidden).map((product, index) => ({
           '@type': 'ListItem',
           position: index + 1,
           name: product.name,

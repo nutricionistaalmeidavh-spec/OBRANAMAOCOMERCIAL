@@ -41,22 +41,12 @@
     <priority>0.82</priority>
   </url>
   <url>
-    <loc>https://artisys.dev/sistemas/negocios/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.82</priority>
-  </url>
-  <url>
     <loc>https://artisys.dev/sistemas/saude/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.82</priority>
   </url>
   <url>
     <loc>https://artisys.dev/sistemas/pdv-artisys/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
-    <loc>https://artisys.dev/sistemas/pdv-nexus/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>

@@ -9,6 +9,7 @@ export function loadCanonicalCollections() {
 }
 
 export function productBelongsToCollection(product, collection) {
+  if (product.hidden) return false; // fora de venda: continua só no cadastro interno
   if (product.collections?.includes(collection.slug)) return true;
   return Array.isArray(collection.categories) && collection.categories.includes(product.category);
 }

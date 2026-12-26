@@ -37,10 +37,6 @@ describe('Páginas de produto: compra e dúvida em todas', () => {
     expect(page.match(/>Comprar pelo WhatsApp<\/a>/g)).toHaveLength(2);
   });
 
-  it('a coleção Negócios também não leva ao checkout pausado', () => {
-    expect(read('../public/sistemas/negocios/index.html')).not.toContain('comprar?oferta=');
-  });
-
   it.each(['../public/oficina', '../public/wppprospector', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
     const page = read(`${dir}/index.html`);
     expect(page).toContain('mercadolivre.com.br');

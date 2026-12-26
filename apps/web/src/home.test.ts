@@ -5,11 +5,12 @@ import { HOME_DESTINATIONS } from '../cloudflare/marketing-analytics';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const home = read('../index.html');
-const ramos = ['obra', 'loja', 'consultorio', 'clinica', 'advocacia', 'outro'];
+const ramos = ['obra', 'loja', 'consultorio', 'clinica', 'restaurante', 'oficina', 'advocacia', 'outro'];
+const painelDe = (ramo: string) => home.split(`id="painel-${ramo}"`)[1].split('</article>')[0];
 
 describe('página inicial por ramo', () => {
   it('tem aba, painel, opção no formulário e contagem própria para cada ramo', () => {
-    expect([...home.matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1])).toEqual(ramos);
+    expect([...home.matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', ...ramos]);
     for (const ramo of ramos) {
       expect(home).toContain(`id="painel-${ramo}" role="tabpanel" aria-labelledby="aba-${ramo}"`);
       expect(home).toContain(`<option value="${ramo}">`);
@@ -17,6 +18,23 @@ describe('página inicial por ramo', () => {
       expect(ctas.home).toContain(`ramo-${ramo}`);
       expect(HOME_DESTINATIONS.map(x => x.id)).toContain(`ramo-${ramo}`);
     }
+  });
+
+  it('mostra a Blindora em cima e só quatro ramos no topo; o resto fica na segunda escolha de Saúde e de Outro ramo', () => {
+    const topo = home.split('<div class="abas"')[1].split('</div>')[0];
+    expect([...topo.matchAll(/id="aba-([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', 'obra', 'loja', 'saude', 'outros']);
+    const dentro = (grupo: string) => [...home.split(`id="escolha-${grupo}"`)[1].split('</div>')[0].matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1]);
+    expect(dentro('saude')).toEqual(['consultorio', 'clinica']);
+    expect(dentro('outros')).toEqual(['restaurante', 'oficina', 'advocacia', 'outro']);
+    for (const id of ['ramo-saude', 'ramo-outros', 'ramo-seguranca', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
+  });
+
+  it('leva o endereço digitado para o cadastro da Blindora', () => {
+    const faixa = painelDe('seguranca');
+    expect(home.match(/id="blindora-form"/g)).toHaveLength(1);
+    expect(home).toContain('<option value="seguranca">');
+    expect(faixa).toContain('action="https://blindora.artisys.dev/saas#criar-conta" method="get"');
+    expect(faixa).toContain('name="site"');
   });
 
   it('usa os mesmos nomes de botão no navegador e no servidor', () => {
@@ -29,14 +47,15 @@ describe('página inicial por ramo', () => {
     expect(new Set([...home.matchAll(/wa\.me\/(\d+)/g)].map(m => m[1]))).toEqual(new Set(['5516982338805']));
   });
 
-  it('destaca o Obra na Mão e deixa os demais sistemas só no rodapé', () => {
+  it('destaca o Obra na Mão e só cita a lista completa em Não achei o meu e no rodapé', () => {
     expect(home).toContain('href="/sistemas/obra-na-mao/"');
     // Única exceção: o anúncio do NutriWay, dentro do ramo Nutrição.
     const clinica = home.split('id="painel-clinica"')[1].split('</article>')[0];
     expect(home.match(/mercadolivre\.com\.br/g)).toHaveLength(1);
     expect(clinica).toContain('href="https://produto.mercadolivre.com.br/MLB-8231818100-');
-    expect(home.match(/href="\/outros-sistemas\/"/g)).toHaveLength(1);
-    expect(home.indexOf('href="/outros-sistemas/"')).toBeGreaterThan(home.indexOf('<footer'));
+    expect(home.match(/href="\/outros-sistemas\/"/g)).toHaveLength(2);
+    expect(painelDe('outro')).toContain('href="/outros-sistemas/"');
+    expect(home.lastIndexOf('href="/outros-sistemas/"')).toBeGreaterThan(home.indexOf('<footer'));
     expect(home).not.toMatch(/href="\/(sistemas|links)\/"/);
   });
 
@@ -47,11 +66,12 @@ describe('página inicial por ramo', () => {
     expect(existsSync(new URL('../public/videos/home/corpo-3d.mp4', import.meta.url))).toBe(true);
   });
 
-  it('não mostra preço para loja, clínica, advocacia nem sob medida', () => {
-    for (const ramo of ramos.slice(1)) {
-      const painel = home.split(`id="painel-${ramo}"`)[1].split('</article>')[0];
-      expect(painel).not.toContain('R$');
-    }
+  it('não mostra preço para loja, saúde, restaurante, oficina, advocacia nem sob medida', () => {
+    for (const ramo of ramos.filter(r => r !== 'obra')) expect(painelDe(ramo), ramo).not.toContain('R$');
+  });
+
+  it('não mostra o PDV Nexus, fora de venda por decisão comercial', () => {
+    for (const p of ['../index.html', '../public/sitemap.xml']) expect(read(p), p).not.toMatch(/pdv[- ]?nexus/i);
   });
 
   it('não deixa texto por preencher nem imagem faltando', () => {

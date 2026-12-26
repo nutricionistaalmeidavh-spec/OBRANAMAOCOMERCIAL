@@ -2,6 +2,11 @@
 const abas = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"][data-ramo]')];
 const form = document.querySelector<HTMLFormElement>('#contato-form');
 const enviar = document.querySelector<HTMLAnchorElement>('#contato-enviar');
+// Saúde e Outro ramo abrem uma segunda escolha dentro do painel. Cada grupo lembra a última opção.
+const grupos = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"][data-grupo]')];
+const listaDe = (aba: HTMLElement) => aba.closest<HTMLElement>('.escolha');
+const lembrada = new Map<string, string>();
+const vistos = new Set<string>();
 let pronta = false;
 const campo = (nome: string) => form?.elements.namedItem(nome) as HTMLInputElement | HTMLSelectElement | null;
 
@@ -29,7 +34,22 @@ function crescer(saindo: HTMLElement, aba: HTMLElement, novo: HTMLElement) {
   novo.querySelector('.ramo-tela>*,.ramo-pedidos')?.animate([{ transform: 'translateY(38%)' }, { transform: 'none' }], { duration: 760, delay: 180, easing: SAI, fill: 'backwards' });
 }
 
-function escolher(ramo: string, foco = false) {
+/** A marca escura desliza até a opção; na primeira abertura ela espia para o lado, para mostrar que há escolha. */
+function marcar(lista: HTMLElement, opcao: HTMLElement, abrindo: boolean) {
+  const marca = lista.querySelector<HTMLElement>('.polegar')!;
+  marca.classList.toggle('ja', abrindo || !pronta);
+  marca.style.width = `${opcao.offsetWidth}px`;
+  marca.style.transform = `translateX(${opcao.offsetLeft}px)`;
+  lista.scrollTo({ left: opcao.offsetLeft - (lista.clientWidth - opcao.offsetWidth) / 2, behavior: abrindo || !pronta || calmo.matches ? 'instant' : 'smooth' });
+  if (!abrindo || !pronta || calmo.matches) return;
+  lista.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 260, easing: SAI, fill: 'backwards' });
+  if (vistos.has(lista.id)) return;
+  vistos.add(lista.id);
+  const x = opcao.offsetLeft, passo = opcao.nextElementSibling ? 26 : -26;
+  marca.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${x + passo}px)`, offset: .45 }, { transform: `translateX(${x}px)` }], { duration: 760, delay: 1000, easing: 'ease-in-out' });
+}
+
+function escolher(ramo: string, foco = false, origem?: HTMLElement) {
   const escolhida = abas.find(aba => aba.dataset.ramo === ramo);
   if (!escolhida) return;
   const anterior = abas.find(aba => aba.getAttribute('aria-selected') === 'true');
@@ -42,6 +62,18 @@ function escolher(ramo: string, foco = false) {
     document.getElementById(`painel-${aba.dataset.ramo}`)!.hidden = !ativa;
     if (ativa && foco) aba.focus();
   }
+  const lista = listaDe(escolhida), grupo = lista?.id.replace('escolha-', '');
+  if (grupo) lembrada.set(grupo, ramo);
+  document.querySelector('#ramos')?.classList.toggle('com-escolha', !!lista);
+  let abrindo = false;
+  for (const topo of grupos) {
+    const aberta = topo.dataset.grupo === grupo, sua = document.getElementById(`escolha-${topo.dataset.grupo}`)!;
+    topo.setAttribute('aria-selected', String(aberta));
+    topo.tabIndex = aberta ? 0 : -1;
+    if (aberta && sua.hidden) abrindo = true;
+    sua.hidden = !aberta;
+  }
+  if (lista) marcar(lista, escolhida, abrindo);
   // A faixa escura é do ramo: ordem de serviço na loja, paciente na clínica, corpo em 3D na nutrição.
   let faixa = '';
   for (const secao of document.querySelectorAll<HTMLElement>('[data-so-ramo]')) {
@@ -52,7 +84,7 @@ function escolher(ramo: string, foco = false) {
   const seletor = campo('ramo');
   if (seletor) seletor.value = ramo;
   montarMensagem();
-  if (saindo) crescer(saindo, escolhida, document.getElementById(`painel-${ramo}`)!);
+  if (saindo) crescer(saindo, origem ?? escolhida, document.getElementById(`painel-${ramo}`)!);
 }
 
 function montarMensagem() {
@@ -69,17 +101,36 @@ function montarMensagem() {
   delete enviar.dataset.waPrepared;
 }
 
-abas.forEach((aba, i) => {
-  aba.addEventListener('click', () => escolher(aba.dataset.ramo!));
-  aba.addEventListener('keydown', evento => {
-    const destino = evento.key === 'ArrowRight' ? (i + 1) % abas.length
-      : evento.key === 'ArrowLeft' ? (i + abas.length - 1) % abas.length
-      : evento.key === 'Home' ? 0 : evento.key === 'End' ? abas.length - 1 : -1;
-    if (destino < 0) return;
-    evento.preventDefault();
-    escolher(abas[destino].dataset.ramo!, true);
+const abrir = (aba: HTMLElement, foco = false) => {
+  const grupo = aba.dataset.grupo;
+  if (!grupo) return escolher(aba.dataset.ramo!, foco);
+  const primeira = document.querySelector<HTMLElement>(`#escolha-${grupo} [data-ramo]`)!.dataset.ramo!;
+  escolher(lembrada.get(grupo) ?? primeira, false, aba);
+  if (foco) aba.focus();
+};
+for (const lista of document.querySelectorAll<HTMLElement>('#ramos [role="tablist"]')) {
+  const botoes = [...lista.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  botoes.forEach((aba, i) => {
+    aba.addEventListener('click', () => abrir(aba));
+    aba.addEventListener('keydown', evento => {
+      const destino = evento.key === 'ArrowRight' ? (i + 1) % botoes.length
+        : evento.key === 'ArrowLeft' ? (i + botoes.length - 1) % botoes.length
+        : evento.key === 'Home' ? 0 : evento.key === 'End' ? botoes.length - 1 : -1;
+      if (destino < 0) return;
+      evento.preventDefault();
+      abrir(botoes[destino], true);
+    });
   });
-});
+}
+// Fonte carregada ou tela girada muda a largura das opções.
+if ('ResizeObserver' in window) for (const lista of document.querySelectorAll<HTMLElement>('.escolha'))
+  new ResizeObserver(() => {
+    const opcao = lista.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!opcao || lista.hidden) return;
+    const marca = lista.querySelector<HTMLElement>('.polegar')!;
+    marca.style.width = `${opcao.offsetWidth}px`;
+    marca.style.transform = `translateX(${opcao.offsetLeft}px)`;
+  }).observe(lista);
 form?.addEventListener('input', montarMensagem);
 form?.addEventListener('submit', evento => { evento.preventDefault(); enviar?.click(); });
 

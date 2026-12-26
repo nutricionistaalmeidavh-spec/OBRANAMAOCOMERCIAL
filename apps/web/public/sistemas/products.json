@@ -71,6 +71,7 @@
     },
     {
       "slug": "pdv-nexus",
+      "hidden": true,
       "name": "PDV Nexus",
       "category": "Comércio",
       "type": "desktop",

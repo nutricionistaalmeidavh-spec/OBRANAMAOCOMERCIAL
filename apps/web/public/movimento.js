@@ -171,6 +171,15 @@
         total.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: .4 }, { transform: 'none' }], { duration: 480, easing: SAI });
       }, 300 + etapas.length * 750);
     },
+    // As placas caem uma a uma; a laranja está fora do lugar, encaixa e vira aço.
+    placas(el) {
+      const placas = [...el.querySelectorAll('.placa')], solta = el.querySelector('.solta'), alerta = el.querySelector('.alerta');
+      placas.filter(p => p !== solta).forEach((p, i) => mover(p, { opacity: 0, transform: 'translateY(-90px)' }, { opacity: 1, transform: 'none' }, 620, i * 110));
+      const fora = 'translate(64px,-6px)';
+      solta.animate([{ opacity: 0, transform: 'translate(150px,-40px)', easing: SAI }, { opacity: 1, transform: fora, offset: .3 }, { opacity: 1, transform: fora, offset: .72, easing: VAI }, { opacity: 1, transform: 'none' }], { duration: 2900, delay: 420, fill: 'backwards' });
+      alerta.animate([{ opacity: 1 }, { opacity: 1, offset: .9 }, { opacity: 0 }], { duration: 3300, delay: 420, fill: 'backwards' });
+      setTimeout(() => placas.forEach((p, i) => p.animate([{ transform: 'none' }, { transform: `translateY(${(4 - i) * -1.5 + 5}px)`, offset: .4 }, { transform: 'none' }], { duration: 420, easing: SAI })), 3260);
+    },
     impressora(el) {
       const folha = el.querySelector('a');
       const y = p => `translateY(${-p}%)`;

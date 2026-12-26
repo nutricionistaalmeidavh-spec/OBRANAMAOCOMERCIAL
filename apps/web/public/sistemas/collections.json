@@ -16,22 +16,6 @@
       }
     },
     {
-      "slug": "negocios",
-      "name": "Sistemas ArtiSys para Negócios",
-      "category": "Negócios",
-      "summary": "Soluções ArtiSys para vendas, obras, gestão financeira e operação digital de empresas.",
-      "featured": true,
-      "categories": [
-        "Comércio",
-        "Construção",
-        "Financeiro"
-      ],
-      "seo": {
-        "title": "Sistemas para Negócios | ArtiSys",
-        "description": "Conheça sistemas ArtiSys para vendas, obras, gestão financeira, vitrines online e operação empresarial."
-      }
-    },
-    {
       "slug": "saude",
       "name": "Sistemas ArtiSys para Saúde",
       "category": "Saúde",
