@@ -37,7 +37,7 @@ describe('Páginas de produto: compra e dúvida em todas', () => {
     expect(page.match(/>Comprar pelo WhatsApp<\/a>/g)).toHaveLength(2);
   });
 
-  it.each(['../public/oficina', '../public/wppprospector', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
+  it.each(['../public/oficina', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {
     const page = read(`${dir}/index.html`);
     expect(page).toContain('mercadolivre.com.br');
     expect(page).toContain('wa.me/5516982338805');

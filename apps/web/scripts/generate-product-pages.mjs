@@ -1,4 +1,5 @@
 import { renderObraNaMaoPage } from './landings/obra-na-mao.mjs';
+import { CONVERSA, renderAgenteTelas } from './landings/agente-vendas.mjs';
 import { renderSalesLinks } from './landings/sales-links.mjs';
 import { linkDeCompra, marcaDeCompra, textoDeCompra } from './landings/compra.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -221,8 +222,11 @@ function renderProductPage(product) {
   const seo = buildPageSeo(artisysSeoConfig, `/sistemas/${product.slug}`);
   if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
-  const sales = (position) => renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
-  const status = product.status === 'available' ? 'Disponível' : 'Integrado à Central';
+  // Em lista de espera não há compra: o botão principal já abre o WhatsApp e o segundo leva às telas.
+  const espera = product.status === 'waitlist';
+  const marca = (position) => espera ? ` data-wa-cta="avisar-${position}"` : marcaDeCompra(product, position);
+  const sales = (position) => espera ? (position === 'topo' ? '<a class="button whatsapp" href="#telas">Ver as telas</a>' : '') : renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
+  const status = ({ available: 'Disponível', waitlist: 'Lista de espera' })[product.status] ?? 'Integrado à Central';
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -248,10 +252,11 @@ function renderProductPage(product) {
   <a class="skip-link" href="#product-title">Ir para o produto</a>
   ${product.slug === 'artisys-finance' ? '<header class="product-header"><div class="finance-header-inner"><a class="brand" href="/" aria-label="ArtiSys, página inicial"><img src="/artisys-logo.svg" alt="ArtiSys"></a><nav class="finance-nav" aria-label="Navegação Financeiro"><a href="#finance-feature-heading">Benefícios</a><a href="#financeiro-em-acao">Telas reais</a><a href="#finance-conversion-title">Integração CRM</a></nav><a class="back-link" href="/outros-sistemas/">Todos os sistemas</a></div></header>' : '<header class="product-header"><a class="brand marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" width="38" height="38" alt="">ArtiSys</a><a class="back-link" href="/outros-sistemas/">Todos os sistemas</a></header>'}
   <main${product.slug === 'artisys-finance' ? ' class="finance-motion-root" data-smooth-scroll="false" data-particles-enabled="false" data-tilt-enabled="false"' : ''}>
-    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ['nutriway', 'clinica'].includes(product.slug) ? ' product-hero--corpo' : ''}" aria-labelledby="product-title">
-      <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${marcaDeCompra(product, 'topo')}${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('topo')}${access}</div></div>
+    ${product.slug === 'artisys-finance' ? renderFinanceHero(product, sales('topo') + access, status) : `<section class="product-hero${product.slug === 'pdv-artisys' ? ' product-hero--pdv' : ['nutriway', 'clinica', 'agente-vendas'].includes(product.slug) ? ' product-hero--corpo' : ''}" aria-labelledby="product-title">
+      <div class="hero-copy"><p class="eyebrow">${escapeHtml(product.category)} · ${escapeHtml(typeLabel(product.type))}</p><h1 id="product-title">${escapeHtml(product.name)}</h1><p class="hero-summary">${escapeHtml(product.summary)}</p><div class="hero-actions"><a class="button primary" data-product-cta${marca('topo')}${product.slug === 'artisys-finance' ? ' data-umami-event="finance_checkout"' : ''} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('topo')}${access}</div></div>
       ${product.slug === 'nutriway' ? CORPO : ''}
       ${product.slug === 'clinica' ? FILA : ''}
+      ${product.slug === 'agente-vendas' ? CONVERSA : ''}
       ${product.slug === 'pdv-artisys' ? '<figure class="pdv-featured-picture"><div class="pdv-photo pdv-photo--overview" role="img" aria-label="PDV ArtiSys em notebook com periféricos de caixa, balança, leitor de código e QR Code."></div><figcaption>PDV ArtiSys · visão geral e periféricos</figcaption></figure>' : ''}
       ${product.slug === 'artisys-finance' ? '<figure class="finance-featured-picture"><a href="#financeiro-em-acao" aria-label="Conhecer as capturas reais do ArtiSys Financeiro"><img src="./media/dashboard-real.webp" width="1440" height="900" alt="Dashboard real do ArtiSys Financeiro com saldos, contas a pagar e receber e fluxo de caixa." fetchpriority="high" decoding="async"></a><figcaption>Dashboard real do aplicativo · dados de demonstração</figcaption></figure>' : ''}
       <aside class="product-facts" aria-label="Resumo comercial"><div><span>Status</span><strong>${escapeHtml(status)}</strong></div><div><span>Formato</span><strong>${escapeHtml(typeLabel(product.type))}</strong></div><div><span>Investimento</span><strong>${escapeHtml(product.priceLabel)}</strong></div></aside>
@@ -260,6 +265,7 @@ function renderProductPage(product) {
     ${product.slug === 'pdv-artisys' ? renderPdvGallery() : ''}
     ${product.slug === 'nutriway' ? renderNutriwayTelas() : ''}
     ${product.slug === 'clinica' ? renderClinicaTelas() : ''}
+    ${product.slug === 'agente-vendas' ? renderAgenteTelas(escapeHtml) : ''}
     ${product.slug === 'artisys-finance' ? '<div class="finance-gallery-shell">' + renderFinanceGallery() + '</div>' : ''}
     <div class="product-details">
     <section class="content-section split-section" aria-labelledby="audience-title"><div><p class="section-kicker">Para quem é</p><h2 id="audience-title">Feito para uma rotina real.</h2></div><p class="large-copy">${escapeHtml(product.audience)}</p></section>
@@ -268,7 +274,7 @@ function renderProductPage(product) {
     <section class="content-section" aria-labelledby="steps-title"><p class="section-kicker">Como funciona</p><h2 id="steps-title">Da configuração ao uso.</h2><ol class="steps-list">${renderSteps(product.steps)}</ol></section>
     <section class="content-section faq-section" aria-labelledby="faq-title"><p class="section-kicker">Perguntas frequentes</p><h2 id="faq-title">Antes de começar.</h2><div class="faq-list">${renderFaq(product.faq)}</div></section>
     </div>
-    <section class="product-cta" aria-labelledby="cta-title"><div><p class="section-kicker">ArtiSys</p><h2 id="cta-title">Quer colocar ${escapeHtml(product.name)} na sua operação?</h2></div><div class="hero-actions"><a class="button primary" data-product-cta${marcaDeCompra(product, 'final')} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('final')}${access}</div></section>
+    <section class="product-cta" aria-labelledby="cta-title"><div><p class="section-kicker">ArtiSys</p><h2 id="cta-title">Quer colocar ${escapeHtml(product.name)} na sua operação?</h2></div><div class="hero-actions"><a class="button primary" data-product-cta${marca('final')} href="${escapeHtml(linkDeCompra(product))}"${externalAttrs(linkDeCompra(product))}>${escapeHtml(textoDeCompra(product))}</a>${sales('final')}${access}</div></section>
   </main>
   <footer class="product-footer"><span>ArtiSys</span><a href="/outros-sistemas/">Catálogo de sistemas</a><a href="/">Página inicial</a></footer>
 </body>

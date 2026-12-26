@@ -38,7 +38,7 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
       {type:'view',product:'oficina-agricola'},
       {type:'checkout_click',product:'catalog'},
       {type:'checkout_click',product:'pdv-artisys',url:'https://example.com'},
-      {type:'unapproved',product:'wppprospector'},
+      {type:'unapproved',product:'agente-vendas'},
       {type:'gallery_click',product:'foo'},
       {type:'view',product:'../../private'},
       {type:'site_click',product:'pdv-artisys',destination:'sistemas'},
@@ -147,7 +147,7 @@ describe('P5: contadores canônicos e anônimos da vitrine ArtiSys',()=>{
     for(const e of [
       {type:'whatsapp_click',product:'home',cta:'contato-projeto'},
       {type:'whatsapp_click',product:'home',cta:'footer-whatsapp'},
-      {type:'whatsapp_click',product:'wppprospector',cta:'nav-contato'},
+      {type:'whatsapp_click',product:'agente-vendas',cta:'avisar-topo'},
       {type:'funnel_step',product:'diagnostico',step:'page_open'},
       {type:'funnel_step',product:'diagnostico',step:'quick_open'},
       {type:'funnel_step',product:'diagnostico',step:'quick_submitted'}

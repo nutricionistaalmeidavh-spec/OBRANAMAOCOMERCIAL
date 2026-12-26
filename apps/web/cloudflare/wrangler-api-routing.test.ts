@@ -36,12 +36,12 @@ describe('production Worker asset routing regression', () => {
   });
 
   it('keeps private assets asset-first and adds Worker only for nine live SEO pages', () => {
-    for (const path of ['/', '/index.html', '/sistema.html', '/sistemas/marketplace-collection.js','/oficina/style.css','/wppprospector/media/kanban-real.webp']) {
+    for (const path of ['/', '/index.html', '/sistema.html', '/sistemas/marketplace-collection.js','/oficina/style.css','/sistemas/agente-vendas-telas/conversa.webp']) {
       expect(invokesWorker(path), path).toBe(false);
     }
     for (const path of [
       '/sistemas/','/sistemas/pdv-artisys/','/sistemas/pdv-nexus','/sistemas/pdv-nexus/','/sistemas/negocios','/sistemas/negocios/','/sistemas/obra-na-mao/',
-      '/sistemas/artisys-finance/','/sistemas/nutriway/','/sistemas/clinica/','/sistemas/nutridesk','/sistemas/nutridesk/','/wppprospector/','/oficina/',
+      '/sistemas/artisys-finance/','/sistemas/nutriway/','/sistemas/clinica/','/sistemas/nutridesk','/sistemas/nutridesk/','/wppprospector','/wppprospector/','/agente-vendas','/agente-vendas/','/sistemas/agente-vendas/','/oficina/',
       '/gest%C3%A3oholerites/','/devkits/catalogo', '/devkits/catalogo/kits.json'
     ]) {
       expect(invokesWorker(path), path).toBe(true);

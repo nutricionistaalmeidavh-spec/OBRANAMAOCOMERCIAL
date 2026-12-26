@@ -47,43 +47,8 @@ const linksModel = buildPageSeo(artisysSeoConfig, '/links');
 const linksAudit = auditSeoDocument({ html: linksHtml, expected: { canonical: linksModel.canonical, index: true } });
 assert.equal(linksAudit.summary.critical, 0, 'Central ArtiSys com falha SEO: ' + JSON.stringify(linksAudit, null, 2));
 
-// WppProspector is a self-contained static marketing page, never part of the authenticated CRM.
-assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/wppprospector\/<\/loc>/, 'CRM WppProspector ausente do sitemap');
-const crmHtml = read('public/wppprospector/index.html');
-const crmCss = read('public/wppprospector/style.css');
-const crmModel = buildPageSeo(artisysSeoConfig, '/wppprospector');
-const crmAudit = auditSeoDocument({ html: crmHtml, expected: { canonical: crmModel.canonical, index: true } });
-assert.equal(crmAudit.summary.critical, 0, 'WppProspector com falha SEO: ' + JSON.stringify(crmAudit, null, 2));
-assert.match(crmHtml, /<link rel="canonical" href="https:\/\/artisys\.dev\/wppprospector\/">/i);
-assert.match(crmHtml, /"@type":"SoftwareApplication"/, 'CRM exige schema SoftwareApplication');
-const crmMotion = read('public/wppprospector/motion.js');
-const crmHeroBuilder = read('scripts/generate-wppprospector-hero.py');
-assert.match(crmHtml, /Capturas de QA com dados fictícios/, 'landing deve declarar origem e dados de teste');
-assert.match(crmHtml, /WhatsApp e IA opcionais/, 'integrações devem permanecer opcionais');
-assert.match(crmHtml, /class="hero-art-image"/, 'hero precisa exibir imagem cinematográfica integrada');
-assert.doesNotMatch(crmHtml, /class="laptop-device"|class="phone-device"|picsum\.photos|systemshifthq/i, 'não usar dispositivos simulados antigos nem telas de terceiros');
-assert.match(crmHtml, /Baileys: open source e não oficial/, 'Baileys não é API oficial');
-assert.match(crmHtml, /custos externos/, 'Meta pode cobrar pelo serviço externo');
-assert.match(crmHtml, /não sincronizam dados automaticamente/, 'não prometer bancos compartilhados');
-assert.match(crmHtml, /id="galeria"/, 'galeria de telas reais ausente');
-assert.match(crmHtml, /id="galeria-anterior"/, 'navegação anterior ausente');
-assert.match(crmHtml, /id="galeria-proxima"/, 'navegação próxima ausente');
-for (const filename of ['painel-real.webp','kanban-real.webp','leads-real.webp','inteligencia-real.webp','kanban-mobile-real.webp','hero-showcase-real.webp','hero-showcase-mobile-real.webp']) {
-  const image = readFileSync(new URL(`../public/wppprospector/media/${filename}`, import.meta.url));
-  assert.ok(image.length > 5000, `captura ou composição inválida: ${filename}`);
-  assert.equal(image.toString('ascii', 0, 4), 'RIFF', `cabeçalho WebP inválido: ${filename}`);
-  assert.equal(image.toString('ascii', 8, 12), 'WEBP', `formato WebP inválido: ${filename}`);
-  const usedIn = crmHtml.includes(`/wppprospector/media/${filename}`) || crmHeroBuilder.includes(filename);
-  assert.ok(usedIn, `captura não está usada na landing ou no compositor: ${filename}`);
-}
-assert.match(crmHeroBuilder, /QA captures/, 'arte do hero deve ser construída de screenshots reais');
-assert.doesNotMatch(crmHeroBuilder, /picsum|unsplash|systemshifthq/i, 'não substituir a interface por stock ou marcas de terceiros');
-assert.ok(crmHtml.length < 13500, 'reduzir blocos textuais da landing');
-assert.doesNotMatch(crmHtml, /class="proof shell"/, 'benefícios repetidos não devem retornar');
-assert.match(crmCss, /prefers-reduced-motion/, 'acessibilidade de motion obrigatória');
-assert.match(crmMotion, /IntersectionObserver/, 'animações progressivas obrigatórias');
-assert.match(crmMotion, /hero-art-image/, 'efeito de entrada deve trabalhar com a arte integrada');
-assert.match(crmMotion, /prefers-reduced-motion/, 'respeitar preferência do visitante');
+assert.match(sitemap, /<loc>https:\/\/artisys\.dev\/sistemas\/agente-vendas\/<\/loc>/, 'Agente Vendas ausente do sitemap');
+assert.doesNotMatch(sitemap, /wppprospector/i, 'WppProspector saiu do site');
 
 assert.ok(!sitemap.includes('https://artisys.dev/devkits/'), 'DevKitTools deve ficar fora do sitemap');
 assert.doesNotMatch(transformed, /href="\/devkits\/"/i, 'home não deve promover DevKitTools');

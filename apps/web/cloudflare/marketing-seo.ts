@@ -47,7 +47,7 @@ export function marketingPages(): MarketingPage[] {
   const pages: MarketingPage[] = [{
     slug: 'catalog', name: 'Vitrine de sistemas', category: 'Catálogo',
     path: '/outros-sistemas/', href: SITE + '/outros-sistemas/',
-    images: images(all.find(x => x.slug === 'wppprospector'))
+    images: images(all.find(x => x.slug === 'agente-vendas'))
   }];
   for (const product of all) {
     const path = getPath(product);

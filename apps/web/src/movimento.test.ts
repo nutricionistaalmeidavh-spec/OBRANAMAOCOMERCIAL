@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const paginas = [
   '../index.html', '../public/links/index.html', '../public/links/diagnostico/index.html', '../public/oficina/index.html',
-  '../public/wppprospector/index.html', '../public/gestãoholerites/index.html', '../public/sistemas/pospdv/index.html',
+  '../public/gestãoholerites/index.html', '../public/sistemas/pospdv/index.html',
   // As páginas de produto e de coleção saem destes dois modelos.
   '../scripts/generate-product-pages.mjs', '../scripts/landings/obra-na-mao.mjs',
 ];
@@ -33,5 +33,8 @@ describe('movimento das páginas públicas', () => {
     const produtos = read('../scripts/generate-product-pages.mjs');
     expect(produtos).toContain('<dd>363 kcal</dd>');
     expect(produtos).toContain('<b>R$ 1.301</b>');
+    const agente = read('../scripts/landings/agente-vendas.mjs');
+    expect(agente).toContain('<b data-ate="950">950</b>');
+    expect(agente).toContain('data-ate="5">5</dd>');
   });
 });

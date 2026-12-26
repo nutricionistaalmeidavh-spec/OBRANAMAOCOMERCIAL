@@ -2,6 +2,10 @@
 const SHORTCUTS: Record<string, string> = {
   '/obranamao': '/sistemas/obra-na-mao/',
   '/obra-na-mao': '/sistemas/obra-na-mao/',
+  '/agente-vendas': '/sistemas/agente-vendas/',
+  // O WppProspector saiu do site em 12/2026; o atendimento por WhatsApp agora é o Agente Vendas.
+  '/wppprospector': '/sistemas/agente-vendas/',
+  '/wppprospector/index.html': '/sistemas/agente-vendas/',
   // O NutriDesk virou NutriWay em 12/2026.
   '/sistemas/nutridesk': '/sistemas/nutriway/',
   // O PDV Nexus saiu do site por decisão comercial.

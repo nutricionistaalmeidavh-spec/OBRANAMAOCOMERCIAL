@@ -18,7 +18,7 @@ O Astro renderiza os cards em HTML estático. O visitante pode pesquisar e filtr
 
 ## P3 — Capturas reais e efeitos
 
-As imagens são arquivos reais previamente publicados e validados do CRM WppProspector, Financeiro, Holerites, Oficina e PDV ArtiSys. Outros produtos usam um card tipográfico da marca até haver screenshot real. **Não são gerados mockups fictícios.**
+As imagens são arquivos reais previamente publicados e validados do Agente Vendas, Financeiro, Holerites, Oficina e PDV ArtiSys. Outros produtos usam um card tipográfico da marca até haver screenshot real. **Não são gerados mockups fictícios.**
 
 - Manifesto de mídia, descrição e alt-text fica em `products.json`.
 - `npm run check:media --prefix apps/marketing-astro` verifica o arquivo local, formato, existência e conteúdo.

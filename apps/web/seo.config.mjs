@@ -131,25 +131,6 @@ export const artisysSeoConfig = defineSeoConfig({
       }]
     },
     {
-      path: '/wppprospector',
-      ...(canonicalSocialImage('wppprospector') ? { image: canonicalSocialImage('wppprospector') } : {}),
-      canonical: 'https://artisys.dev/wppprospector/',
-      title: 'CRM ArtiSys WppProspector | Leads, vendas e WhatsApp no mesmo lugar',
-      description: 'Organize leads, oportunidades, propostas, tarefas e conversas no CRM ArtiSys WppProspector. Funciona sem WhatsApp ou IA obrigatórios. Conheça a licença vitalícia.',
-      schemaType: 'WebPage',
-      changeFrequency: 'weekly',
-      priority: 0.84,
-      jsonLd: [{
-        '@context': 'https://schema.org',
-        '@type': 'SoftwareApplication',
-        name: 'ArtiSys WppProspector CRM',
-        applicationCategory: 'BusinessApplication',
-        operatingSystem: 'Windows',
-        url: 'https://artisys.dev/wppprospector/',
-        provider: { '@id': 'https://artisys.dev/#organization' }
-      }]
-    },
-    {
       path: '/advocacia',
       canonical: 'https://artisys.dev/advocacia/',
       title: 'Site e Sistema para Advogados e Escritórios de Advocacia | ArtiSys',
@@ -194,10 +175,10 @@ export const artisysSeoConfig = defineSeoConfig({
     },
     {
       path: '/outros-sistemas',
-      image: new URL('/wppprospector/media/hero-showcase-real.webp', 'https://artisys.dev').href,
+      image: new URL('/sistemas/agente-vendas-telas/conversa.webp', 'https://artisys.dev').href,
       canonical: 'https://artisys.dev/outros-sistemas/',
       title: 'Outros sistemas ArtiSys | Comércio, financeiro, RH e mais',
-      description: 'Sistemas ArtiSys prontos para comércio, financeiro, RH, oficina, CRM e amamentação, com telas e página de cada um.',
+      description: 'Sistemas ArtiSys prontos para comércio, financeiro, RH, oficina, clínicas, amamentação e atendimento no WhatsApp, com telas e página de cada um.',
       schemaType: 'CollectionPage',
       changeFrequency: 'weekly',
       priority: 0.7
@@ -205,10 +186,10 @@ export const artisysSeoConfig = defineSeoConfig({
     {
       path: '/sistemas',
       index: false, // redireciona para a página inicial
-      image: new URL('/wppprospector/media/hero-showcase-real.webp', 'https://artisys.dev').href,
+      image: new URL('/sistemas/agente-vendas-telas/conversa.webp', 'https://artisys.dev').href,
       canonical: 'https://artisys.dev/sistemas/',
       title: 'Sistemas ArtiSys | Softwares para empresas',
-      description: 'Conheça os sistemas ArtiSys para comércio, construção, CRM, RH, saúde e financeiro. Veja telas reais e acesse a página de cada produto.',
+      description: 'Conheça os sistemas ArtiSys para comércio, construção, atendimento, RH, saúde e financeiro. Veja telas reais e acesse a página de cada produto.',
       schemaType: 'CollectionPage',
       changeFrequency: 'weekly',
       priority: 0.9,
