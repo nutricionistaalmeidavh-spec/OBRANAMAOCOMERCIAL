@@ -72,7 +72,7 @@
     "react-dom": "^19.2.0",
     "react-is": "19.2.8",
     "react-parallax-tilt": "^1.7.345",
-    "react-router-dom": "7.18.2",
+    "react-router-dom": "7.18.8",
     "recharts": "3.10.1",
     "saxes": "5.0.1",
     "tailwind-merge": "^3.4.0",
@@ -92,5 +92,11 @@
     "vite": "^6.0.0",
     "vitest": "^2.1.8",
     "wrangler": "^4.0.0"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
   }
 }
