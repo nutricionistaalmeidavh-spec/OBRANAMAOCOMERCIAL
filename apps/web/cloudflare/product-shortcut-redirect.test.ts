@@ -17,6 +17,11 @@ describe('product shortcut redirect', () => {
     expect(response?.status).toBe(301);
     expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/nutriway/?utm_source=tiktok');
   });
+  it.each(['/agente-vendas', '/agente-vendas/', '/wppprospector', '/wppprospector/', '/wppprospector/index.html'])('301 %s to the Agente Vendas page', (path) => {
+    const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?utm_source=tiktok'));
+    expect(response?.status).toBe(301);
+    expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/agente-vendas/?utm_source=tiktok');
+  });
   it.each(['/sistemas', '/sistemas/', '/links/', '/links/index.html'])('301 %s to the home page', (path) => {
     const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?utm_source=tiktok'));
     expect(response?.status).toBe(301);

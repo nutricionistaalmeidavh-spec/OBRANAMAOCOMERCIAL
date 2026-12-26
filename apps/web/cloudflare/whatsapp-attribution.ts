@@ -5,7 +5,7 @@ const canonical = (path:string):string|null => {
   try {decoded=decodeURIComponent(path)}catch{return null}
   const routes: Record<string,string>={
     '/':'home','/index.html':'home',
-    '/wppprospector/':'wppprospector','/oficina/':'oficina',
+    '/oficina/':'oficina',
     '/gestãoholerites/':'gestao-holerites',
     '/links/':'links','/links/diagnostico/':'diagnostico',
     '/devkits/':'devkits','/sistemas/':'catalog','/vitrine':'vitrine','/vitrine/':'vitrine',
@@ -27,6 +27,6 @@ export function validWhatsappEvent(product:unknown,cta:unknown):product is strin
     product==='links'?'/links/':product==='devkits'?'/devkits/':
     product==='gestao-holerites'?'/gestãoholerites/':
     product==='catalog'?'/sistemas/':product==='vitrine'?'/vitrine/':product==='advocacia'?'/advocacia/':
-    ['oficina','wppprospector'].includes(product)?'/'+product+'/':
+    product==='oficina'?'/'+product+'/':
     '/sistemas/'+product+'/','wa.me',cta)!==null;
 }

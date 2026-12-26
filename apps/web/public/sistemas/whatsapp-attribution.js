@@ -1,9 +1,9 @@
 /* 100% first-party: one canonical WhatsApp click per activation. No cookies or personal identifiers. */
 (() => {
  'use strict';
- const ctas={"home":["contato-projeto","ramo-obra","ramo-loja","ramo-consultorio","ramo-clinica","ramo-advocacia","ramo-restaurante","ramo-oficina","ramo-outro","footer-whatsapp","outro-botao"],"wppprospector":["nav-contato","licenca","hero-contato","outro-botao"],"oficina":["nav-contato","licenca","outro-botao"],"gestao-holerites":["nav-licenca","hero-aquisicao","outro-botao"],"links":["orcamento","social-whatsapp","outro-botao"],"diagnostico":["avaliacao-whatsapp","privacidade","outro-botao"],"catalog":["outro-botao"],"vitrine":["botao-vitrine","outro-botao"],"pdv-artisys":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"pdv-nexus":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"obra-na-mao":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"artisys-finance":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"nutriway":["duvida-topo","duvida-final","outro-botao"],"clinica":["duvida-topo","duvida-final","outro-botao"],"pospdv":["licenca-topo","licenca-final","outro-botao"]};
+ const ctas={"home":["contato-projeto","ramo-obra","ramo-loja","ramo-consultorio","ramo-clinica","ramo-advocacia","ramo-restaurante","ramo-oficina","ramo-outro","footer-whatsapp","outro-botao"],"agente-vendas":["avisar-topo","avisar-final","outro-botao"],"oficina":["nav-contato","licenca","outro-botao"],"gestao-holerites":["nav-licenca","hero-aquisicao","outro-botao"],"links":["orcamento","social-whatsapp","outro-botao"],"diagnostico":["avaliacao-whatsapp","privacidade","outro-botao"],"catalog":["outro-botao"],"vitrine":["botao-vitrine","outro-botao"],"pdv-artisys":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"pdv-nexus":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"obra-na-mao":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"artisys-finance":["duvida-topo","duvida-final","comprar-topo","comprar-final","outro-botao"],"nutriway":["duvida-topo","duvida-final","outro-botao"],"clinica":["duvida-topo","duvida-final","outro-botao"],"pospdv":["licenca-topo","licenca-final","outro-botao"]};
  const labels={
- home:'Página inicial',wppprospector:'WppProspector',oficina:'ArtiSys Oficina',
+ home:'Página inicial','agente-vendas':'Agente Vendas',oficina:'ArtiSys Oficina',
  'gestao-holerites':'Gestão de Holerites',links:'Central de links',
  diagnostico:'Diagnóstico Gratuito',catalog:'Vitrine de sistemas',vitrine:'Vitrine ArtiSys (/vitrine)',
  'pdv-artisys':'PDV ArtiSys','pdv-nexus':'PDV Nexus','obra-na-mao':'Obra na Mão',
@@ -12,7 +12,7 @@
  function pageOf(path) {
    let name;try{name=decodeURIComponent(path)}catch{return null}
    const routes={
-    '/':'home','/index.html':'home','/wppprospector/':'wppprospector',
+    '/':'home','/index.html':'home',
     '/oficina/':'oficina','/gestãoholerites/':'gestao-holerites',
     '/links/':'links','/links/diagnostico/':'diagnostico',
     '/devkits/':'devkits','/sistemas/':'catalog','/vitrine/':'vitrine'

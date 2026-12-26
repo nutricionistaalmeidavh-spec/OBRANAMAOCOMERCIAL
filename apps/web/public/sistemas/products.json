@@ -66,7 +66,10 @@
       },
       "checkoutOfferId": "pdv-artisys-restaurantes",
       "media": {
-        "cover": {"src": "/sistemas/pdv-artisys/media/capa.webp", "alt": "PDV ArtiSys no notebook com os periféricos de caixa"}
+        "cover": {
+          "src": "/sistemas/pdv-artisys/media/capa.webp",
+          "alt": "PDV ArtiSys no notebook com os periféricos de caixa"
+        }
       }
     },
     {
@@ -306,7 +309,16 @@
     },
     {
       "slug": "consultora-amamentacao",
-      "media": {"hero": {"src": "/sistemas/amamentacao/capa.webp", "alt": "Tela inicial do sistema para consultoras de amamentação"}, "cover": {"src": "/sistemas/amamentacao/capa.webp", "alt": "Tela inicial do sistema para consultoras de amamentação"}},
+      "media": {
+        "hero": {
+          "src": "/sistemas/amamentacao/capa.webp",
+          "alt": "Tela inicial do sistema para consultoras de amamentação"
+        },
+        "cover": {
+          "src": "/sistemas/amamentacao/capa.webp",
+          "alt": "Tela inicial do sistema para consultoras de amamentação"
+        }
+      },
       "name": "Consultora de Amamentação",
       "category": "Saúde",
       "type": "web",
@@ -443,7 +455,16 @@
     },
     {
       "slug": "nutriway",
-      "media": {"hero": {"src": "/sistemas/nutriway-telas/painel.webp", "alt": "Painel do NutriWay com dados de demonstração"}, "cover": {"src": "/sistemas/nutriway-telas/painel.webp", "alt": "Painel do NutriWay com dados de demonstração"}},
+      "media": {
+        "hero": {
+          "src": "/sistemas/nutriway-telas/painel.webp",
+          "alt": "Painel do NutriWay com dados de demonstração"
+        },
+        "cover": {
+          "src": "/sistemas/nutriway-telas/painel.webp",
+          "alt": "Painel do NutriWay com dados de demonstração"
+        }
+      },
       "name": "NutriWay",
       "category": "Saúde",
       "type": "desktop",
@@ -573,71 +594,75 @@
       }
     },
     {
-      "slug": "wppprospector",
-      "name": "WppProspector",
-      "category": "CRM",
-      "type": "desktop",
-      "status": "available",
-      "pageMode": "external",
-      "externalHref": "/wppprospector/",
-      "priceLabel": "Consulte a landing page",
-      "summary": "CRM para organizar leads, oportunidades, funil de vendas e conversas com conexão opcional ao WhatsApp.",
-      "audience": "Equipes comerciais e pequenos negócios que querem centralizar contatos e oportunidades.",
+      "slug": "agente-vendas",
+      "media": {
+        "hero": {
+          "src": "/sistemas/agente-vendas-telas/conversa.webp",
+          "alt": "Conversa no Agente Vendas com a IA enviando foto e preço"
+        },
+        "cover": {
+          "src": "/sistemas/agente-vendas-telas/conversa.webp",
+          "alt": "Conversa no Agente Vendas com a IA enviando foto e preço"
+        }
+      },
+      "name": "Agente Vendas",
+      "category": "Atendimento",
+      "type": "web",
+      "status": "waitlist",
+      "pageMode": "individual",
+      "priceLabel": "R$ 39,90 por número/mês",
+      "summary": "Uma IA que atende o WhatsApp da sua loja: responde preço, manda foto do produto e anota o pedido, mesmo com a loja fechada.",
+      "audience": "Lojas, confeitarias, oficinas, pet shops e prestadores de serviço que recebem as mesmas perguntas o dia todo e perdem venda quando demoram a responder.",
       "features": [
-        "Leads e pipeline Kanban",
-        "Cadastro e organização de contatos",
-        "Conversas e integrações opcionais com WhatsApp",
-        "Acompanhamento de oportunidades"
+        "Respostas automáticas com os dados da sua loja",
+        "Foto, preço e localização enviados na conversa",
+        "Entende o áudio que o cliente manda",
+        "Você assume a conversa a qualquer momento",
+        "Lista de quem pediu para comprar",
+        "Trava para não passar das respostas grátis"
       ],
       "benefits": [
-        "Visualize oportunidades por etapa",
-        "Conecte conversas ao atendimento quando desejar",
-        "Mantenha o processo comercial organizado"
+        "Quem escreve à noite recebe resposta na hora, com preço e horário certos",
+        "Você para de repetir endereço, horário e forma de pagamento",
+        "O pedido chega com nome e telefone, pronto para a equipe confirmar"
       ],
       "steps": [
-        "Conheça as telas reais na landing",
-        "Confira as formas de conexão disponíveis",
-        "Escolha a configuração adequada ao seu negócio"
+        "Entre na lista de espera pelo WhatsApp e conte qual é a sua loja",
+        "Quando liberar, cadastre produtos, horários e formas de pagamento",
+        "Conecte o número, ligue a IA e acompanhe as conversas pelo painel"
       ],
       "faq": [
         {
-          "question": "O WhatsApp é obrigatório?",
-          "answer": "Não. A conexão é opcional, conforme a modalidade apresentada na landing."
+          "question": "Quando vou poder usar?",
+          "answer": "O sistema já funciona no número da ArtiSys. Para conectar o número de outras lojas, falta a aprovação da Meta, que está em análise. Quem está na lista é avisado assim que liberar."
+        },
+        {
+          "question": "Quanto custa?",
+          "answer": "R$ 39,90 por mês para cada número de WhatsApp conectado. A Meta dá 1.000 respostas grátis por mês em cada número. Acima disso, ou para começar uma conversa com quem não escreveu nas últimas 24 horas, a Meta cobra por mensagem."
+        },
+        {
+          "question": "Vou ter uma conta alta sem perceber?",
+          "answer": "Não por causa das respostas do painel. A trava vem ligada e interrompe o envio em 950 respostas no mês. Só você pode desligar."
+        },
+        {
+          "question": "Preciso trocar de número ou largar o app do celular?",
+          "answer": "A conexão foi feita para usar o número que já está no app WhatsApp Business e continuar com ele no celular. Essa parte também depende da aprovação da Meta."
+        },
+        {
+          "question": "A IA pode falar um preço errado?",
+          "answer": "Ela responde com os produtos e preços que você cadastrou e, quando não sabe, diz que a equipe vai confirmar. Como toda IA, pode errar. Por isso, ela não fecha a venda: quem confirma é você."
+        },
+        {
+          "question": "Consigo responder eu mesmo?",
+          "answer": "Sim. Quando você responde, a IA espera uma hora naquela conversa. Também dá para pausar a IA para um cliente ou para todos."
         }
       ],
       "featured": true,
-      "ctaLabel": "Conhecer WppProspector",
-      "ctaHref": "/wppprospector/",
+      "ctaLabel": "Entrar na lista de espera",
+      "ctaHref": "https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pela%20p%C3%A1gina%20do%20Agente%20Vendas%20e%20quero%20entrar%20na%20lista%20de%20espera.%20Minha%20loja%20%C3%A9%3A",
       "seo": {
-        "title": "CRM ArtiSys WppProspector | Leads, vendas e WhatsApp",
-        "description": "Organize leads, pipeline e conversas com o CRM WppProspector; conexão ao WhatsApp opcional."
-      },
-      "media": {
-        "hero": {
-          "src": "/wppprospector/media/hero-showcase-real.webp",
-          "alt": "Captura real do CRM WppProspector apresentando o funil comercial"
-        },
-        "cover": {
-          "src": "/wppprospector/media/kanban-real.webp",
-          "alt": "Kanban real de oportunidades do CRM WppProspector"
-        },
-        "gallery": [
-          {
-            "src": "/wppprospector/media/kanban-real.webp",
-            "alt": "Funil Kanban real do WppProspector",
-            "caption": "Funil comercial"
-          },
-          {
-            "src": "/wppprospector/media/leads-real.webp",
-            "alt": "Tela real de cadastro de leads no CRM WppProspector",
-            "caption": "Gestão de leads"
-          },
-          {
-            "src": "/wppprospector/media/painel-real.webp",
-            "alt": "Painel principal real do sistema WppProspector",
-            "caption": "Painel do CRM"
-          }
-        ]
+        "title": "Agente Vendas | IA que atende o WhatsApp da loja",
+        "description": "A IA responde preço, manda foto do produto e anota pedidos no WhatsApp da sua loja, mesmo fechada. R$ 39,90 por número por mês. Entre na lista de espera."
       }
     },
     {

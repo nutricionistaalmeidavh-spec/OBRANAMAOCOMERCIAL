@@ -37,7 +37,7 @@ describe('P1 — Funil anônimo por etapa, sem dados pessoais',()=>{
 describe('P2 — WhatsApp com atribuição por página e botão',()=>{
   it('mapeia links existentes e impede CTA desconhecido ou páginas privadas',()=>{
     expect(WHATSAPP_CTA_ROUTES.home.length).toBeGreaterThanOrEqual(2);
-    expect(WHATSAPP_CTA_ROUTES.wppprospector.length).toBeGreaterThanOrEqual(3);
+    expect(WHATSAPP_CTA_ROUTES['agente-vendas'].length).toBeGreaterThanOrEqual(3);
     expect(identifyWhatsappCta('/api/owner','wa.me','a')).toBeNull();
     expect(identifyWhatsappCta('/','wa.me','contato-projeto')?.page).toBe('home');
   });

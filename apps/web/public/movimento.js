@@ -171,6 +171,62 @@
         total.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: .4 }, { transform: 'none' }], { duration: 480, easing: SAI });
       }, 300 + etapas.length * 750);
     },
+    // Quem compra escreve, a IA digita e responde, e o pedido entra na conta.
+    papo(el) {
+      const falas = [...el.querySelectorAll('li')], total = el.querySelector('dd'), fim = total.textContent;
+      total.textContent = total.dataset.de;
+      let t = 500;
+      for (const li of falas) {
+        const ia = li.classList.contains('ia');
+        if (ia) {
+          const digita = document.createElement('span');
+          digita.className = 'papo-digita';
+          digita.setAttribute('aria-hidden', 'true');
+          digita.innerHTML = '<i></i><i></i><i></i>';
+          el.querySelector('ol').style.position = 'relative';
+          // Os pontos ficam no lugar da resposta, que ainda está invisível.
+          digita.style.cssText = `right:${li.parentElement.clientWidth - li.offsetLeft - li.offsetWidth}px;bottom:auto;top:${li.offsetTop}px`;
+          li.parentElement.append(digita);
+          digita.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 220, delay: t, easing: SAI, fill: 'backwards' });
+          [...digita.children].forEach((p, i) => p.animate([{ transform: 'none' }, { transform: 'translateY(-6px)' }, { transform: 'none' }], { duration: 460, delay: t + i * 130, iterations: 2 }));
+          t += 1050;
+          setTimeout(() => digita.remove(), t);
+        }
+        li.animate([{ opacity: 0, transform: 'translateY(18px) scale(.72)' }, { opacity: 1, transform: 'translateY(-2px) scale(1.03)', offset: .65 }, { opacity: 1, transform: 'none' }], { duration: 480, delay: t, easing: SAI, fill: 'backwards' });
+        const foto = li.querySelector('img');
+        if (foto) mover(foto, { clipPath: 'inset(0 0 100% 0 round 10px)' }, { clipPath: 'inset(0 0 0 0 round 10px)' }, 620, t + 260, VAI);
+        t += ia ? 1000 : 700;
+      }
+      setTimeout(() => {
+        total.textContent = fim;
+        total.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: .4 }, { transform: 'none' }], { duration: 480, easing: SAI });
+      }, t - 350);
+    },
+    // O dia passa hora a hora; só as mensagens de loja fechada entram na conta.
+    horas(el) {
+      const barras = [...el.querySelectorAll('div>i')], n = el.querySelector('b'), fim = n.textContent;
+      let soma = 0;
+      n.textContent = '0';
+      barras.forEach((b, k) => {
+        const t = 200 + k * 130;
+        b.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1.08)', offset: .7 }, { transform: 'none' }], { pseudoElement: '::before', duration: 520, delay: t, easing: SAI, fill: 'backwards' });
+        setTimeout(() => { if (+b.dataset.n) n.textContent = String(soma += +b.dataset.n); }, t + 260);
+      });
+      setTimeout(() => {
+        n.textContent = fim;
+        n.animate([{ transform: 'none' }, { transform: 'scale(1.18)', offset: .4 }, { transform: 'none' }], { duration: 460, easing: SAI });
+      }, 200 + barras.length * 130 + 320);
+      n.style.display = 'inline-block';
+    },
+    // O anel enche até 950 e o cadeado desce antes de completar a volta.
+    cota(el) {
+      const n = el.querySelector('b'), alvo = +n.dataset.ate, selo = el.querySelector('strong');
+      mover(el.querySelector('.uso'), { strokeDasharray: '0 100' }, { strokeDasharray: '95 100' }, 2200, 0, VAI);
+      correr(2200, f => { n.textContent = Math.round(alvo * f * f * (3 - 2 * f)).toLocaleString('pt-BR'); });
+      mover(selo, { opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }, 380, 2050);
+      mover(el.querySelector('.arco'), { transform: 'translateY(-5px)' }, { transform: 'none' }, 260, 2480, VAI);
+      selo.animate([{ transform: 'none' }, { transform: 'scale(1.09)', offset: .4 }, { transform: 'none' }], { duration: 380, delay: 2700, easing: SAI });
+    },
     // As placas caem uma a uma; a laranja está fora do lugar, encaixa e vira aço.
     placas(el) {
       const placas = [...el.querySelectorAll('.placa')], solta = el.querySelector('.solta'), alerta = el.querySelector('.alerta');

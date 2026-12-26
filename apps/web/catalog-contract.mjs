@@ -13,7 +13,7 @@ function canonicalCatalogPath() {
   return filename;
 }
 export const PRIMARY_LANDING_SLUGS = Object.freeze([
-  'wppprospector','pdv-artisys','pdv-nexus','pospdv','obra-na-mao',
+  'agente-vendas','pdv-artisys','pdv-nexus','pospdv','obra-na-mao',
   'artisys-finance','nutriway','clinica','gestao-holerites','oficina'
 ]);
 export function loadCanonicalCatalog() {

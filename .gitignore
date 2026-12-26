@@ -23,9 +23,9 @@ apps/web/public/sistemas/negocios/
 apps/web/public/sistemas/nutridesk/
 apps/web/public/sistemas/nutriway/
 apps/web/public/sistemas/clinica/
+apps/web/public/sistemas/agente-vendas/
 apps/web/public/sistemas/pdv-nexus/
 apps/web/public/sistemas/saude/
-apps/web/public/wppprospector/experience/
 
 apps/web/cloudflare/premium-schema.generated.json
 apps/web/public/rh-ocr/

@@ -121,14 +121,13 @@ for (const [slug, [offerId, price]] of directCheckoutOffers) {
   assert.ok(marketplaceAt === -1 || page.indexOf('data-product-cta') < marketplaceAt, 'direct checkout must come first: ' + slug);
 }
 
-const excluded = ['compatibiliza-bim', 'wpp-prospector', 'republica'];
+const excluded = ['compatibiliza-bim', 'wpp-prospector', 'wppprospector', 'republica'];
 for (const slug of excluded) assert.ok(!catalog.products.some((product) => product.slug === slug), `${slug} must stay out of the catalog`);
 
 const allowedTypes = new Set(['desktop', 'web', 'saas']);
 const legacyId = 'MLB7417818080';
 assert.ok(!catalog.products.some(p => p.slug === 'oficina-agricola' || p.marketplaceItemId === legacyId), 'legacy Oficina Agrícola must never reappear as canonical');
 for (const [slug, href] of Object.entries({
-  'wppprospector': '/wppprospector/',
   'gestao-holerites': '/gest%C3%A3oholerites/',
   'oficina': '/oficina/'
 })) {
@@ -184,6 +183,16 @@ for (const product of catalog.products) {
         assert.equal(readFileSync(file).subarray(8,12).toString(), 'WEBP');
         assert.ok(page.includes('/sistemas/pospdv/media/' + shot + '.webp'));
       }
+    }
+    if (product.slug === 'agente-vendas') {
+      for (const peca of ['papo', 'horas', 'cota']) assert.ok(page.includes(`data-mov="${peca}"`), 'Agente Vendas sem a animação: ' + peca);
+      for (const shot of ['conversa', 'leads', 'produtos', 'horarios', 'perfil', 'bolo']) {
+        assert.ok(page.includes(`../agente-vendas-telas/${shot}.webp`), 'tela ausente na página: ' + shot);
+        assert.equal(readFileSync(new URL(`sistemas/agente-vendas-telas/${shot}.webp`, publicRoot)).subarray(8, 12).toString(), 'WEBP');
+      }
+      assert.match(page, /loja e clientes fictícios/, 'telas identificadas como exemplo');
+      assert.match(page, /Lista de espera/, 'sem venda antes da aprovação da Meta');
+      assert.doesNotMatch(page, /Comprar/, 'lista de espera não oferece compra');
     }
     if (product.slug === 'obra-na-mao') {
       assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');
@@ -267,7 +276,7 @@ for (const product of catalog.products) {
   }
 }
 
-assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'clinica', 'pospdv'].sort());
+assert.deepEqual(individual.sort(), ['artisys-finance', 'nutriway', 'obra-na-mao', 'pdv-artisys', 'pdv-nexus', 'clinica', 'agente-vendas', 'pospdv'].sort());
 
 const lactation = catalog.products.find((product) => product.slug === 'consultora-amamentacao');
 assert.ok(lactation, 'Consultora de Amamentação must exist');

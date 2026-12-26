@@ -12,10 +12,9 @@
     "footer-whatsapp",
     "outro-botao"
   ],
-  "wppprospector": [
-    "nav-contato",
-    "licenca",
-    "hero-contato",
+  "agente-vendas": [
+    "avisar-topo",
+    "avisar-final",
     "outro-botao"
   ],
   "oficina": [
