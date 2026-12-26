@@ -191,8 +191,8 @@ for (const product of catalog.products) {
         assert.equal(readFileSync(new URL(`sistemas/agente-vendas-telas/${shot}.webp`, publicRoot)).subarray(8, 12).toString(), 'WEBP');
       }
       assert.match(page, /loja e clientes fictícios/, 'telas identificadas como exemplo');
-      assert.match(page, /Lista de espera/, 'sem venda antes da aprovação da Meta');
-      assert.doesNotMatch(page, /Comprar/, 'lista de espera não oferece compra');
+      assert.match(page, /Em breve/, 'sem venda antes da aprovação da Meta');
+      assert.doesNotMatch(page, /Comprar/, 'em breve não oferece compra');
     }
     if (product.slug === 'obra-na-mao') {
       assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');

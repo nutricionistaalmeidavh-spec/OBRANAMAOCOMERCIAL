@@ -37,12 +37,12 @@ describe('página inicial por ramo', () => {
     expect(faixa).toContain('name="site"');
   });
 
-  it('mostra o Agente Vendas com preço, lista de espera e link para a página', () => {
+  it('mostra o Agente Vendas com preço, liberação em breve e link para a página', () => {
     const agente = painelDe('agente');
     expect(agente).toContain('R$ 39,90 por número por mês');
     expect(agente).toContain('data-wa-cta="ramo-agente"');
     expect(agente).toContain('href="/sistemas/agente-vendas/"');
-    expect(agente).toContain('lista de espera');
+    expect(agente).toContain('Liberação em breve');
     expect(ctas.home).toContain('ramo-agente');
     expect(home).toContain('<option value="agente">');
   });
