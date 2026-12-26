@@ -104,11 +104,17 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .prova blockquote{font-weight:600;font-size:clamp(23px,2.5vw,34px);line-height:1.25;letter-spacing:-.02em;text-wrap:pretty}
 .prova figcaption{margin-top:14px;color:var(--apoio)}
 
-.seguranca{margin-top:clamp(40px,5vw,72px);background:radial-gradient(60% 90% at 78% 40%,#46566a 0,#20262d 58%,#14181d 100%);color:#fff;overflow:clip}
-.seguranca .largura{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:20px clamp(28px,5vw,80px);padding-block:clamp(44px,5vw,76px)}
-.seguranca h2{max-width:13ch;margin-top:8px;font-size:clamp(38px,5vw,70px);line-height:1}
+.abas .aba-seguranca{flex:1 0 100%;grid-column:1/-1;display:flex;align-items:center;gap:clamp(12px,1.4vw,20px);min-height:84px;padding:10px clamp(16px,1.8vw,26px) 10px clamp(12px,1.4vw,20px);border-color:transparent;background:radial-gradient(70% 180% at 12% 40%,#46566a 0,#20262d 62%,#14181d 100%) border-box;color:#fff;font-size:clamp(18px,1.6vw,22px);text-align:left;overflow:hidden}
+.abas .aba-seguranca:hover,.abas .aba-seguranca[aria-selected=true]{border-color:#ff8a45;background:radial-gradient(70% 180% at 12% 40%,#46566a 0,#20262d 62%,#14181d 100%) border-box}
+.aba-seguranca span{flex:1}
+.aba-seguranca small{display:block;margin-top:4px;color:#c6d5e6;font-size:16px;font-weight:500}
+.aba-seguranca .seta{flex:none;color:#ff8a45;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.aba-seguranca[aria-selected=true] .seta{transform:rotate(180deg)}
+.seguranca{align-items:center;background:radial-gradient(60% 90% at 78% 40%,#46566a 0,#20262d 58%,#14181d 100%);color:#fff}
+.seguranca-texto{flex:1.25 1 400px;min-width:0;padding:clamp(26px,4vw,52px)}
+.seguranca h2{max-width:16ch;margin-top:8px;font-size:clamp(32px,4.2vw,58px);line-height:1.02}
 .seguranca-marca{font-weight:700;color:#b9cde4}
-.seguranca-texto{max-width:36ch;margin-top:16px;font-size:20px;line-height:1.45;color:#d3dce6}
+.seguranca h2+p{max-width:38ch;margin-top:16px;font-size:20px;line-height:1.45;color:#d3dce6}
 .seguranca form{max-width:560px;margin-top:26px}
 .seguranca label{display:block;margin-bottom:8px;font-weight:700}
 .seguranca form div{display:flex;flex-wrap:wrap;gap:10px}
@@ -117,9 +123,11 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .claro{flex:1 0 auto;min-height:60px;background:#ff8a45;color:#1c0d04;font:700 19px 'Rethink Sans','Segoe UI',Arial,sans-serif;cursor:pointer}
 .claro:hover{background:#ffa36b}
 .seguranca :focus-visible{outline-color:#b9d6ff}
-.placas{display:block;width:min(400px,100%);height:auto;margin-inline:auto;overflow:visible;filter:drop-shadow(0 26px 24px rgb(0 0 0/.45))}
+.placas{display:block;height:auto;overflow:visible}
+.placas-mini{flex:none;width:66px}
+.placas-grande{flex:1 1 300px;min-width:0;max-width:380px;margin:clamp(20px,3vw,40px) auto;filter:drop-shadow(0 26px 24px rgb(0 0 0/.45))}
 .placas .alerta{opacity:0}
-@media (max-width:760px){.seguranca .largura{grid-template-columns:minmax(0,1fr)}.placas{order:-1;width:min(230px,66%)}}
+@media (max-width:760px){.placas-grande{flex:0 1 230px;margin:0 auto 34px}}
 .rua{background:var(--noite);color:#fff}
 .rua .largura,.passos,.contato .largura{padding-block:clamp(52px,6.4vw,92px)}
 .rua h2{max-width:20ch;font-size:clamp(36px,4.8vw,68px);line-height:1}

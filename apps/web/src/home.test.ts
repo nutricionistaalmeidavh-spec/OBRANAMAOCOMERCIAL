@@ -11,7 +11,7 @@ const painelDe = (ramo: string) => home.split(`id="painel-${ramo}"`)[1].split('<
 
 describe('página inicial por ramo', () => {
   it('tem aba, painel, opção no formulário e contagem própria para cada ramo', () => {
-    expect([...home.matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1])).toEqual(ramos);
+    expect([...home.matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', ...ramos]);
     for (const ramo of ramos) {
       expect(home).toContain(`id="painel-${ramo}" role="tabpanel" aria-labelledby="aba-${ramo}"`);
       expect(home).toContain(`<option value="${ramo}">`);
@@ -21,17 +21,19 @@ describe('página inicial por ramo', () => {
     }
   });
 
-  it('mostra só quatro cards no topo; o resto fica na segunda escolha de Saúde e de Outro ramo', () => {
+  it('mostra a Blindora em cima e só quatro ramos no topo; o resto fica na segunda escolha de Saúde e de Outro ramo', () => {
     const topo = home.split('<div class="abas"')[1].split('</div>')[0];
-    expect([...topo.matchAll(/id="aba-([^"]+)"/g)].map(m => m[1])).toEqual(['obra', 'loja', 'saude', 'outros']);
+    expect([...topo.matchAll(/id="aba-([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', 'obra', 'loja', 'saude', 'outros']);
     const dentro = (grupo: string) => [...home.split(`id="escolha-${grupo}"`)[1].split('</div>')[0].matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1]);
     expect(dentro('saude')).toEqual(['consultorio', 'clinica']);
     expect(dentro('outros')).toEqual(['restaurante', 'comercio', 'oficina', 'advocacia', 'outro']);
-    for (const id of ['ramo-saude', 'ramo-outros', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
+    for (const id of ['ramo-saude', 'ramo-outros', 'ramo-seguranca', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
   });
 
   it('leva o endereço digitado para o cadastro da Blindora', () => {
-    const faixa = home.split('id="seguranca"')[1].split('</section>')[0];
+    const faixa = painelDe('seguranca');
+    expect(home.match(/id="blindora-form"/g)).toHaveLength(1);
+    expect(home).toContain('<option value="seguranca">');
     expect(faixa).toContain('action="https://blindora.artisys.dev/saas#criar-conta" method="get"');
     expect(faixa).toContain('name="site"');
   });

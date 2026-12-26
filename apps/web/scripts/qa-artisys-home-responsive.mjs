@@ -25,8 +25,8 @@ const server=createServer(async(req,res)=>{
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
 const base='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.QA_CHROME||undefined});
-const ramos=['obra','loja','consultorio','clinica','restaurante','comercio','oficina','advocacia','outro'];
-const grupoDe=r=>['consultorio','clinica'].includes(r)?'saude':['obra','loja'].includes(r)?'':'outros';
+const ramos=['seguranca','obra','loja','consultorio','clinica','restaurante','comercio','oficina','advocacia','outro'];
+const grupoDe=r=>['consultorio','clinica'].includes(r)?'saude':['seguranca','obra','loja'].includes(r)?'':'outros';
 const abrir=async(page,r)=>{const g=grupoDe(r);if(g&&await page.locator('#escolha-'+g).isHidden())await page.locator('#aba-'+g).click();await page.locator('#aba-'+r).click()};
 const mensagem=async locator=>new URL(await locator.getAttribute('href')).searchParams.get('text');
 try{
@@ -51,7 +51,7 @@ try{
     }
     await page.locator('#aba-obra').click();
     const escolhas=eventos.filter(e=>e.destination?.startsWith('ramo-')).map(e=>e.destination);
-    assert.deepEqual(escolhas,['obra','loja','saude','consultorio','clinica','outros','restaurante','comercio','oficina','advocacia','outro'].map(r=>'ramo-'+r),'cada ramo conta uma vez por abertura');
+    assert.deepEqual(escolhas,['seguranca','obra','loja','saude','consultorio','clinica','outros','restaurante','comercio','oficina','advocacia','outro'].map(r=>'ramo-'+r),'cada ramo conta uma vez por abertura');
     assert.equal(eventos.filter(e=>e.type==='view').length,1);
 
     // Teclado

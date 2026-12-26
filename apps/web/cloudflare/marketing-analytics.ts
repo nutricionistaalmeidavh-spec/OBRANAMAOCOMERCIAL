@@ -24,6 +24,7 @@ export const HOME_DESTINATIONS = [
   {id:'ramo-outro',label:'Escolheu o ramo · Não achei o meu'},
   {id:'ramo-saude',label:'Abriu a escolha · Saúde'},
   {id:'ramo-outros',label:'Abriu a escolha · Outro ramo'},
+  {id:'ramo-seguranca',label:'Abriu o card · Blindora'},
   {id:'blindora',label:'Blindora · Auditar grátis'}
 ] as const;
 const homeDestinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));

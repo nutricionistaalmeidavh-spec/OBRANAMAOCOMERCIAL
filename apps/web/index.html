@@ -36,6 +36,8 @@
       </div>
       <div class="ramos" id="ramos">
         <div class="abas" role="tablist" aria-label="Ramo da empresa">
+          <!-- Segurança serve a qualquer ramo: card próprio, de ponta a ponta. Os desenhos das placas moram aqui porque este card está sempre visível. -->
+          <button type="button" role="tab" class="aba-seguranca" id="aba-seguranca" data-ramo="seguranca" aria-controls="painel-seguranca" aria-selected="false" tabindex="-1"><svg class="placas placas-mini" data-mov="placas" viewBox="0 0 340 296" aria-hidden="true"><defs><linearGradient id="pA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#e1e8f0"/><stop offset="1" stop-color="#a9b9c9"/></linearGradient><linearGradient id="pB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b5a69"/><stop offset="0.49" stop-color="#6f8093"/><stop offset="0.51" stop-color="#96a7b8"/><stop offset="1" stop-color="#596979"/></linearGradient><linearGradient id="pC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc08f"/><stop offset="0.45" stop-color="#ff8a45"/><stop offset="1" stop-color="#ec5f12"/></linearGradient><linearGradient id="pD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d2b00"/><stop offset="0.49" stop-color="#a83c03"/><stop offset="0.51" stop-color="#cf4f0a"/><stop offset="1" stop-color="#8d3200"/></linearGradient><g id="placa-aco"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/></g><g id="placa-solta"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pD)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pC)"/></g><path id="placa-brilho" d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></defs><g transform="translate(30 136)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 102)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 68)"><g class="placa solta"><use href="#placa-aco"/><g class="alerta"><use href="#placa-solta"/></g><use href="#placa-brilho"/></g></g><g transform="translate(30 34)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 0)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g></svg><span>Seu site está protegido?<small>Blindora, auditoria grátis</small></span><svg class="seta" aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5l6 6 6-6"/></svg></button>
           <button type="button" role="tab" id="aba-obra" data-ramo="obra" aria-controls="painel-obra" aria-selected="true">Obra e instalações</button>
           <button type="button" role="tab" id="aba-loja" data-ramo="loja" aria-controls="painel-loja" aria-selected="false" tabindex="-1">Loja com equipe na rua</button>
           <button type="button" role="tab" id="aba-saude" data-grupo="saude" aria-controls="escolha-saude" aria-selected="false" tabindex="-1">Saúde</button>
@@ -53,6 +55,18 @@
           <button type="button" role="tab" id="aba-advocacia" data-ramo="advocacia" aria-controls="painel-advocacia" aria-selected="false" tabindex="-1">Advocacia<small>Prazos e clientes</small></button>
           <button type="button" role="tab" id="aba-outro" data-ramo="outro" aria-controls="painel-outro" aria-selected="false" tabindex="-1">Não achei o meu<small>Fale com a gente</small></button>
         </div>
+        <article class="ramo seguranca" id="painel-seguranca" role="tabpanel" aria-labelledby="aba-seguranca" hidden>
+          <div class="seguranca-texto">
+            <p class="seguranca-marca">Blindora, da ArtiSys</p>
+            <h2>Veja o que falta e o que corrigir primeiro</h2>
+            <p>Digite o endereço e receba a lista em português. É grátis.</p>
+            <form id="blindora-form" action="https://blindora.artisys.dev/saas#criar-conta" method="get">
+            <label for="blindora-site">Endereço do seu site</label>
+            <div><input id="blindora-site" name="site" type="text" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="url" required maxlength="253" placeholder="seusite.com.br"><button class="botao claro" type="submit">Auditar grátis</button></div>
+          </form>
+          </div>
+          <svg class="placas placas-grande" data-mov="placas" viewBox="0 0 340 296" aria-hidden="true"><g transform="translate(30 136)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 102)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 68)"><g class="placa solta"><use href="#placa-aco"/><g class="alerta"><use href="#placa-solta"/></g><use href="#placa-brilho"/></g></g><g transform="translate(30 34)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g><g transform="translate(30 0)"><g class="placa"><use href="#placa-aco"/><use href="#placa-brilho"/></g></g></svg>
+        </article>
         <article class="ramo ramo-obra" id="painel-obra" role="tabpanel" aria-labelledby="aba-obra">
           <div class="ramo-texto">
             <h2>Saiba o lucro da obra enquanto ela roda</h2>
@@ -209,21 +223,6 @@
       </div>
     </section>
 
-    <section class="seguranca" id="seguranca" aria-labelledby="seguranca-titulo">
-      <div class="largura">
-        <div>
-          <p class="seguranca-marca">Blindora, da ArtiSys</p>
-          <h2 id="seguranca-titulo">Seu site está protegido?</h2>
-          <p class="seguranca-texto">Veja o que falta e o que corrigir primeiro. Grátis e em português.</p>
-          <form id="blindora-form" action="https://blindora.artisys.dev/saas#criar-conta" method="get">
-            <label for="blindora-site">Endereço do seu site</label>
-            <div><input id="blindora-site" name="site" type="text" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="url" required maxlength="253" placeholder="seusite.com.br"><button class="botao claro" type="submit">Auditar grátis</button></div>
-          </form>
-        </div>
-        <svg class="placas" data-mov="placas" viewBox="0 0 340 296" aria-hidden="true"><defs><linearGradient id="pA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#e1e8f0"/><stop offset="1" stop-color="#a9b9c9"/></linearGradient><linearGradient id="pB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b5a69"/><stop offset="0.49" stop-color="#6f8093"/><stop offset="0.51" stop-color="#96a7b8"/><stop offset="1" stop-color="#596979"/></linearGradient><linearGradient id="pC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc08f"/><stop offset="0.45" stop-color="#ff8a45"/><stop offset="1" stop-color="#ec5f12"/></linearGradient><linearGradient id="pD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7d2b00"/><stop offset="0.49" stop-color="#a83c03"/><stop offset="0.51" stop-color="#cf4f0a"/><stop offset="1" stop-color="#8d3200"/></linearGradient></defs><g transform="translate(30 136)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 102)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 68)"><g class="placa solta"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><g class="alerta"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pD)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pC)"/></g><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 34)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g><g transform="translate(30 0)"><g class="placa"><path d="M22 70H258V84Q257 88 250 92.25L156 140.75Q140 149 124 140.75L30 92.25Q23 88 22 84Z" fill="url(#pB)"/><path d="M30 61.75L124 13.25Q140 5 156 13.25L250 61.75Q266 70 250 78.25L156 126.75Q140 135 124 126.75L30 78.25Q14 70 30 61.75Z" fill="url(#pA)"/><path d="M29 79L124 127.5Q140 135.5 156 127.5L251 79" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></g></g></svg>
-      </div>
-    </section>
-
     <section class="largura prova" id="prova" aria-label="Quem já usa">
       <p><strong>+150</strong><span>sistemas vendidos, com reputação verde no Mercado Livre</span></p>
       <figure>
@@ -326,6 +325,7 @@
               <option value="oficina">Oficina</option>
               <option value="advocacia">Advocacia</option>
               <option value="outro">Outro ramo</option>
+              <option value="seguranca">Segurança do site</option>
             </select></label>
           <label>O que mais toma tempo hoje?
             <textarea name="problema" rows="3" maxlength="600" placeholder="Ex.: controlo o estoque em três planilhas e nunca bate"></textarea></label>
