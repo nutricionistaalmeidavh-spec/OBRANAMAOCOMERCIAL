@@ -1,12 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import ctas from '../public/sistemas/whatsapp-ctas.json';
-import catalogo from '../public/sistemas/products.json';
 import { HOME_DESTINATIONS } from '../cloudflare/marketing-analytics';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const home = read('../index.html');
-const ramos = ['obra', 'loja', 'consultorio', 'clinica', 'restaurante', 'comercio', 'oficina', 'advocacia', 'outro'];
+const ramos = ['obra', 'loja', 'consultorio', 'clinica', 'restaurante', 'oficina', 'advocacia', 'outro'];
 const painelDe = (ramo: string) => home.split(`id="painel-${ramo}"`)[1].split('</article>')[0];
 
 describe('página inicial por ramo', () => {
@@ -26,7 +25,7 @@ describe('página inicial por ramo', () => {
     expect([...topo.matchAll(/id="aba-([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', 'obra', 'loja', 'saude', 'outros']);
     const dentro = (grupo: string) => [...home.split(`id="escolha-${grupo}"`)[1].split('</div>')[0].matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1]);
     expect(dentro('saude')).toEqual(['consultorio', 'clinica']);
-    expect(dentro('outros')).toEqual(['restaurante', 'comercio', 'oficina', 'advocacia', 'outro']);
+    expect(dentro('outros')).toEqual(['restaurante', 'oficina', 'advocacia', 'outro']);
     for (const id of ['ramo-saude', 'ramo-outros', 'ramo-seguranca', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
   });
 
@@ -68,14 +67,11 @@ describe('página inicial por ramo', () => {
   });
 
   it('não mostra preço para loja, saúde, restaurante, oficina, advocacia nem sob medida', () => {
-    for (const ramo of ramos.filter(r => !['obra', 'comercio'].includes(r))) expect(painelDe(ramo), ramo).not.toContain('R$');
+    for (const ramo of ramos.filter(r => r !== 'obra')) expect(painelDe(ramo), ramo).not.toContain('R$');
   });
 
-  it('mostra no Comércio o mesmo preço do catálogo, e o cupom de exemplo fecha a conta', () => {
-    const painel = painelDe('comercio'), nexus = catalogo.products.find(p => p.slug === 'pdv-nexus')!;
-    expect(painel).toContain(`<strong>${nexus.name}</strong><span>${nexus.priceLabel}</span>`);
-    const soma = [...painel.matchAll(/data-valor="([\d.]+)"/g)].reduce((t, m) => t + Number(m[1]), 0);
-    expect(painel).toContain(`<dd>R$ ${soma.toFixed(2).replace('.', ',')}</dd>`);
+  it('não mostra o PDV Nexus, fora de venda por decisão comercial', () => {
+    for (const p of ['../index.html', '../public/sistemas/negocios/index.html', '../public/sitemap.xml']) expect(read(p), p).not.toMatch(/pdv[- ]?nexus/i);
   });
 
   it('não deixa texto por preencher nem imagem faltando', () => {

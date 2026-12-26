@@ -56,11 +56,6 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://artisys.dev/sistemas/pdv-nexus/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
-  </url>
-  <url>
     <loc>https://artisys.dev/sistemas/pospdv/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>

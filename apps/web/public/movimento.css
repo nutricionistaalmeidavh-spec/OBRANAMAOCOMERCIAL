@@ -78,16 +78,6 @@
 .fila dd{margin:0;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 
 /* Cupom que soma a venda */
-.cupom{position:relative;padding:22px 22px 26px;border-radius:20px 20px 6px 6px;background:#fff;color:#0a1734;font-family:var(--fonte);box-shadow:0 18px 50px rgb(10 23 52/.2)}
-.cupom p{margin:0 0 14px;font-size:20px;font-weight:800;line-height:1.2;letter-spacing:-.02em}
-.cupom p span{display:block;margin-top:4px;font-size:15px;font-weight:500;letter-spacing:0;color:#3c4866}
-.cupom ul{display:grid;margin:0;padding:0;list-style:none}
-.cupom li{display:flex;justify-content:space-between;gap:12px;margin:0;padding:11px 0;border-top:2px dashed #cfd3ee;font-size:17px;font-weight:600;line-height:1.3}
-.cupom li::before{content:none}
-.cupom li span{white-space:nowrap;font-variant-numeric:tabular-nums}
-.cupom dl{display:flex;align-items:baseline;justify-content:space-between;margin:0;padding:14px 0 0;border-top:3px solid #0a1734;font-size:20px;font-weight:800}
-.cupom dd{margin:0;font-size:34px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.cupom .pago{display:block;margin-top:16px;padding:12px;border-radius:12px;background:#4338b8;color:#fff;font-size:17px;text-align:center}
 
 /* Holerite saindo da impressora */
 .impressora{position:relative;overflow:hidden}

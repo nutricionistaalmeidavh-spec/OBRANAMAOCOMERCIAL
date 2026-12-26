@@ -40,7 +40,7 @@ export function instrumentMarketingHtml(html,route,options={}) {
   for(const regex of SEO_TAGS)oldHead=oldHead.replace(regex,'');
   const config={
     page:target.slug,
-    destinations:allProducts.map(item=>({
+    destinations:allProducts.filter(item=>!item.hidden).map(item=>({
       slug:item.slug,
       href:new URL(item.pageMode==='external' ? item.externalHref : '/sistemas/'+item.slug+'/',baseUrl).href
     })),

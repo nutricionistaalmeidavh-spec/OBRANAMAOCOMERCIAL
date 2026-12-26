@@ -7,7 +7,7 @@ describe('product shortcut redirect', () => {
     expect(response?.status).toBe(301);
     expect(response?.headers.get('location')).toBe('https://artisys.dev/sistemas/obra-na-mao/?utm_source=tiktok');
   });
-  it.each(['/comercial', '/comercial/'])('301 %s to the catalog, keeping the query', (path) => {
+  it.each(['/comercial', '/comercial/', '/sistemas/pdv-nexus', '/sistemas/pdv-nexus/'])('301 %s to the catalog, keeping the query', (path) => {
     const response = handleProductShortcutRedirect(new Request('https://artisys.dev' + path + '?cupom=X'));
     expect(response?.status).toBe(301);
     expect(response?.headers.get('location')).toBe('https://artisys.dev/outros-sistemas/?cupom=X');

@@ -51,7 +51,6 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .ramo-consultorio{--fundo:#cfeedf;--marca:#04716c}
 .ramo-clinica{--fundo:#d9ede0;--marca:#1f6b41}
 .ramo-restaurante{--fundo:#ffdfcf;--marca:#a8380a}
-.ramo-comercio{--fundo:#e2e2ff;--marca:#4338b8}
 .ramo-oficina{--fundo:#d3e8f2;--marca:#14597a}
 .ramo-advocacia{--fundo:#efe5d3;--marca:#7a5418}
 .ramo-outro{--fundo:#e3eaf4;--marca:#0257e6}
@@ -78,8 +77,6 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 /* No celular mostra só o mapa da tela, para os nomes ficarem legíveis. */
 @media (max-width:760px){.mapa-vivo{aspect-ratio:1;overflow:hidden;border-radius:16px 0 0}.mapa-vivo img,.mapa-vivo svg{position:absolute;inset:auto;left:-38.2%;top:-13%;width:191%;max-width:none;height:auto;aspect-ratio:8/5;border-radius:0}.mapa-vivo g>*{transform:scale(1.75)}}
 @media (max-width:760px){.ramo-tela>:is(.prato,.fila){position:relative;right:auto;bottom:auto;width:auto;flex:1 1 100%;margin:-56px 20px 24px}}
-.ramo-comercio .ramo-tela{align-items:center;justify-content:center;padding:clamp(4px,3vw,40px) clamp(20px,4vw,52px) clamp(26px,4vw,52px)}
-.ramo-comercio .cupom{width:min(420px,100%)}
 .ramo-restaurante .fila{--tom:#a8380a;--linha:#f0b79c;--base:#fdebe2}
 .ramo-oficina .fila{--tom:#14597a;--linha:#9cc6da;--base:#e0eff6}
 .ramo-pedidos{flex:1.35 1 480px;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:clamp(0px,4vw,52px) clamp(26px,4vw,52px) clamp(28px,4vw,52px)}

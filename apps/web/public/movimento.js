@@ -171,22 +171,6 @@
         total.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: .4 }, { transform: 'none' }], { duration: 480, easing: SAI });
       }, 300 + etapas.length * 750);
     },
-    // Cada produto passa no caixa e o total acompanha; no fim entra o pagamento.
-    cupom(el) {
-      const itens = [...el.querySelectorAll('li')], total = el.querySelector('dd'), fim = total.textContent, pago = el.querySelector('.pago');
-      const dinheiro = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-      let soma = 0;
-      total.textContent = dinheiro(0);
-      itens.forEach((li, k) => {
-        const t = 300 + k * 620;
-        mover(li, { opacity: 0, transform: 'translateY(-22px)' }, { opacity: 1, transform: 'none' }, 420, t);
-        setTimeout(() => {
-          const de = soma; soma += +li.dataset.valor; const ate = soma;
-          correr(320, f => { total.textContent = k === itens.length - 1 && f === 1 ? fim : dinheiro(de + (ate - de) * f); });
-        }, t + 120);
-      });
-      mover(pago, { opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }, 460, 420 + itens.length * 620);
-    },
     // As placas caem uma a uma; a laranja está fora do lugar, encaixa e vira aço.
     placas(el) {
       const placas = [...el.querySelectorAll('.placa')], solta = el.querySelector('.solta'), alerta = el.querySelector('.alerta');

@@ -50,7 +50,6 @@
         </div>
         <div class="escolha" id="escolha-outros" role="tablist" aria-label="Outros ramos" hidden><i class="polegar" aria-hidden="true"></i>
           <button type="button" role="tab" id="aba-restaurante" data-ramo="restaurante" aria-controls="painel-restaurante" aria-selected="false" tabindex="-1">Restaurante<small>Mesas e cozinha</small></button>
-          <button type="button" role="tab" id="aba-comercio" data-ramo="comercio" aria-controls="painel-comercio" aria-selected="false" tabindex="-1">Comércio<small>Caixa e estoque</small></button>
           <button type="button" role="tab" id="aba-oficina" data-ramo="oficina" aria-controls="painel-oficina" aria-selected="false" tabindex="-1">Oficina<small>Ordens e peças</small></button>
           <button type="button" role="tab" id="aba-advocacia" data-ramo="advocacia" aria-controls="painel-advocacia" aria-selected="false" tabindex="-1">Advocacia<small>Prazos e clientes</small></button>
           <button type="button" role="tab" id="aba-outro" data-ramo="outro" aria-controls="painel-outro" aria-selected="false" tabindex="-1">Não achei o meu<small>Fale com a gente</small></button>
@@ -154,22 +153,6 @@
             </div>
           </div>
           <div class="ramo-tela"><img src="/images/home/restaurante-1440.webp" srcset="/images/home/restaurante-800.webp 800w, /images/home/restaurante-1440.webp 1440w" sizes="(max-width: 960px) 94vw, 700px" width="1440" height="900" alt="Mapa de mesas do POSPDV Pro com ocupação e consumo, dados fictícios" loading="lazy"><div class="fila" data-mov="fila" role="img" aria-label="Exemplo de pedido: a mesa 4 pede às 20h10, a cozinha prepara às 20h12, fica pronto às 20h27 e é servido às 20h29"><p>Mesa 4 <span>2 pessoas, pizza e suco</span></p><ol><li><b>Pedido feito</b><span>20h10</span></li><li><b>Na cozinha</b><span>20h12</span></li><li><b>Pronto</b><span>20h27</span></li><li><b>Servido</b><span>20h29</span></li></ol><dl><dt>Pedidos servidos</dt><dd data-de="31" data-ate="32">32</dd></dl></div></div>
-        </article>
-        <article class="ramo ramo-comercio" id="painel-comercio" role="tabpanel" aria-labelledby="aba-comercio" hidden>
-          <div class="ramo-texto">
-            <h2>Venda rápido no caixa e saiba o que tem na prateleira</h2>
-            <ul>
-              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Código de barras, balança e pagamento misto</span></li>
-              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Estoque com lote, validade e inventário</span></li>
-              <li><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5l4.6 4.5L18 6.5"/></svg><span>Cada operador fecha o seu caixa</span></li>
-            </ul>
-            <p class="ramo-produto"><strong>PDV Nexus</strong><span>R$ 39,90</span></p>
-            <div class="ramo-acoes">
-              <a class="botao escuro" data-wa-cta="ramo-comercio" href="https://wa.me/5516982338805?text=Ol%C3%A1%2C%20vim%20pelo%20site%20da%20ArtiSys.%20Minha%20empresa%20%C3%A9%20do%20ramo%3A%20Com%C3%A9rcio.%20Quero%20saber%20mais%20sobre%3A%20PDV%20Nexus." target="_blank" rel="noopener">Conversar no WhatsApp</a>
-              <a class="botao contorno" href="/sistemas/pdv-nexus/">Ver o sistema</a>
-            </div>
-          </div>
-          <div class="ramo-tela"><div class="cupom" data-mov="cupom" role="img" aria-label="Exemplo de venda: café, pão francês por peso, queijo e leite somam 54 reais e 10 centavos, pagos por Pix"><p>Venda no caixa <span>Exemplo com valores fictícios</span></p><ul><li data-valor="18.9">Café 500 g <span>R$ 18,90</span></li><li data-valor="7.2">Pão francês, 0,400 kg <span>R$ 7,20</span></li><li data-valor="22.5">Queijo minas <span>R$ 22,50</span></li><li data-valor="5.5">Leite 1 L <span>R$ 5,50</span></li></ul><dl><dt>Total</dt><dd>R$ 54,10</dd></dl><b class="pago">Pago por Pix</b></div></div>
         </article>
         <article class="ramo ramo-oficina" id="painel-oficina" role="tabpanel" aria-labelledby="aba-oficina" hidden>
           <div class="ramo-texto">
@@ -321,7 +304,6 @@
               <option value="consultorio">Clínica</option>
               <option value="clinica">Nutrição</option>
               <option value="restaurante">Restaurante</option>
-              <option value="comercio">Comércio</option>
               <option value="oficina">Oficina</option>
               <option value="advocacia">Advocacia</option>
               <option value="outro">Outro ramo</option>

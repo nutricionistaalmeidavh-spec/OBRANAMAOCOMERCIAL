@@ -19,7 +19,6 @@ export const HOME_DESTINATIONS = [
   {id:'ramo-clinica',label:'Escolheu o ramo · Nutrição'},
   {id:'ramo-advocacia',label:'Escolheu o ramo · Advocacia'},
   {id:'ramo-restaurante',label:'Escolheu o ramo · Restaurante'},
-  {id:'ramo-comercio',label:'Escolheu o ramo · Comércio'},
   {id:'ramo-oficina',label:'Escolheu o ramo · Oficina'},
   {id:'ramo-outro',label:'Escolheu o ramo · Não achei o meu'},
   {id:'ramo-saude',label:'Abriu a escolha · Saúde'},
