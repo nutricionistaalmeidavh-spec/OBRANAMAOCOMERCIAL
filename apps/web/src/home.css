@@ -107,6 +107,27 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .aba-seguranca small{display:block;margin-top:4px;color:#c6d5e6;font-size:16px;font-weight:500}
 .aba-seguranca .seta{flex:none;color:#ff8a45;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
 .aba-seguranca[aria-selected=true] .seta{transform:rotate(180deg)}
+.abas :is(.aba-seguranca,.aba-agente){flex:1 1 calc(50% - 5px)}
+.abas .aba-agente{grid-column:1/-1;display:flex;align-items:center;gap:clamp(12px,1.4vw,20px);min-height:84px;padding:10px clamp(16px,1.8vw,26px) 10px clamp(12px,1.4vw,20px);border-color:transparent;background:radial-gradient(70% 180% at 12% 40%,#1c6e48 0,#0b4029 62%,#062a1b 100%) border-box;color:#fff;font-size:clamp(18px,1.6vw,22px);text-align:left;overflow:hidden}
+.abas .aba-agente:hover,.abas .aba-agente[aria-selected=true]{border-color:#5fdc92;background:radial-gradient(70% 180% at 12% 40%,#1c6e48 0,#0b4029 62%,#062a1b 100%) border-box}
+.aba-agente span{flex:1}
+.aba-agente small{display:block;margin-top:4px;color:#c5e6d3;font-size:16px;font-weight:500}
+.aba-agente .seta{flex:none;color:#5fdc92;transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+.aba-agente[aria-selected=true] .seta{transform:rotate(180deg)}
+.balao{flex:none;width:66px;height:auto;padding:4px;overflow:visible}
+.balao g{transform-box:fill-box;transform-origin:100% 100%}
+.balao .pergunta{transform-origin:0 100%}
+.agente{align-items:center;--marca:#5fdc92;background:radial-gradient(60% 90% at 78% 40%,#1c6e48 0,#0b4029 58%,#062a1b 100%);color:#fff}
+.agente-marca{font-weight:700;color:#a9e3c2}
+.agente .ramo-produto strong{color:#fff}
+.agente .ramo-produto span{color:#c5e6d3}
+.agente .contorno{border-color:#8fcfab;color:#fff}
+.agente .contorno:hover{background:rgb(255 255 255/.12)}
+.agente-botao{background:#5fdc92;color:#06331f}
+.agente-botao:hover{background:#86e8ae}
+.agente :focus-visible{outline-color:#c9ffdf}
+.agente-conversa{flex:1 1 320px;min-width:0;padding:clamp(0px,3vw,40px) clamp(20px,3vw,40px) clamp(26px,3vw,40px)}
+.agente-conversa .papo{max-width:420px;margin-inline:auto}
 .seguranca{align-items:center;background:radial-gradient(60% 90% at 78% 40%,#46566a 0,#20262d 58%,#14181d 100%);color:#fff}
 .seguranca-texto{flex:1.25 1 400px;min-width:0;padding:clamp(26px,4vw,52px)}
 .seguranca h2{max-width:16ch;margin-top:8px;font-size:clamp(32px,4.2vw,58px);line-height:1.02}

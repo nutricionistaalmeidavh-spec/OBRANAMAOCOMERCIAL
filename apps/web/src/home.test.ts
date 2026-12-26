@@ -10,7 +10,7 @@ const painelDe = (ramo: string) => home.split(`id="painel-${ramo}"`)[1].split('<
 
 describe('página inicial por ramo', () => {
   it('tem aba, painel, opção no formulário e contagem própria para cada ramo', () => {
-    expect([...home.matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', ...ramos]);
+    expect([...home.matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', 'agente', ...ramos]);
     for (const ramo of ramos) {
       expect(home).toContain(`id="painel-${ramo}" role="tabpanel" aria-labelledby="aba-${ramo}"`);
       expect(home).toContain(`<option value="${ramo}">`);
@@ -20,13 +20,13 @@ describe('página inicial por ramo', () => {
     }
   });
 
-  it('mostra a Blindora em cima e só quatro ramos no topo; o resto fica na segunda escolha de Saúde e de Outro ramo', () => {
+  it('mostra a Blindora e o Agente Vendas em cima e só quatro ramos no topo; o resto fica na segunda escolha de Saúde e de Outro ramo', () => {
     const topo = home.split('<div class="abas"')[1].split('</div>')[0];
-    expect([...topo.matchAll(/id="aba-([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', 'obra', 'loja', 'saude', 'outros']);
+    expect([...topo.matchAll(/id="aba-([^"]+)"/g)].map(m => m[1])).toEqual(['seguranca', 'agente', 'obra', 'loja', 'saude', 'outros']);
     const dentro = (grupo: string) => [...home.split(`id="escolha-${grupo}"`)[1].split('</div>')[0].matchAll(/data-ramo="([^"]+)"/g)].map(m => m[1]);
     expect(dentro('saude')).toEqual(['consultorio', 'clinica']);
     expect(dentro('outros')).toEqual(['restaurante', 'oficina', 'advocacia', 'outro']);
-    for (const id of ['ramo-saude', 'ramo-outros', 'ramo-seguranca', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
+    for (const id of ['ramo-saude', 'ramo-outros', 'ramo-seguranca', 'ramo-agente', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
   });
 
   it('leva o endereço digitado para o cadastro da Blindora', () => {
@@ -35,6 +35,16 @@ describe('página inicial por ramo', () => {
     expect(home).toContain('<option value="seguranca">');
     expect(faixa).toContain('action="https://blindora.artisys.dev/saas#criar-conta" method="get"');
     expect(faixa).toContain('name="site"');
+  });
+
+  it('mostra o Agente Vendas com preço, lista de espera e link para a página', () => {
+    const agente = painelDe('agente');
+    expect(agente).toContain('R$ 39,90 por número por mês');
+    expect(agente).toContain('data-wa-cta="ramo-agente"');
+    expect(agente).toContain('href="/sistemas/agente-vendas/"');
+    expect(agente).toContain('lista de espera');
+    expect(ctas.home).toContain('ramo-agente');
+    expect(home).toContain('<option value="agente">');
   });
 
   it('usa os mesmos nomes de botão no navegador e no servidor', () => {
