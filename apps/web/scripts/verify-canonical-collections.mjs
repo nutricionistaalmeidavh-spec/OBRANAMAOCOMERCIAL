@@ -6,7 +6,7 @@ const publicRoot = new URL('../public/sistemas/', import.meta.url);
 const source = JSON.parse(readFileSync(new URL('collections.json', publicRoot), 'utf8'));
 const slugs = source.collections.map((collection) => collection.slug);
 
-assert.deepEqual(slugs, ['agro', 'negocios', 'saude']);
+assert.deepEqual(slugs, ['agro', 'saude']);
 assert.equal(new Set(slugs).size, slugs.length, 'collection slugs must be unique');
 for (const collection of source.collections) {
   assert.match(collection.slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -17,7 +17,7 @@ for (const collection of source.collections) {
 }
 
 const generated = generateCatalogPages();
-assert.equal(generated.collectionPages, 3, 'all canonical collections must generate a public page');
+assert.equal(generated.collectionPages, 2, 'all canonical collections must generate a public page');
 for (const slug of slugs) {
   const pageUrl = new URL(`${slug}/index.html`, publicRoot);
   assert.ok(existsSync(pageUrl), `${slug} collection page missing`);

@@ -71,7 +71,7 @@ describe('página inicial por ramo', () => {
   });
 
   it('não mostra o PDV Nexus, fora de venda por decisão comercial', () => {
-    for (const p of ['../index.html', '../public/sistemas/negocios/index.html', '../public/sitemap.xml']) expect(read(p), p).not.toMatch(/pdv[- ]?nexus/i);
+    for (const p of ['../index.html', '../public/sitemap.xml']) expect(read(p), p).not.toMatch(/pdv[- ]?nexus/i);
   });
 
   it('não deixa texto por preencher nem imagem faltando', () => {

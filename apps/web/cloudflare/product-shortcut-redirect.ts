@@ -6,6 +6,8 @@ const SHORTCUTS: Record<string, string> = {
   '/sistemas/nutridesk': '/sistemas/nutriway/',
   // O PDV Nexus saiu do site por decisão comercial.
   '/sistemas/pdv-nexus': '/outros-sistemas/',
+  // A coleção Negócios foi desativada em 12/2026.
+  '/sistemas/negocios': '/outros-sistemas/',
   // Landing antiga: links já divulgados caíam na home.
   '/comercial': '/outros-sistemas/',
   // As listas /sistemas/ e /links/ competiam com a página inicial e foram desativadas.

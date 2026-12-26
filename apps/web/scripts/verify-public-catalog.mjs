@@ -290,7 +290,7 @@ for (const slug of ['loja-online', 'oficina-agricola', 'sistema-lavoura', 'pecua
   assert.ok(!catalog.products.some(product => product.slug === slug), `${slug} must not be advertised without a real offer`);
 }
 const collections = JSON.parse(readCatalog('collections.json')).collections;
-assert.deepEqual(collections.map(item => item.slug), ['agro', 'negocios', 'saude']);
+assert.deepEqual(collections.map(item => item.slug), ['agro', 'saude']);
 assert.match(js, /for \(const collection of state\.collections\)/, 'keep the three destinations inside one card');
 assert.match(html, /rel="canonical" href="https:\/\/artisys\.dev\/sistemas\/"/i);
 assert.match(html, /id="catalog-grid"/i);
