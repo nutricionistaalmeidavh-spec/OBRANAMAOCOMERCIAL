@@ -126,6 +126,8 @@ export default {async fetch(request:Request,env:any){
   }
   const target=new URL(request.url).searchParams.get('company')==='c'?'company-c':'company-b';
   if(path==='/start-web'){const ready=await premiumTenantOperation(env,'company-c','initialize');return ready.ok?premiumTenantOperation(env,'company-c','start-web',undefined,'construtora'):ready}
+  if(path==='/open-editing')return premiumTenantOperation(env,target,'open-editing');
+  if(path==='/tenant-info')return premiumTenantOperation(env,target,'info');
   if(path==='/sync-desktop'&&request.method==='POST'){
     const input=await request.json() as any;
     if(input.op==='hello'){const ready=await premiumTenantOperation(env,target,'initialize');if(!ready.ok)return ready}

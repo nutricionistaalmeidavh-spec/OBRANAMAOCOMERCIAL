@@ -156,7 +156,7 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
 // server reports operationalReady. Never overrides a real Electron preload.
 export function PremiumWorkspace({client,onClose,scopeKey,initialPath=''}:{client:PremiumContractClient;onClose:()=>void;scopeKey:string;initialPath?:string}){
  const portal=React.useMemo(()=>premiumPortal(scopeKey),[scopeKey]);
- const [writeEnabled,setWriteEnabled]=React.useState(true);
+ const [writeEnabled,setWriteEnabled]=React.useState(true),current=React.useRef<any>(null);
  const [ready,setReady]=React.useState(false),[error,setError]=React.useState('');
  React.useEffect(()=>{
   let active=true,installed:any;const win=window as any;
@@ -164,12 +164,12 @@ export function PremiumWorkspace({client,onClose,scopeKey,initialPath=''}:{clien
    if(!active)return;
    if(status.authorized!==true||status.pilotEnabled!==true||status.pilotReadAllowed!==true||status.operationalReady!==true)throw Error('A operação integral ainda não foi autorizada.');
    if(win.fluxoDre)throw Error('O renderer local está ativo; não é permitido trocar a fonte operacional.');
-   installed=workspaceBridge(client,status,scopeKey);Object.defineProperty(win,'fluxoDre',{value:installed,configurable:true});
+   current.current=status;installed=workspaceBridge(client,status,scopeKey);Object.defineProperty(win,'fluxoDre',{value:installed,configurable:true});
    setWriteEnabled(status.writeEnabled!==false);setReady(true);
   }).catch(e=>{if(active)setError(e.message)});
   return()=>{active=false;if(installed&&win.fluxoDre===installed)delete win.fluxoDre};
  },[client,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status" className="premium-boot">Abrindo o sistema…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={[Object.hasOwn(labels,initialPath)?initialPath:'/']}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav onClose={onClose}/><div className="premium-main"><Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados, use o Desktop ou libere a edição na web em Configurações, no computador principal.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={[Object.hasOwn(labels,initialPath)?initialPath:'/']}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav onClose={onClose}/><div className="premium-main"><Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados por aqui, abra Configurações e libere a edição.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal} onEditingOpened={()=>{if(current.current)current.current.writeEnabled=true;setWriteEnabled(true)}}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
 }
