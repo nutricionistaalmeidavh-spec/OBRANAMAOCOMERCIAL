@@ -27,6 +27,8 @@ const COTA = `<div class="cota" data-mov="cota" role="img" aria-label="A trava p
 const CARTOES = [
   ['conversa', 'Responde com foto e preço', 'A IA usa os produtos que você cadastrou. Você acompanha tudo e assume a conversa quando quiser.', 'Conversa no Agente Vendas com a IA enviando foto e preço do bolo de cenoura', ' nutriway-larga'],
   ['', 'Atende depois que a loja fecha', 'A IA avisa que a loja está fechada, diz quando abre e adianta o pedido.', HORARIOS, 'agente-horas'],
+  ['sugestoes', 'Prefere responder você mesmo?', 'No plano Sugestões, a IA escreve o rascunho e avisa o que conferir. Só vai se você enviar.', 'Rascunho de resposta escrito pela IA, com os botões Outra, Copiar e Usar'],
+  ['avaliacao', 'Veja quem ficou sem resposta', 'A IA lê os últimos 30 dias e mostra quem esperou, quem quase comprou e o que falta cadastrar.', 'Avaliação das conversas com clientes sem resposta e que quase compraram'],
   ['leads', 'Quem quer comprar vai para uma lista', 'Nome, telefone e o que a pessoa pediu, prontos para você chamar.', 'Lista de clientes que pediram para comprar'],
   ['produtos', 'Seus produtos com foto e preço', 'Mudou o valor? Troque aqui e a IA já responde com o novo.', 'Lista de produtos da confeitaria com fotos e preços'],
   ['', 'Trava para não passar do grátis', 'Já vem ligada e interrompe o envio antes de acabarem as respostas grátis do mês.', COTA, 'agente-cota'],
