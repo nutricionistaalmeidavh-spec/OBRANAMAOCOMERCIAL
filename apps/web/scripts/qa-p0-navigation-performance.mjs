@@ -169,7 +169,7 @@ async function testNavigation(engine,name){
     await page.locator('.nav button[data-screen="today"]').click();
     await page.locator('#reviewRdo').waitFor({state:'visible',timeout:5000});
     assert.equal(await page.locator('#content').evaluate(element=>getComputedStyle(element).visibility),'visible','Dias remained hidden after route change');
-    await page.locator('#reviewRdo').scrollIntoViewIfNeeded();
+    // A tela do dia é redesenhada quando os dados lentos chegam. O clique rola até o botão e tenta de novo se ele for trocado.
     await page.locator('#reviewRdo').click({timeout:4000});
     await page.locator('#prepareRdo').waitFor({state:'visible',timeout:4000});
     await page.locator('#sheet .close').first().click();

@@ -70,4 +70,22 @@ describe('FinanceSourceService', () => {
     expect(f.lanClient.accountPayment.mock.calls[0][2]).toBe('req-1')
     expect(f.lanClient.accountPayment.mock.calls[1][2]).toBe('req-2')
   })
+
+  it('baixa em lote e estorno: repetir depois de queda de rede reutiliza o identificador', async () => {
+    const lan = { settleAccounts: vi.fn(async (input: any, requestId: string) => ({ input, requestId })), reversePayments: vi.fn(async (id: number, input: any, requestId: string) => ({ id, input, requestId })), accountPayments: vi.fn(async (id: number) => ({ id })) }
+    const local = { settleAccounts: vi.fn(() => 'local'), reversePayments: vi.fn(() => 'local'), accountPayments: vi.fn(() => 'local') }
+    let state = 'central-active', count = 0
+    const service = new FinanceSourceService({ local, lanClient: lan, moduleStorage: { state: () => ({ state }) }, randomUUID: () => 'id-' + ++count })
+    const batch = { contas: [{ id: 1, saldo_centavos: 100 }], data: '2026-12-01' }
+    lan.settleAccounts.mockRejectedValueOnce(new Error('rede caiu'))
+    await expect(service.settleAccounts(batch)).rejects.toThrow('rede caiu')
+    await expect(service.settleAccounts(batch)).resolves.toMatchObject({ requestId: 'id-1' })
+    await expect(service.settleAccounts(batch)).resolves.toMatchObject({ requestId: 'id-2' })
+    await expect(service.reversePayments(3, { baixas: [9], motivo: 'Em dobro!' }, 'ana')).resolves.toMatchObject({ id: 3, requestId: 'id-3' })
+    state = 'local'
+    expect(await service.settleAccounts(batch)).toBe('local'); expect(await service.accountPayments(1)).toBe('local')
+    await service.reversePayments(3, { baixas: [9], motivo: 'Em dobro!' }, 'ana'); expect(local.reversePayments).toHaveBeenCalledWith(3, { baixas: [9], motivo: 'Em dobro!' }, 'ana')
+    state = 'central-pending'
+    await expect(service.settleAccounts(batch)).rejects.toThrow(/Financeiro central/); await expect(service.accountPayments(1)).rejects.toThrow(/Financeiro central/)
+  })
 })

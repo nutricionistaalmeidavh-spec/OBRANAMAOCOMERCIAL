@@ -55,6 +55,7 @@ const post=(path,domain,action,service,fn,options)=>route('POST',path,domain,act
 read('planning/overview','planning','planning','overview',{queryId:'obra_id'});
 read('finance/dre','finance','finance','dre');
 read('finance/dashboard','finance','finance','dashboard');
+post('finance/accounts/settle','finance','approve','finance','settleAccounts');
 post('field/rdo','operation','edit','field','saveDailyReport',{createOrEdit:true});
 read('field/rdo/materials','operation','rdoMaterials','list',{queryId:'rdo_id'});
 post('field/rdo/materials','operation','edit','rdoMaterials','save',{extra:[['finance','edit']]});
@@ -141,6 +142,9 @@ export function parsePremiumOperation(input){
   if(!service&&(match=path.match(/^\/api\/v1\/finance\/accounts\/(\d+)\/payment$/))&&method==='POST'){
     id=pos(match[1]);service={domain:'finance',action:'approve',service:'finance',fn:'accountPayment',payment:true};
   }
+  if(!service&&(match=path.match(/^\/api\/v1\/finance\/accounts\/(\d+)\/payments(\/reverse)?$/))&&method===(match[2]?'POST':'GET')){
+    id=pos(match[1]);service=match[2]?{domain:'finance',action:'approve',service:'finance',fn:'reversePayments',operator:true}:{domain:'finance',action:'view',service:'finance',fn:'accountPayments',routeId:true};
+  }
   if(!service&&(match=path.match(/^\/api\/v1\/finance\/bank-accounts\/(\d+)$/))&&method==='PATCH'){
     id=pos(match[1]);service={domain:'finance',action:'edit',service:'bank',fn:'saveAccount',injectId:true,injectActor:true};
   }
@@ -215,6 +219,7 @@ function executeService(op,scope,repo,db){
   if(s.queryLimit)return method(smallInt(op.query.limit??12,1,200));
   if(s.payment)return method(op.id,body.payment||{},body.requestId);
   if(s.routeId)return method(op.id);
+  if(s.operator)return method(op.id,body,String(scope.actorName||actor));
   if(s.updateId)return method(op.id,body);
   if(s.attach)return method(op.id,pos(body.documento_id));
   if(s.catalog){const work=repo.get('obras',pos(op.query.obra_id));if(!work||work.deleted_at)fail('Obra não encontrada',404);return method({companyId:work.empresa_id,workId:work.id})}

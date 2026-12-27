@@ -1144,7 +1144,129 @@ function settleReceiptCredits({ db, employee, sheet, company, payload, recordPay
   return { confirmed }
 }
 
+/* ---------- Baixas de contas: conferência, baixa em lote e estorno ----------
+ * Funções puras sobre a conexão SQLite. Quem chama abre e fecha a transação. */
+const PAYROLL_PAYMENT = /^RH (pagamento funcionário|crédito de benefício) #\d+$/
+const SETTLED_ACCOUNT = new Set(['pago', 'recebido', 'recebida', 'quitado', 'cancelado'])
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+const MAX_BATCH_ACCOUNTS = 500
+const centsLabel = cents => 'R$ ' + (Math.abs(Number(cents)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const rowId = (value, label) => { const id = Number(value); if (!Number.isSafeInteger(id) || id < 1) throw new Error(label + ' inválida.'); return id }
+const paidOn = (db, accountId) => { const row = db.prepare('SELECT COALESCE(SUM(valor_centavos),0) total,MAX(data) ultima FROM pagamentos_conta WHERE conta_id=?').get(accountId); return { total: Number(row.total), last: row.ultima || null } }
+const liveAccountRow = (db, accountId) => {
+  const account = db.prepare('SELECT * FROM contas WHERE id=? AND deleted_at IS NULL').get(rowId(accountId, 'Conta'))
+  if (!account) throw new Error('Conta não encontrada.')
+  return account
+}
+
+/** Baixa acima do que falta pagar só entra com pedido explícito (juros ou multa). Sem isso, a mesma conta era paga duas vezes. */
+function assertPaymentFits(db, account, value, allowExcess = false) {
+  if (allowExcess) return
+  const open = Math.max(0, Number(account.valor_centavos) - paidOn(db, account.id).total)
+  if (value > open) throw new Error(open > 0
+    ? `A baixa de ${centsLabel(value)} excede o que falta nesta conta (${centsLabel(open)}). Confira o valor ou marque que a diferença é juros ou multa.`
+    : 'Esta conta já está quitada: outra baixa excede o valor dela. Confira as baixas já feitas ou marque que a diferença é juros ou multa.')
+}
+
+/** Situação e data de baixa são consequência das baixas que a conta tem. */
+function refreshAccountPayments(db, accountId) {
+  const account = db.prepare('SELECT * FROM contas WHERE id=?').get(accountId), paid = paidOn(db, accountId)
+  if (account.status !== 'cancelado') db.prepare('UPDATE contas SET status=?,data_efetiva=?,updated_at=CURRENT_TIMESTAMP WHERE id=?')
+    .run(paid.total > 0 ? paymentStatus(account, paid.total) : 'pendente', paid.last, accountId)
+  return paid.total
+}
+
+/** Baixas de uma conta, quem as gerou, por que alguma não pode ser estornada e o histórico de estornos. */
+function listAccountPayments(db, accountId) {
+  const account = liveAccountRow(db, accountId), paid = paidOn(db, account.id).total
+  const excess = Math.max(0, paid - Number(account.valor_centavos))
+  const reconciled = new Set(db.prepare("SELECT DISTINCT a.pagamento_id id FROM reconciliacao_alocacoes a JOIN reconciliacao_lotes l ON l.id=a.lote_id JOIN pagamentos_conta p ON p.id=a.pagamento_id WHERE p.conta_id=? AND l.status='active'").all(account.id).map(row => Number(row.id)))
+  const origin = note => PAYROLL_PAYMENT.test(String(note || '')) ? 'folha' : 'financeiro'
+  return {
+    conta: { id: account.id, descricao: account.descricao, tipo: account.tipo, competencia: account.competencia, status: account.status, valor_centavos: Number(account.valor_centavos), pago_centavos: paid, saldo_centavos: Math.max(0, Number(account.valor_centavos) - paid), excedente_centavos: excess },
+    baixas: db.prepare('SELECT id,valor_centavos,data,forma_pagamento,observacoes,created_at FROM pagamentos_conta WHERE conta_id=? ORDER BY data,id').all(account.id).map(row => {
+      const origem = origin(row.observacoes)
+      const impedimento = reconciled.has(Number(row.id)) ? 'Está conciliada com o extrato. Desfaça a conciliação em Bancos antes de estornar.'
+        : origem === 'folha' && Number(row.valor_centavos) > excess ? 'Veio de um pagamento confirmado na Folha. Só pode ser estornada quando a conta está paga a mais.' : null
+      return { ...row, origem, impedimento }
+    }),
+    estornos: db.prepare('SELECT id,valor_centavos,data,forma_pagamento,observacoes,motivo,operador,created_at FROM pagamento_conta_estornos WHERE conta_id=? ORDER BY id DESC').all(account.id).map(row => ({ ...row, origem: origin(row.observacoes) }))
+  }
+}
+
+/**
+ * Estorna uma ou mais baixas da mesma conta. A baixa sai de `pagamentos_conta` (todas as somas do sistema
+ * leem essa tabela) e fica inteira em `pagamento_conta_estornos`, com motivo e autor.
+ */
+function reverseAccountPayments(db, accountId, input, actor) {
+  const account = liveAccountRow(db, accountId), operator = String(actor || '').trim().slice(0, 200)
+  if (!operator) throw new Error('Não foi possível identificar quem está estornando.')
+  const reason = String(input?.motivo || '').trim()
+  if (reason.length < 8 || reason.length > 500) throw new Error('Informe o motivo do estorno com pelo menos 8 caracteres.')
+  if (!Array.isArray(input?.baixas) || !input.baixas.length || input.baixas.length > MAX_BATCH_ACCOUNTS) throw new Error('Selecione as baixas que serão estornadas.')
+  const ids = [...new Set(input.baixas.map(id => rowId(id, 'Baixa')))]
+  const key = id => input.requestId ? input.requestId + ':' + id : null
+  if (input.requestId && db.prepare('SELECT 1 ok FROM pagamento_conta_estornos WHERE request_id=? AND conta_id=?').get(key(ids[0]), account.id)) return listAccountPayments(db, account.id)
+  const before = listAccountPayments(db, account.id), known = new Map(before.baixas.map(row => [Number(row.id), row]))
+  const rows = ids.map(id => known.get(id))
+  if (rows.some(row => !row)) throw new Error('Uma das baixas não existe mais. Abra a conta de novo e confira.')
+  const blocked = rows.find(row => row.impedimento)
+  if (blocked) throw new Error(blocked.impedimento)
+  const total = rows.reduce((sum, row) => sum + Number(row.valor_centavos), 0)
+  if (rows.some(row => row.origem === 'folha') && total > before.conta.excedente_centavos) throw new Error(`Há baixa vinda da Folha na seleção: só é possível estornar até o que foi pago a mais (${centsLabel(before.conta.excedente_centavos)}).`)
+  for (const row of rows) {
+    const links = db.prepare('SELECT lote_id,valor_centavos FROM reconciliacao_alocacoes WHERE pagamento_id=? ORDER BY id').all(row.id)
+    db.prepare('INSERT INTO pagamento_conta_estornos(conta_id,valor_centavos,data,forma_pagamento,observacoes,lancada_em,motivo,operador,conciliacoes_json,request_id) VALUES(?,?,?,?,?,?,?,?,?,?)')
+      .run(account.id, row.valor_centavos, row.data, row.forma_pagamento ?? null, row.observacoes ?? null, row.created_at ?? null, reason, operator, links.length ? JSON.stringify(links.map(link => ({ lote_id: Number(link.lote_id), valor_centavos: Number(link.valor_centavos) }))) : null, key(row.id))
+    // Só restam vínculos de conciliações já desfeitas; eles ficam guardados no estorno.
+    if (links.length) db.prepare('DELETE FROM reconciliacao_alocacoes WHERE pagamento_id=?').run(row.id)
+    db.prepare('DELETE FROM pagamentos_conta WHERE id=?').run(row.id)
+  }
+  refreshAccountPayments(db, account.id)
+  return listAccountPayments(db, account.id)
+}
+
+/**
+ * Quita várias contas de uma vez, cada uma pelo que falta. Tudo ou nada: se o saldo de alguma mudou
+ * desde que a pessoa conferiu a lista, nada é gravado.
+ */
+function settleAccounts(db, input) {
+  const items = input?.contas
+  if (!Array.isArray(items) || !items.length) throw new Error('Selecione ao menos uma conta.')
+  if (items.length > MAX_BATCH_ACCOUNTS) throw new Error(`Selecione até ${MAX_BATCH_ACCOUNTS} contas por vez.`)
+  const byDueDate = input.usar_vencimento === true, day = String(input.data || '')
+  if (!byDueDate && !ISO_DAY.test(day)) throw new Error('Informe a data das baixas.')
+  const ids = items.map(item => rowId(item?.id, 'Conta'))
+  if (new Set(ids).size !== ids.length) throw new Error('A mesma conta foi selecionada mais de uma vez.')
+  const key = id => input.requestId + ':' + id
+  const summary = rows => ({ contas: rows.length, total_centavos: rows.reduce((sum, row) => sum + Number(row.valor_centavos), 0), itens: rows })
+  if (input.requestId) {
+    const done = ids.map(id => db.prepare('SELECT conta_id,valor_centavos,data FROM pagamentos_conta WHERE request_id=?').get(key(id))).filter(Boolean)
+    if (done.length === ids.length) return summary(done.map(row => ({ ...row })))
+  }
+  const rows = items.map((item, index) => {
+    const account = liveAccountRow(db, ids[index]), open = Number(account.valor_centavos) - paidOn(db, account.id).total
+    if (SETTLED_ACCOUNT.has(account.status) || open <= 0) throw new Error(`"${account.descricao}" já está ${account.status === 'cancelado' ? 'cancelada' : 'quitada'}. Atualize a lista e confira de novo; nenhuma baixa foi gravada.`)
+    if (Number(item.saldo_centavos) !== open) throw new Error(`O que falta pagar em "${account.descricao}" mudou para ${centsLabel(open)}. Atualize a lista e confira de novo; nenhuma baixa foi gravada.`)
+    const date = byDueDate ? String(account.vencimento || '') : day
+    if (!ISO_DAY.test(date)) throw new Error(`"${account.descricao}" não tem vencimento. Escolha uma data única; nenhuma baixa foi gravada.`)
+    return { conta_id: account.id, valor_centavos: open, data: date }
+  })
+  const columns = input.requestId ? ',request_id' : '', put = db.prepare(`INSERT INTO pagamentos_conta(conta_id,valor_centavos,data,forma_pagamento,observacoes${columns}) VALUES(?,?,?,?,?${columns && ',?'})`)
+  for (const row of rows) {
+    put.run(row.conta_id, row.valor_centavos, row.data, input.forma_pagamento || null, input.observacoes || null, ...(columns ? [key(row.conta_id)] : []))
+    refreshAccountPayments(db, row.conta_id)
+  }
+  return summary(rows)
+}
+
+/** O pagamento confirmado na Folha não repete na conta o que já foi baixado direto no Financeiro. */
+function payrollPaymentCents(db, account, value) {
+  return Math.min(Number(value), Math.max(0, Number(account.valor_centavos) - paidOn(db, account.id).total))
+}
+
 module.exports = {
+  assertPaymentFits, listAccountPayments, reverseAccountPayments, settleAccounts, payrollPaymentCents,
   readReceiptPolicy, filterBenefitsByPolicy, receiptDocumentSelection,
   isActiveEmployee, receiptBenefitCredits, pendingReceiptCredits, settleReceiptCredits,
   ...require('./received-notes.cjs'),

@@ -36,6 +36,7 @@ const DEFAULT_IDENTITY_STALE_MS = 15 * 60 * 1000
 const ENTITY_ROUTE = /^\/api\/v1\/(empresas|clientes|obras|locais_obra|frentes_obra|subfrentes_obra|checklist_frente_itens|tarefas_obra|rdos|rdo_equipe|rdo_equipamentos|rdo_ocorrencias|rdo_anexos|etapas_obra|cronograma_etapas|itens_orcamentarios|medicoes|medicao_itens|medicao_mapa_itens|fornecedores|categorias_financeiras|contas|pagamentos_conta|solicitacoes_compra|cotacoes_compra|pedidos_compra|pedido_compra_itens|recebimentos_materiais|movimentacoes_estoque|contratos_obra|contrato_aditivos|funcionarios|funcionario_obras|cargos|beneficios|cargo_beneficios|funcionario_beneficios|folhas_pagamento|folha_lancamentos|pagamentos_funcionario|pontos_mensais|ponto_marcacoes|epis|funcionario_epis|fontes_documentais|arquivos|documentos|medicao_anexos|contrato_anexos|pedido_compra_anexos|documentos_editaveis|modelos_documento_rh|empresa_documentos_admissionais|cargo_epi_kits)(?:\/(\d+))?\/?$/
 const ADMIN_DEVICE_ROUTE = /^\/api\/v1\/admin\/devices\/([^/]+)\/?$/
 const FINANCE_PAYMENT_ROUTE = /^\/api\/v1\/finance\/accounts\/(\d+)\/payment\/?$/
+const FINANCE_PAYMENTS_ROUTE = /^\/api\/v1\/finance\/accounts\/(\d+)\/payments(\/reverse)?\/?$/
 const MIGRATION_ROUTE = /^\/api\/v1\/migrations\/([^/]+)\/(record|status|validate|commit|rollback)\/?$/
 const FILE_CONTENT_ROUTE = /^\/api\/v1\/files\/(\d+)\/content\/?$/
 const DOCUMENT_DELETE_ROUTE = /^\/api\/v1\/documents\/(\d+)\/?$/
@@ -1004,6 +1005,27 @@ export function createLanServer({ serverVersion = LAN_SERVER_VERSION, repository
         authorizeAction(context, { domain: 'finance', action: 'approve' })
         const body = await readJson(request)
         return sendJson(response, 200, finance.accountPayment(Number(financePaymentMatch[1]), body.payment || {}, body.requestId))
+      }
+
+      const financePaymentsMatch = url.pathname.match(FINANCE_PAYMENTS_ROUTE)
+      if (financePaymentsMatch) {
+        const reverse = Boolean(financePaymentsMatch[2])
+        if (request.method !== (reverse ? 'POST' : 'GET')) return methodNotAllowed(response, [reverse ? 'POST' : 'GET'])
+        if (!finance?.accountPayments) return sendJson(response, 503, { error: 'finance_unavailable', message: 'Serviço financeiro central indisponível.' })
+        const context = await authenticateLanRequest(request, security)
+        authorizeAction(context, { domain: 'finance', action: reverse ? 'approve' : 'view' })
+        const id = Number(financePaymentsMatch[1])
+        if (!reverse) return sendJson(response, 200, finance.accountPayments(id))
+        const actor = String(context.member?.email || context.member?.name || context.member?.memberId || context.device?.id || '')
+        return sendJson(response, 200, finance.reversePayments(id, await readJson(request), actor))
+      }
+
+      if (url.pathname === '/api/v1/finance/accounts/settle') {
+        if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+        if (!finance?.settleAccounts) return sendJson(response, 503, { error: 'finance_unavailable', message: 'Serviço financeiro central indisponível.' })
+        const context = await authenticateLanRequest(request, security)
+        authorizeAction(context, { domain: 'finance', action: 'approve' })
+        return sendJson(response, 200, finance.settleAccounts(await readJson(request)))
       }
 
       if (url.pathname === '/api/v1/finance/dre') {

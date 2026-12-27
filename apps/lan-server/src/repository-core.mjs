@@ -53,6 +53,7 @@ export const TABLE_FIELDS = {
   contratos_obra: new Set(['obra_id', 'frente_id', 'cliente_id', 'fornecedor_id', 'numero', 'tipo', 'descricao', 'valor_centavos', 'retencao_centavos', 'garantia', 'reajuste', 'documento_principal_id', 'data_inicio', 'data_fim', 'status', 'conta_id', 'request_id', 'observacoes']),
   contrato_aditivos: new Set(['contrato_id', 'numero', 'descricao', 'valor_centavos', 'data', 'status', 'documento_id', 'impacto_prazo_dias', 'applied_at', 'request_id', 'observacoes']),
   pagamentos_conta: new Set(['conta_id', 'valor_centavos', 'data', 'forma_pagamento', 'observacoes', 'request_id']),
+  pagamento_conta_estornos: new Set(['conta_id', 'valor_centavos', 'data', 'forma_pagamento', 'observacoes', 'lancada_em', 'motivo', 'operador', 'conciliacoes_json', 'request_id']),
   cargos: new Set(['empresa_id', 'nome', 'cbo', 'salario_base_centavos', 'ativo']),
   beneficios: new Set(['empresa_id', 'nome', 'tipo', 'valor_padrao_centavos', 'ativo']),
   funcionarios: new Set([
@@ -118,6 +119,7 @@ const TABLE_META = {
   categorias_financeiras: { softDelete: false, updatedAt: false, order: 'nome COLLATE NOCASE, id' },
   contas: { softDelete: true, updatedAt: true, order: 'vencimento DESC, id DESC' },
   pagamentos_conta: { softDelete: false, updatedAt: false, order: 'data DESC, id DESC' },
+  pagamento_conta_estornos: { softDelete: false, updatedAt: false, order: 'id DESC' },
   solicitacoes_compra: { softDelete: true, updatedAt: true, order: 'updated_at DESC, id DESC' },
   cotacoes_compra: { softDelete: false, updatedAt: true, order: 'updated_at DESC, id DESC' },
   pedidos_compra: { softDelete: true, updatedAt: true, order: 'updated_at DESC, id DESC' },

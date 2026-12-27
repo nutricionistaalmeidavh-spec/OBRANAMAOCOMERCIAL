@@ -2,7 +2,7 @@ import { ConcurrencyService } from './concurrency-service.mjs'
 
 
 export function createPayrollServiceClass(domainCore) {
-const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits, payrollLocked, planPayrollFixed, payrollSheetStatus } = domainCore
+const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits, payrollLocked, planPayrollFixed, payrollSheetStatus, payrollPaymentCents } = domainCore
 return class PayrollService {
   constructor({ repository, now = () => new Date().toISOString() }) {
     if (!repository?.connection) throw new Error('Repositório LAN inválido para Folha.')
@@ -146,9 +146,10 @@ return class PayrollService {
     if (!account) return
     const requestId = benefitCredit ? `rh-benefit-credit:${payment.id}` : `rh-payroll-payment:${payment.id}`
     const existing = this.db.prepare('SELECT id FROM pagamentos_conta WHERE request_id=?').get(requestId)
-    if (!existing) this.repository.save('pagamentos_conta', {
+    const cents = existing ? 0 : payrollPaymentCents(this.db, account, payment.valor_centavos)
+    if (cents > 0) this.repository.save('pagamentos_conta', {
       conta_id:account.id,
-      valor_centavos:payment.valor_centavos,
+      valor_centavos:cents,
       data:payment.data,
       forma_pagamento:payment.forma_pagamento || 'PIX',
       observacoes:benefitCredit ? `RH crédito de benefício #${payment.id}` : `RH pagamento funcionário #${payment.id}`,

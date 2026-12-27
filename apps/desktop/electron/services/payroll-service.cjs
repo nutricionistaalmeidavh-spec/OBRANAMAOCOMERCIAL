@@ -1,4 +1,4 @@
-const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits, payrollLocked, planPayrollFixed, payrollSheetStatus } = require('./domain-core.cjs')
+const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits, payrollLocked, planPayrollFixed, payrollSheetStatus, payrollPaymentCents } = require('./domain-core.cjs')
 
 
 class PayrollService {
@@ -132,9 +132,10 @@ class PayrollService {
     if (!account) return
     const marker = benefitCredit ? `RH crédito de benefício #${payment.id}` : `RH pagamento funcionário #${payment.id}`
     const exists = this.db.db.prepare('SELECT id FROM pagamentos_conta WHERE conta_id=? AND observacoes=?').get(account.id, marker)
-    if (!exists) {
+    const cents = exists ? 0 : payrollPaymentCents(this.db.db, account, payment.valor_centavos)
+    if (cents > 0) {
       this.db.db.prepare('INSERT INTO pagamentos_conta(conta_id,valor_centavos,data,forma_pagamento,observacoes) VALUES (?,?,?,?,?)')
-        .run(account.id, payment.valor_centavos, payment.data, payment.forma_pagamento || 'PIX', marker)
+        .run(account.id, cents, payment.data, payment.forma_pagamento || 'PIX', marker)
     }
     const paid = Number(this.db.db.prepare('SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos_conta WHERE conta_id=?').get(account.id).total || 0)
     const status = paymentStatus(account, paid)

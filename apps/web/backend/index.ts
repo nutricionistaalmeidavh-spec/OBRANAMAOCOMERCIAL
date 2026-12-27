@@ -335,14 +335,14 @@ export const handler=router({
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
     if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId)});
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
   }],
   'POST /api/desktop/web-premium/transport':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
     if(!session?.member||!session.device.projectId||session.member.status==='revoked')return error('Dispositivo não autorizado.',403);
     const scope=await premiumBrowserContext({userId:String(session.device.userId||''),email:session.device.email},session.device.projectId);
     if(!scope?.enabled||!scope.principal||scope.member.companyId!==session.device.companyId)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'desktop:'+String(session.device.userId||session.device.id)});
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'desktop:'+String(session.device.userId||session.device.id),actorName:session.device.email});
   }],
   'POST /api/desktop/web-premium/sync':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));

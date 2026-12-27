@@ -1,4 +1,4 @@
-const { paymentStatus, syncLinkedReceivable, businessDate, financeDashboard } = require('./domain-core.cjs')
+const { paymentStatus, syncLinkedReceivable, businessDate, financeDashboard, assertPaymentFits, listAccountPayments, reverseAccountPayments, settleAccounts } = require('./domain-core.cjs')
 const { validateLocationWrite } = require('./location-integrity.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
@@ -6,7 +6,7 @@ const Database = require('better-sqlite3')
 
 const TABLES = new Set([
   'empresas','clientes','fornecedores','obras','etapas_obra','locais_obra','itens_orcamentarios',
-  'medicoes','medicao_itens','categorias_financeiras','contas','pagamentos_conta','cargos',
+  'medicoes','medicao_itens','categorias_financeiras','contas','pagamentos_conta','pagamento_conta_estornos','cargos',
   'funcionarios','funcionario_obras','beneficios','cargo_beneficios','funcionario_beneficios','folhas_pagamento',
   'folha_lancamentos','pagamentos_funcionario','epis','funcionario_epis','documentos','arquivos',
   'pastas_vinculadas','fontes_documentais','importacoes','importacao_linhas','configuracoes','pontos_mensais','ponto_marcacoes','medicao_mapa_itens',
@@ -213,12 +213,33 @@ class DatabaseService {
       if (!conta) throw new Error('Conta não encontrada.')
       const valor = Number(payment.valor_centavos)
       if (!Number.isInteger(valor) || valor <= 0) throw new Error('Valor de pagamento inválido.')
+      assertPaymentFits(this.db, conta, valor, payment.acima_do_saldo === true)
       this.db.prepare('INSERT INTO pagamentos_conta(conta_id,valor_centavos,data,forma_pagamento,observacoes) VALUES (?,?,?,?,?)')
         .run(conta.id, valor, payment.data, payment.forma_pagamento || null, payment.observacoes || null)
       const paid = this.db.prepare('SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos_conta WHERE conta_id=?').get(conta.id).total
       const status = paymentStatus(conta, paid)
       this.db.prepare('UPDATE contas SET status=?,data_efetiva=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(status, payment.data, conta.id)
       return { ...this.get('contas', conta.id), pago_centavos: paid }
+    })()
+  }
+
+  accountPayments(contaId) {
+    return listAccountPayments(this.db, contaId)
+  }
+
+  reversePayments(contaId, input, actor) {
+    return this.db.transaction(() => {
+      const result = reverseAccountPayments(this.db, contaId, input, actor)
+      this.audit('contas', Number(contaId), 'estornar_baixa', { baixas: input.baixas, motivo: input.motivo, operador: actor })
+      return result
+    })()
+  }
+
+  settleAccounts(input) {
+    return this.db.transaction(() => {
+      const result = settleAccounts(this.db, input)
+      for (const row of result.itens) this.audit('contas', row.conta_id, 'baixa_em_lote', { valor_centavos: row.valor_centavos, data: row.data })
+      return result
     })()
   }
 
