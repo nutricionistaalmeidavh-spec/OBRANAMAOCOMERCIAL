@@ -1,6 +1,6 @@
 const CLOSED_ACCOUNT_STATUSES = new Set(['pago', 'recebido', 'quitado', 'cancelado'])
 
-export function createFinanceServiceClass({paymentStatus, businessDate, financeDashboard}) {
+export function createFinanceServiceClass({paymentStatus, businessDate, financeDashboard, assertPaymentFits, listAccountPayments, reverseAccountPayments, settleAccounts}) {
 return class FinanceService {
   constructor({ repository, now = Date.now }) {
     this.repository = repository
@@ -43,6 +43,7 @@ return class FinanceService {
       if (!Number.isInteger(value) || value <= 0) throw new Error('Valor de pagamento inválido.')
       const date = String(payment?.data || '').trim()
       if (!date) throw new Error('Data do pagamento não informada.')
+      assertPaymentFits(this.db, account, value, payment?.acima_do_saldo === true)
 
       const inserted = this.db.prepare(`
         INSERT INTO pagamentos_conta(conta_id,valor_centavos,data,forma_pagamento,observacoes,request_id)
@@ -66,6 +67,32 @@ return class FinanceService {
       }
       throw error
     }
+  }
+
+  transaction(callback) {
+    this.db.exec('BEGIN IMMEDIATE;')
+    try {
+      const result = callback()
+      this.db.exec('COMMIT;')
+      return result
+    } catch (error) {
+      try { this.db.exec('ROLLBACK;') } catch {}
+      throw error
+    }
+  }
+
+  accountPayments(contaId) {
+    return listAccountPayments(this.db, contaId)
+  }
+
+  reversePayments(contaId, input, actor) {
+    if (!String(input?.requestId || '').trim()) throw new Error('Identificador idempotente do estorno não informado.')
+    return this.transaction(() => reverseAccountPayments(this.db, contaId, input, actor))
+  }
+
+  settleAccounts(input) {
+    if (!String(input?.requestId || '').trim()) throw new Error('Identificador idempotente das baixas não informado.')
+    return this.transaction(() => settleAccounts(this.db, input))
   }
 
   dre({ competencia, ano, empresa_id, obra_id } = {}) {

@@ -47,6 +47,15 @@ try{
  await page.getByText('Material QA',{exact:true}).waitFor();
  assert.equal(await page.locator('input[type="month"]').count(),1,'o período aparece uma vez só');
  await page.screenshot({path:'qa-artifacts/premium-browser/financeiro.png',fullPage:true});
+ // Baixa em lote e estorno: a conta termina em aberto, como começou.
+ await page.getByLabel('Selecionar Material QA').check();await page.getByText('1 conta selecionada').waitFor();await page.getByRole('button',{name:'Dar baixa',exact:true}).click();
+ const lote=page.getByRole('dialog',{name:'Dar baixa em 1 conta'});await lote.getByRole('button',{name:'No vencimento de cada uma'}).click();
+ await page.screenshot({path:'qa-artifacts/premium-browser/baixa-em-lote.png'});await lote.getByRole('button',{name:'Confirmar baixas'}).click();await lote.waitFor({state:'detached'});
+ await page.getByRole('row',{name:/Material QA/}).getByText('Pago',{exact:true}).waitFor();await page.getByRole('row',{name:/Material QA/}).getByTitle('Ver baixas').click();
+ const feitas=page.getByRole('dialog',{name:'Baixas da conta'});await feitas.getByRole('list',{name:'Baixas',exact:true}).getByRole('checkbox').check();await feitas.getByLabel(/Motivo do estorno/).fill('Baixa de teste');
+ await page.screenshot({path:'qa-artifacts/premium-browser/estornar-baixa.png'});await feitas.getByRole('button',{name:/^Estornar R/}).click();await feitas.getByText('Esta conta não tem baixas.').waitFor();await feitas.getByRole('list',{name:'Baixas estornadas'}).getByText('Baixa de teste').waitFor();
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'qa-artifacts/premium-browser/estornar-baixa-celular.png'});await page.setViewportSize({width:1440,height:900});
+ await feitas.getByRole('button',{name:'Fechar'}).last().click();await page.getByRole('row',{name:/Material QA/}).getByText('Pendente').or(page.getByRole('row',{name:/Material QA/}).getByText('Vencido')).first().waitFor();
  await page.getByRole('link',{name:'DRE',exact:true}).click();await page.getByRole('heading',{name:'Demonstrativo de resultado'}).waitFor();assert.equal(await page.locator('input[type="month"]').count(),1);
  // Custos por etapa: classificar despesa, cadastrar nota ligada à conta, corrigir e ver o histórico.
  const field=(scope,name)=>scope.locator('label.field').filter({has:page.locator('span',{hasText:new RegExp('^'+name+'( \\*)?$')})}).locator('select,input').first();

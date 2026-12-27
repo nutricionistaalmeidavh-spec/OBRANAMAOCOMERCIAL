@@ -283,3 +283,31 @@ test('etapa, subetapa e histórico de nota chegam ao outro lado mesmo com númer
   assert.deepEqual(service(p.local).costs({ obra_id: s.work }).totais, service(p.cloud).costs({ obra_id: s.work }).totais)
   assert.deepEqual(p.verify(), [])
 })
+test('estorno de baixa feito num lado chega ao outro com o histórico, e a conta volta a ficar em aberto', () => {
+  const p = pair(), s = seed(p.local)
+  // Números diferentes nos dois lados: o vínculo com a conciliação desfeita precisa acompanhar a troca.
+  const remote = run(p.cloud, "INSERT INTO empresas(razao_social) VALUES('Só na web')")
+  run(p.cloud, "INSERT INTO contas(tipo,empresa_id,descricao,competencia,vencimento,valor_centavos) VALUES('pagar',?,'Outra','2026-12','2026-12-20',500)", remote)
+  const bank = run(p.local, "INSERT INTO contas_bancarias(empresa_id,nome,banco_nome,saldo_referencia_data,saldo_inicial_centavos,request_id) VALUES(?,'Principal','Banco','2026-12-01',0,'banco-estorno')", s.company)
+  const file = run(p.local, "INSERT INTO extrato_importacoes(empresa_id,conta_bancaria_id,nome_arquivo,formato,arquivo_sha256) VALUES(?,?,'e.csv','csv','h')", s.company, bank)
+  const move = run(p.local, "INSERT INTO transacoes_bancarias(empresa_id,conta_bancaria_id,importacao_id,chave_transacao,data,descricao,valor_centavos) VALUES(?,?,?,'fp','2026-12-21','Pix',-4000)", s.company, bank, file)
+  const lot = run(p.local, "INSERT INTO reconciliacao_lotes(empresa_id,conta_bancaria_id,transacao_bancaria_id,request_id,payload_hash,status,created_by) VALUES(?,?,?,'lote-estorno','ph','reversed','admin')", s.company, bank, move)
+  run(p.local, 'INSERT INTO reconciliacao_alocacoes(lote_id,pagamento_id,valor_centavos) VALUES(?,?,4000)', lot, s.pay)
+  p.local.exec("UPDATE contas SET status='parcialmente_pago',data_efetiva='2026-12-21'")
+  assert.deepEqual(p.sync().stuck, [])
+  const bill = one(p.cloud, "SELECT id FROM contas WHERE descricao='Cimento'").id
+  const paid = one(p.cloud, 'SELECT id FROM pagamentos_conta WHERE conta_id=?', bill).id
+  domain.reverseAccountPayments(p.cloud, bill, { baixas: [paid], motivo: 'Lançada em dobro', requestId: 'estorno-web' }, 'ana@exemplo.com')
+  assert.deepEqual(p.sync().stuck, []); assert.deepEqual(p.verify(), [])
+  assert.equal(one(p.local, 'SELECT COUNT(*) n FROM pagamentos_conta').n, 0)
+  assert.deepEqual({ ...one(p.local, 'SELECT status,data_efetiva FROM contas') }, { status: 'pendente', data_efetiva: null })
+  const kept = one(p.local, 'SELECT * FROM pagamento_conta_estornos')
+  assert.deepEqual([kept.conta_id, kept.valor_centavos, kept.motivo, kept.operador, JSON.parse(kept.conciliacoes_json)], [s.bill, 4000, 'Lançada em dobro', 'ana@exemplo.com', [{ lote_id: lot, valor_centavos: 4000 }]])
+  // No sentido contrário: baixa em lote e estorno no Desktop.
+  domain.settleAccounts(p.local, { contas: [{ id: s.bill, saldo_centavos: 10000 }], data: '2026-12-22' }); p.sync()
+  assert.equal(one(p.cloud, 'SELECT status FROM contas WHERE id=?', bill).status, 'pago')
+  domain.reverseAccountPayments(p.local, s.bill, { baixas: [one(p.local, 'SELECT id FROM pagamentos_conta').id], motivo: 'Conta errada' }, 'operador-local')
+  assert.deepEqual(p.sync().stuck, []); assert.deepEqual(p.verify(), [])
+  assert.equal(one(p.cloud, 'SELECT status FROM contas WHERE id=?', bill).status, 'pendente')
+  assert.equal(one(p.cloud, 'SELECT COUNT(*) n FROM pagamento_conta_estornos').n, 2)
+})

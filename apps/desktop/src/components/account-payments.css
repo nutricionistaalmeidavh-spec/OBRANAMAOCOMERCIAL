@@ -1,0 +1,16 @@
+.payments-lead { margin:0; display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 16px; font-size:13px; }
+.payments-title { margin:6px 0 0; font-size:13px; }
+.payments-alert { margin:0; color:#b42318; font-size:13px; }
+.payments-empty { margin:0; color:var(--muted); font-size:13px; }
+.payments-check { display:flex; align-items:center; gap:8px; font-size:13px; }
+.payments-list { list-style:none; margin:0; padding:0; max-height:280px; overflow:auto; border:1px solid var(--border); border-radius:8px; }
+.payments-list li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 12px; font-size:13px; }
+.payments-list li + li { border-top:1px solid var(--border); }
+.payments-list label { display:flex; align-items:flex-start; gap:10px; flex:1; min-width:0; }
+.payments-list small { display:block; color:var(--muted); overflow-wrap:anywhere; }
+.payments-list b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.payments-select { width:36px; text-align:center; }
+.payments-bar { position:sticky; bottom:0; z-index:3; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:10px 14px; border-top:1px solid var(--border); background:var(--panel,#fff); font-size:13px; }
+.payments-bar .row-actions { gap:8px; }
+.payments-select + td strong, .payments-select + td small { display:block; }
+.payments-select + td small { margin-top:3px; }

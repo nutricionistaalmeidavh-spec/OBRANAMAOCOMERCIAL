@@ -27,7 +27,7 @@ const TABLES = Object.freeze([
   'notas_recebidas', 'nota_recebida_itens', 'nota_recebida_xml', 'nota_recebida_contas', 'nota_recebida_rateios',
   'nota_recebida_recebimentos', 'nota_recebida_estornos', 'nota_recebida_estorno_movimentos',
   'contas_bancarias', 'conta_previsao_bancaria', 'extrato_importacoes', 'transacoes_bancarias', 'reconciliacao_lotes', 'reconciliacao_alocacoes',
-  'pagamentos_conta', 'finance_bank_manual_balances', 'finance_bank_period_closures', 'finance_bank_period_events', 'finance_bank_forecast_snapshots',
+  'pagamentos_conta', 'pagamento_conta_estornos', 'finance_bank_manual_balances', 'finance_bank_period_closures', 'finance_bank_period_events', 'finance_bank_forecast_snapshots',
   'obra360_andamento', 'obra360_historico', 'field_inbox'
 ])
 const ORDER = new Map(TABLES.map((name, index) => [name, index]))
@@ -56,6 +56,11 @@ const TEXT_REFS = Object.freeze({
     { ...swap('RH pagamento funcionário #', 'pagamentos_funcionario'), required: true },
     { ...swap('RH crédito de benefício #', 'folha_lancamentos'), required: true }
   ] },
+  // O estorno só guarda a referência: não espera por ela.
+  pagamento_conta_estornos: {
+    observacoes: [swap('RH pagamento funcionário #', 'pagamentos_funcionario'), swap('RH crédito de benefício #', 'folha_lancamentos')],
+    conciliacoes_json: [{ target: 'reconciliacao_lotes', each: (value, change) => json(value, data => Array.isArray(data) ? data.map(item => ({ ...item, lote_id: change(Number(item.lote_id)) })) : data) }]
+  },
   folha_lancamentos: { tipo: [swap('beneficio_', 'beneficios')] },
   obra360_andamento: { servico: [swap('etapa:', 'etapas_obra')] },
   obra360_historico: { servico: [swap('etapa:', 'etapas_obra')] },
