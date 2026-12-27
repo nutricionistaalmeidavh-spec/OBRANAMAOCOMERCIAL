@@ -27,6 +27,7 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .abertura-texto{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 48px}
 .abertura h1{flex:1 1 520px;font-size:clamp(46px,6vw,86px);line-height:.98;letter-spacing:-.032em}
 .abertura-texto p{flex:0 1 400px;font-size:20px;line-height:1.45;color:var(--apoio);text-wrap:pretty}
+.abertura-texto .selo{flex:1 0 100%;margin-bottom:-4px;font-size:16px;font-weight:700;color:var(--azul)}
 .abas{display:flex;flex-wrap:wrap;gap:10px;margin-top:clamp(24px,3vw,40px)}
 .abas button{flex:1 1 auto;min-height:56px;padding:0 clamp(12px,1.4vw,20px);border:2px solid #b7c4dd;border-radius:14px;background:#fff;color:var(--tinta);font-family:inherit;font-weight:700;font-size:clamp(16px,1.25vw,18px);line-height:1.2;text-wrap:balance;cursor:pointer}
 .escolha{--thumb:0px;position:relative;z-index:3;display:flex;gap:4px;width:calc(100% - 2*clamp(14px,4vw,52px));max-width:860px;height:68px;margin:calc(14px + clamp(14px,2.4vw,28px)) clamp(14px,4vw,52px) calc(-68px - 14px - clamp(14px,2.4vw,28px));padding:5px;border-radius:18px;background:rgb(255 255 255/.62);overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
