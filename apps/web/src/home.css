@@ -23,7 +23,8 @@ h1,h2{font-weight:800;letter-spacing:-.028em;text-wrap:balance}
 .topo nav a{padding:10px 0;text-decoration:none}
 .topo nav a:hover{text-decoration:underline;text-underline-offset:5px}
 
-.abertura{padding-top:clamp(0px,1.2vw,16px)}
+/* Deixa o selo no meio do espaço entre o logo e o título. */
+.abertura{margin-top:clamp(0px,.76vw - 5.8px,5px)}
 .abertura-texto{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 48px}
 .abertura h1{flex:1 1 520px;font-size:clamp(46px,6vw,86px);line-height:.98;letter-spacing:-.032em}
 .abertura-texto p{flex:0 1 400px;font-size:20px;line-height:1.45;color:var(--apoio);text-wrap:pretty}
