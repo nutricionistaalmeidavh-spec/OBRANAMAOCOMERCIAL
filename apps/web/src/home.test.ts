@@ -29,12 +29,13 @@ describe('página inicial por ramo', () => {
     for (const id of ['ramo-saude', 'ramo-outros', 'ramo-seguranca', 'ramo-agente', 'blindora']) expect(HOME_DESTINATIONS.map(x => x.id)).toContain(id);
   });
 
-  it('leva o endereço digitado para o cadastro da Blindora', () => {
+  it('leva direto ao cadastro da Blindora, sem pedir o endereço do site antes', () => {
     const faixa = painelDe('seguranca');
     expect(home.match(/id="blindora-form"/g)).toHaveLength(1);
     expect(home).toContain('<option value="seguranca">');
     expect(faixa).toContain('action="https://blindora.artisys.dev/saas#criar-conta" method="get"');
-    expect(faixa).toContain('name="site"');
+    expect(faixa).toContain('Criar conta grátis');
+    expect(faixa).not.toContain('<input');
   });
 
   it('mostra o Agente Vendas com preço, liberação em breve e link para a página', () => {
