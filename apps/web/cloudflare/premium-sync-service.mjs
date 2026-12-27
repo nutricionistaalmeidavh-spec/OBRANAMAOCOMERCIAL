@@ -6,12 +6,15 @@ export class PremiumSyncError extends Error{constructor(message,status=400,code=
 const fail=(message,status,code)=>{throw new PremiumSyncError(message,status,code)};
 const maxFile=25*1024*1024;
 const sha=value=>createHash('sha256').update(value).digest('hex');
+// A conferência já bateu uma vez: a carga está completa. O que o Desktop enviar depois segue pela sincronização
+// comum, que pergunta em vez de sobrescrever. Restaurar uma cópia ou trocar a base do computador apaga essa marca.
+const loadVerified=info=>Number.isSafeInteger(info.verifiedSeq);
 /** Estado da sincronização desta empresa; null enquanto nenhum Desktop enviou dados. */
 export function premiumSyncInfo(port){
   const meta=core.syncMeta(port);
   if(!meta)return {mode:'desktop'};
   const [schema]=port.rows("SELECT name FROM sqlite_master WHERE type='table' AND name='premium_schema'").length?port.rows('SELECT version FROM premium_schema WHERE singleton=1'):[];
-  return {schemaVersion:schema?.version||null,mode:meta.info.mode||'desktop',edition:meta.info.edition||null,epoch:meta.uid,seq:meta.seq,verifiedAt:meta.info.verifiedAt||null,lastSyncAt:meta.info.lastSyncAt||null};
+  return {schemaVersion:schema?.version||null,mode:meta.info.mode||'desktop',canOpenEditing:meta.info.mode==='mirror'&&loadVerified(meta.info),edition:meta.info.edition||null,epoch:meta.uid,seq:meta.seq,verifiedAt:meta.info.verifiedAt||null,lastSyncAt:meta.info.lastSyncAt||null};
 }
 /** Empresa que começa pela web, sem Desktop. Um computador vinculado depois recebe estes dados. */
 export function startPremiumWeb(port,edition){
@@ -20,6 +23,17 @@ export function startPremiumWeb(port,edition){
   const info=core.syncMeta(port).info;
   if(info.client)fail('Os dados desta empresa já vêm do Desktop.',409,'sync_owner');
   if(!info.mode)core.setInfo(port,{mode:'bidirectional',edition,startedOnWeb:true});
+  return premiumSyncInfo(port);
+}
+/** A web pode abrir a edição sem o computador? Falta de conferência continua bloqueando. */
+export function assertWebEditingReady(port){
+  const info=core.syncMeta(port)?.info||{};
+  if(!info.mode)fail('Os dados desta empresa ainda não estão na web.',409,'sync_not_started');
+  if(info.mode!=='bidirectional'&&!loadVerified(info))fail('Os dados do computador ainda não foram conferidos por completo com a web. No computador, abra Configurações e use "Conferir os dados".',409,'verify_required');
+}
+export function openWebEditing(port){
+  assertWebEditingReady(port);
+  core.setInfo(port,{mode:'bidirectional'});
   return premiumSyncInfo(port);
 }
 const assertOwner=(port,client)=>{
@@ -36,7 +50,7 @@ export async function executePremiumSync(port,bucket,companyId,input){
     if(input.replaces){
       const info=core.syncMeta(port).info;
       // Base restaurada de backup: o mesmo computador troca de identidade, informando a anterior.
-      if(info.client===String(input.replaces))core.setInfo(port,{client:null});
+      if(info.client===String(input.replaces))core.setInfo(port,{client:null,verifiedAt:null,verifiedSeq:null});
     }
     assertOwner(port,client);
     return premiumSyncInfo(port);
@@ -89,7 +103,8 @@ export async function executePremiumSync(port,bucket,companyId,input){
   if(input.op==='mode'){
     const info=core.syncMeta(port).info;
     if(!['mirror','bidirectional'].includes(input.mode))fail('Modo inválido.');
-    if(input.mode==='bidirectional'&&(!info.verifiedAt||info.verifiedSeq!==core.syncMeta(port).seq))fail('Faça a conferência dos dados antes de liberar a edição na web.',409,'verify_required');
+    // Já aberta pela web: o computador só acompanha.
+    if(input.mode==='bidirectional'&&info.mode!=='bidirectional'&&(!info.verifiedAt||info.verifiedSeq!==core.syncMeta(port).seq))fail('Faça a conferência dos dados antes de liberar a edição na web.',409,'verify_required');
     core.setInfo(port,{mode:input.mode});
     return premiumSyncInfo(port);
   }

@@ -6,7 +6,7 @@ const h=vi.hoisted(()=>{
   const statement=(sql:string,args:any[]=[]):any=>({bind:(...next:any[])=>statement(sql,next),run:async()=>{const r=state.sql.prepare(sql).run(...args);return{success:true,meta:{changes:Number(r.changes)}}},first:async()=>state.sql.prepare(sql).get(...args)??null,all:async()=>({results:state.sql.prepare(sql).all(...args)})});
   const DB={prepare:(sql:string)=>statement(sql),batch:async(list:any[])=>{state.sql.exec('BEGIN');try{const out=[];for(const item of list)out.push(await item.run());state.sql.exec('COMMIT');return out}catch(e){state.sql.exec('ROLLBACK');throw e}}};
   // Só o modo de cada empresa: o banco dela é testado no workerd (qa:premium:runtime).
-  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
+  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/open-editing')state.tenants.set(name,{...state.tenants.get(name),mode:'bidirectional',canOpenEditing:false});if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
   const env:any={OWNER_EMAIL:'dono@artisys.test',OWNER_COMPANY:'Obra na Mão',OWNER_PROJECT:'Operação',OWNER_CUSTOMER:'Obra na Mão',WEB_PREMIUM_PILOT_ENABLED:'true',DB,PREMIUM_TENANTS};
   const row=(id:string,json:string)=>({...JSON.parse(json),id});
   const put=(c:string,id:string,record:any)=>{const clean={...record};delete clean.id;state.sql.prepare('INSERT INTO kv_records VALUES(?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET record_json=excluded.record_json').run(c,id,JSON.stringify(clean),'2026','2026')};
@@ -82,6 +82,20 @@ describe('web liberada pelo painel de licenças',()=>{
     expect((await status(owner,'p-own')).data).toMatchObject({authorized:true,pilotReadAllowed:true});
     await grant('c-own',{enabled:false});expect((await status(owner,'p-own')).data.authorized).toBe(false);
     expect(h.state.sql.prepare("SELECT COUNT(*) n FROM license_audit WHERE license_id='owner'").get().n).toBe(2);
+  });
+  it('empresa em consulta: só o administrador principal abre a edição, e fica registrado',async()=>{
+    const make=async(name:string,email:string)=>{const made=await call('POST /api/owner/companies',owner,{...company,name,adminEmail:email,channels:['desktop','mobile'],webAccess:{enabled:true,expiresAt:null}});const user={userId:'u-'+name,email},project=await claim(user);h.state.tenants.set('company:'+made.data.company.id,{mode:'mirror',canOpenEditing:true,edition:'construtora'});return{id:made.data.company.id,user,project}};
+    const a=await make('A','a@c.test'),b=await make('B','b@c.test'),route='POST /api/v1/web-premium/open-editing';
+    h.put(accessTable('g@c.test'),'mg',{companyId:a.id,projectId:a.project,email:'g@c.test',role:'admin',userId:'g',status:'active',modules:['finance'],channels:['desktop','mobile']});
+    h.put('platform_accesses','pg',{email:'g@c.test',platformRole:'customer',status:'active',companyIds:[a.id],projectIds:[a.project],systems:{}});h.put('platform_access_email_'+hashKey('g@c.test'),'rg',{accessId:'pg'});
+    expect((await status(a.user,a.project)).data).toMatchObject({writeEnabled:false,canOpenEditing:true});
+    expect((await call(route,{userId:'g',email:'g@c.test'},{},a.project)).status).toBe(403);
+    expect((await call(route,b.user,{},a.project)).status).toBe(403);
+    expect((await status(a.user,a.project)).data.writeEnabled).toBe(false);
+    expect((await call(route,a.user,{},a.project)).status).toBe(200);
+    expect((await status(a.user,a.project)).data).toMatchObject({writeEnabled:true,canOpenEditing:false});
+    expect((await status(b.user,b.project)).data).toMatchObject({writeEnabled:false,canOpenEditing:true});
+    expect(h.state.sql.prepare("SELECT COUNT(*) n FROM kv_records WHERE collection LIKE 'audit%' AND json_extract(record_json,'$.action')='web_editing_opened'").get().n).toBeGreaterThan(0);
   });
   it('sem liberar, a empresa nova fica sem web; outra pessoa não consegue liberar',async()=>{
     const made=await call('POST /api/owner/companies',owner,{...company,name:'B',adminEmail:'b@c.test',channels:['desktop','mobile']});

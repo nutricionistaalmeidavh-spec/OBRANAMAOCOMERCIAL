@@ -63,6 +63,11 @@ record('licenses','l-novo',{email:'novo@qa.test',code:'CODENOVO1234',status:'act
 record('license_email_'+safe('novo@qa.test')+'_'+hashKey('novo@qa.test'),'ref-novo',{licenseId:'l-novo'});
 record('licenses','l-fixa',{email:'fixa@qa.test',code:'RESERVED',status:'active',plan:'manual',version:1,modules:['obra360'],channels:['mobile']});
 record('license_email_'+safe('fixa@qa.test')+'_'+hashKey('fixa@qa.test'),'ref-fixa',{licenseId:'l-fixa'});
+// Outro administrador da mesma empresa: entra no portal, mas não é o principal.
+record(accessTable('gerente@qa.test'),'m-gerente',{companyId:'c-cliente',projectId:'p-cliente',email:'gerente@qa.test',role:'admin',userId:'user-gerente',status:'active',modules:['finance','operation','rh','obra360'],channels:['desktop','mobile']});
+record('platform_accesses','pa-gerente',{email:'gerente@qa.test',platformRole:'customer',status:'active',companyIds:['c-cliente'],projectIds:['p-cliente'],systems:{obra360:{enabled:true}}});
+record('platform_access_email_'+hashKey('gerente@qa.test'),'ref-gerente',{accessId:'pa-gerente'});
+put.push(`INSERT INTO auth_sessions(id,user_id,email,name,expires_at,created_at) VALUES('session-gerente','user-gerente','gerente@qa.test','QA','2099-01-01T00:00:00.000Z','2026');`);
 await writeFile(join(folder,'seed.sql'),put.join('\n'));
 run(['d1','migrations','apply','obra-na-mao-comercial','--local','--persist-to',state,...config]);
 run(['d1','execute','obra-na-mao-comercial','--local','--persist-to',state,'--file',join(folder,'seed.sql'),'--yes',...config]);
@@ -87,6 +92,21 @@ async function exercise(key,accounts){
     await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Criado na web'});
     await service.run();
     assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Criado na web'").get().n,1);
+    // Empresa parada em consulta: só o administrador principal dela libera, pelo navegador.
+    await service.setMode('mirror');
+    const status=()=>browser('/api/v1/web-premium/status'),open=async(session,project='p-'+key,origin=base)=>(await fetch(base+'/api/v1/web-premium/open-editing',{method:'POST',headers:{...(session?{cookie:'obn_session=session-'+session}:{}),origin,'x-obn-project':project,'content-type':'application/json'},body:'{}'})).status;
+    let now=await status();assert.deepEqual([now.writeEnabled,now.canOpenEditing],[false,true]);
+    assert.equal(await open(null),401);assert.equal(await open(key,'p-'+key,'https://outro.test'),403);
+    for(const other of ['gerente','encarregado','norte',key==='dono'?'cliente':'dono'])assert.equal(await open(other),403,other);
+    now=await status();assert.equal(now.writeEnabled,false,'recusas não mudam nada');
+    if(key==='cliente'){
+      assert.equal(await open(key),200);now=await status();assert.deepEqual([now.writeEnabled,now.canOpenEditing],[true,false]);
+      await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Depois de liberar pela web'});
+      assert.equal((await service.run()).mode,'bidirectional');
+      assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Depois de liberar pela web'").get().n,1);
+      const owner=await fetch(base+'/api/v1/web-premium/status',{headers:{cookie:'obn_session=session-dono','x-obn-project':'p-dono'}}).then(res=>res.json());
+      assert.deepEqual([owner.mode,owner.writeEnabled],['mirror',false],'a outra empresa continua em consulta');
+    }
     console.log('PASS servidor completo:',key,'—',result.verification.records,'registros levados, conferidos e editados nos dois lados');
   }finally{await service.stop();db.close()}
 }

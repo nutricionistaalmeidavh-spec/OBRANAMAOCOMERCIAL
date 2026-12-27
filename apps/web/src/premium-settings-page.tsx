@@ -1,14 +1,14 @@
 import * as React from 'react';
 import {Cloud,DatabaseBackup,FolderOpen,HardHat,Monitor,RotateCcw} from 'lucide-react';
-import {Button,Card,PageHeader} from '../../desktop/src/components/ui';
+import {Button,Card,Confirm,PageHeader} from '../../desktop/src/components/ui';
 import TeamAccessSettings from '../../desktop/src/components/TeamAccessSettings';
 import type {PremiumContractClient} from './premium-contract-client';
 import type {PremiumPortal} from './premium-portal';
 type Row=Record<string,any>;
 const moment=(value?:string|null)=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'ainda não ocorreu';
 function Group({title,description,children}:{title:string;description:string;children:React.ReactNode}){return <section className="settings-group"><div className="settings-group-heading"><div><h2>{title}</h2><p>{description}</p></div></div><div className="settings-group-grid">{children}</div></section>}
-export function PremiumSettingsPage({client,portal}:{client:PremiumContractClient;portal:PremiumPortal}){
- const [status,setStatus]=React.useState<Row|null>(null),[info,setInfo]=React.useState<Row|null>(null),[backup,setBackup]=React.useState<Row|null>(null),[copies,setCopies]=React.useState<Row[]>([]),[copy,setCopy]=React.useState(''),[typed,setTyped]=React.useState(''),[message,setMessage]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
+export function PremiumSettingsPage({client,portal,onEditingOpened}:{client:PremiumContractClient;portal:PremiumPortal;onEditingOpened?:()=>void}){
+ const [status,setStatus]=React.useState<Row|null>(null),[info,setInfo]=React.useState<Row|null>(null),[backup,setBackup]=React.useState<Row|null>(null),[copies,setCopies]=React.useState<Row[]>([]),[copy,setCopy]=React.useState(''),[typed,setTyped]=React.useState(''),[message,setMessage]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[opening,setOpening]=React.useState(false);
  const load=React.useCallback(async()=>{
   const results=await Promise.allSettled([client.status().then(setStatus),portal.settings().then(setInfo),portal.health().then((data:Row)=>setBackup(data.backup||{})),portal.backups().then((data:Row)=>setCopies(data.backups||[]))]);
   const failed=results.find(item=>item.status==='rejected') as PromiseRejectedResult|undefined;setError(failed?String(failed.reason?.message||failed.reason):'');
@@ -16,12 +16,13 @@ export function PremiumSettingsPage({client,portal}:{client:PremiumContractClien
  React.useEffect(()=>{void load()},[load]);
  const createBackup=async()=>{setBusy(true);setMessage('Criando cópia de segurança…');setError('');try{await portal.backup();await load();setMessage('Cópia de segurança criada.')}catch(e){setMessage('');setError((e as Error).message)}finally{setBusy(false)}};
  const restore=async()=>{setBusy(true);setMessage('Restaurando. Não feche esta página…');setError('');try{const result=await portal.restore(copy);setCopy('');setTyped('');await load();setMessage('Dados restaurados: '+result.changed+' registro(s) voltaram e '+result.removed+' foram removidos. A situação anterior ficou guardada em uma nova cópia.')}catch(e){setMessage('');setError((e as Error).message)}finally{setBusy(false)}};
+ const openEditing=async()=>{setOpening(false);setBusy(true);setMessage('Fazendo uma cópia de segurança e liberando a edição…');setError('');try{await portal.openEditing();await load();onEditingOpened?.();setMessage('Edição liberada. Você já pode alterar os dados por aqui.')}catch(e){setMessage('');setError((e as Error).message)}finally{setBusy(false)}};
  const editing=status?.writeEnabled!==false;
  return <>
   <PageHeader title="Configurações" description="Dados, equipe, cópias de segurança e preferências da versão web."/>
   {error&&<div className="error-box" role="alert">{error}</div>}{message&&<div className="success-box settings-feedback" role="status">{message}</div>}
   <Group title="Dados e sincronização" description="Situação da cópia dos seus dados na web.">
-   <Card className="setting-card setting-card-wide"><Cloud size={21}/><div className="setting-card-copy"><h3>{info?.company?.name||'Empresa'}{info?.project?.name?' · '+info.project.name:''}</h3><p>{!status?'Consultando…':editing?'A web e o Desktop recebem e enviam alterações.':'A web está em consulta. As alterações continuam no Desktop.'}</p><p>Última sincronização: {moment(status?.lastSyncAt)}. Última conferência completa: {moment(status?.verifiedAt)}.</p></div><span className={'status '+(editing?'status-success':'')}>{editing?'Edição liberada':'Somente consulta'}</span><div className="setting-actions"><Button variant="secondary" onClick={()=>void load()}>Atualizar</Button></div></Card>
+   <Card className="setting-card setting-card-wide"><Cloud size={21}/><div className="setting-card-copy"><h3>{info?.company?.name||'Empresa'}{info?.project?.name?' · '+info.project.name:''}</h3><p>{!status?'Consultando…':editing?'A web e o Desktop recebem e enviam alterações.':status.canOpenEditing?'A web está em consulta. Libere a edição para alterar os dados por aqui também.':'A web está em consulta. Falta conferir os dados: no computador, abra Configurações e use "Conferir os dados".'}</p><p>Última sincronização: {moment(status?.lastSyncAt)}. Última conferência completa: {moment(status?.verifiedAt)}.</p></div><span className={'status '+(editing?'status-success':'')}>{editing?'Edição liberada':'Somente consulta'}</span><div className="setting-actions">{!editing&&status?.canOpenEditing===true&&<Button disabled={busy} onClick={()=>setOpening(true)}>Liberar edição na web</Button>}<Button variant="secondary" onClick={()=>void load()}>Atualizar</Button></div></Card>
   </Group>
   <Group title="Equipe e acessos" description="O mesmo cadastro de colaboradores, permissões e computadores usado no Desktop."><TeamAccessSettings onMessage={text=>{setMessage(text)}}/></Group>
   <Group title="Arquivos e proteção" description="Onde ficam os documentos e as cópias de segurança.">
@@ -35,5 +36,6 @@ export function PremiumSettingsPage({client,portal}:{client:PremiumContractClien
    <Card className="setting-card setting-card-compact"><HardHat size={21}/><div className="setting-card-copy"><h3>Edição do produto</h3><p>{status?.edition==='empreiteira'?'Empreiteira: medições como receita e margem por etapa.':status?.edition==='construtora'?'Construtora: foco em custo, contratado, pago e saldo por etapa.':'Consultando…'}</p><p>Acompanha a edição escolhida no Desktop.</p></div></Card>
    <Card className="setting-card setting-card-compact"><Monitor size={21}/><div className="setting-card-copy"><h3>Ajustes do computador</h3><p>Pasta de documentos, servidor da rede local, restauração do banco e atualização do aplicativo pertencem a cada computador e ficam nas Configurações do Desktop.</p></div></Card>
   </Group>
+  <Confirm open={opening} title="Liberar edição na web" description="O sistema faz uma cópia de segurança e permite criar, alterar e excluir dados por aqui. As mudanças chegam ao computador quando ele estiver ligado e com internet. Se o mesmo registro mudar nos dois lados, o computador pergunta qual versão vale." onCancel={()=>setOpening(false)} onConfirm={()=>void openEditing()}/>
  </>;
 }

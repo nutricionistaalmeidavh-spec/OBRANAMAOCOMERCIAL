@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {nodeSqlitePort} from '../../../packages/domain-core/sqlite-port.mjs';
 import {LanRepository} from '../../lan-server/src/repository.mjs';
 import server from '../../../packages/domain-core/tenant-sync-server.cjs';
+import {executePremiumSync,openWebEditing,premiumSyncInfo} from '../cloudflare/premium-sync-service.mjs';
 import {initializeOperationalSchema,operationalSchemaInfo,splitSql} from '../cloudflare/premium-operational-schema.mjs';
 const migrations=fileURLToPath(new URL('../../lan-server/migrations',import.meta.url));
 /** O Durable Object aceita transações aninhadas; aqui, por savepoint. */
@@ -32,6 +33,22 @@ test('sobe da versão 52 para a atual preservando os dados',()=>{
     assert.deepEqual({...initializeOperationalSchema(nested(db))},info);
     db.exec("UPDATE obras SET engenheiro='Ana'");
     assert.equal((db.prepare("SELECT deleted d FROM tenant_sync_state WHERE tbl='obras'").get()).d,0);
+  });
+test('atualização do sistema não prende na consulta uma empresa já conferida',async()=>{
+    const db=tenant52(),port=nested(db),client='desktop-qa-01',sync=input=>executePremiumSync(port,null,'company-a',{client,...input});
+    db.exec("INSERT INTO contas(tipo,empresa_id,obra_id,descricao,competencia,vencimento,valor_centavos,origem_tipo) VALUES('pagar',1,1,'Folha 2026-01','2026-01','2026-01-05',1000,'folha_pagamento')");
+    await sync({op:'hello'});await sync({op:'start',edition:'construtora'});
+    assert.throws(()=>openWebEditing(port),/ainda não foram conferidos/);
+    await sync({op:'verified',seq:premiumSyncInfo(port).seq});
+    const before=premiumSyncInfo(port).seq;initializeOperationalSchema(port);
+    assert.ok(premiumSyncInfo(port).seq>before,'a migração altera registros');
+    await assert.rejects(sync({op:'mode',mode:'bidirectional'}),/Faça a conferência/);
+    assert.equal(premiumSyncInfo(port).canOpenEditing,true);
+    assert.equal(openWebEditing(port).mode,'bidirectional');
+    // O computador pode voltar para consulta; outra base no lugar da conferida bloqueia de novo.
+    assert.equal((await sync({op:'mode',mode:'mirror'})).mode,'mirror');
+    await executePremiumSync(port,null,'company-a',{op:'hello',client:'desktop-qa-02',replaces:client});
+    assert.throws(()=>openWebEditing(port),/ainda não foram conferidos/);
   });
 test('não altera nada quando a base não corresponde ao esperado',()=>{
     const db=tenant52();db.exec('ALTER TABLE obras ADD COLUMN intrusa TEXT');
