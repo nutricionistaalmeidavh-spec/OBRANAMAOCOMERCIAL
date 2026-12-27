@@ -30,6 +30,7 @@ export class PremiumTenant {
     const [row]=this.port().rows('SELECT company_id FROM premium_tenant WHERE singleton=1');
     return String(row?.company_id||'');
   }
+  private prepareSchema(){if(!this.schemaReady){ensureOperationalSchema(this.port());this.schemaReady=true}}
   private backupInFlight:Promise<any>|null=null;
   private async backup(companyId:string){
     if(this.backupInFlight)return this.backupInFlight;
@@ -57,6 +58,8 @@ export class PremiumTenant {
     try{
       const companyId=this.companyId();
       if(!validCompany(companyId)||!await currentlyAuthorized(this.env,companyId))return;
+      // Versão nova publicada e ninguém abriu o sistema ainda: sem isto a cópia diária falharia até alguém entrar.
+      this.prepareSchema();
       await this.backup(companyId);
     }catch{delay=retry;console.warn('[premium-backup] retry scheduled')}
     await this.state.storage.setAlarm(Date.now()+delay);
@@ -85,7 +88,7 @@ export class PremiumTenant {
       }
       if(this.companyId()!==companyId)return json({error:'tenant_mismatch'},403);
       // Versão nova publicada: a empresa sobe de versão antes da primeira operação.
-      if(!this.schemaReady){ensureOperationalSchema(this.port());this.schemaReady=true}
+      this.prepareSchema();
       if(path==='/backups')return json({backups:this.env.FILES?await listPremiumBackups(this.env.FILES,companyId):[]});
       if(path==='/restore'){
         if(!this.env.FILES||typeof body.backupId!=='string')return json({error:'Escolha uma cópia de segurança.'},400);
