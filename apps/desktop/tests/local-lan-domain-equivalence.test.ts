@@ -49,7 +49,8 @@ describe('Local × LAN canonical domain equivalence', () => {
     const lan = lanFixture()
     const competencia = '2026-10'
 
-    local.payroll.getEmployee({ funcionario_id: local.employee.id, competencia })
+    local.payroll.generate({ competencia })
+    lan.payroll.generate({ competencia })
     const lanState = lan.payroll.getEmployee({ funcionario_id: lan.employee.id, competencia })
     local.payroll.saveVariable({ funcionario_id: local.employee.id, competencia, tipo: 'diaria', descricao: 'Diária', natureza: 'credito', quinzena: 1, valor_centavos: 10000 })
     lan.payroll.saveVariable({ funcionario_id: lan.employee.id, competencia, tipo: 'diaria', descricao: 'Diária', natureza: 'credito', quinzena: 1, valor_centavos: 10000 })

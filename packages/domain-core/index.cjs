@@ -290,6 +290,73 @@ function payrollAmount(rows = []) {
   return Math.max(0, credits - discounts)
 }
 
+/**
+ * Conta da folha paga direto no Financeiro (`direct`, mesmo em parte) ou marcada como paga sem baixa: os valores do mês
+ * ficam como foram gravados até alguém pedir para recalcular. Pagamento confirmado por pessoa no RH trava só a pessoa.
+ */
+function payrollLocked(account, paid = 0, direct = 0) {
+  return Boolean(account && !account.deleted_at && (money(direct) > 0 || (account.status === 'pago' && money(paid) === 0)))
+}
+
+/**
+ * Confere os lançamentos fixos (salário e benefícios do cadastro) de uma pessoa contra o que está gravado.
+ * Não grava nada. `launches` é a folha como fica com o cadastro atual; remove/update/insert são o que falta
+ * gravar para chegar nela. A tela mostra `launches`, e só um pedido (gerar, lançar, pagar) aplica o resto.
+ */
+function planPayrollFixed({ launches = [], fixed = [], admitted = true, catalog = new Map(), locked = false }) {
+  const plan = { launches: [...launches], remove: [], update: [], insert: [] }
+  if (locked) return plan
+  const open = row => row.status === 'pendente' && !row.importacao_linha_id
+  if (!admitted) {
+    plan.remove = launches.filter(row => row.origem === 'cargo' && open(row)).map(row => row.id)
+    plan.launches = launches.filter(row => !plan.remove.includes(row.id))
+    return plan
+  }
+  const imported = new Set(launches.filter(row => row.origem === 'importacao').map(row => classifyPayrollOverviewLaunch(row, catalog)))
+  for (const item of fixed) {
+    if (imported.has(classifyPayrollOverviewLaunch(item, catalog))) continue
+    const next = { tipo: item.tipo, descricao: item.descricao, natureza: item.natureza, quinzena: item.quinzena, valor_centavos: item.valor }
+    const index = plan.launches.findIndex(row => row.tipo === item.tipo && row.origem === 'cargo')
+    const current = plan.launches[index]
+    if (!current) {
+      plan.insert.push(next)
+      // Ainda não existe no banco: o id negativo só diferencia as linhas na tela.
+      plan.launches.push({ id: -plan.insert.length, ...next, quantidade: null, data: null, origem: 'cargo', editavel: 0, status: 'pendente', importacao_linha_id: null })
+    } else if (open(current) && Object.keys(next).some(key => String(current[key] ?? '') !== String(next[key] ?? ''))) {
+      plan.update.push({ id: current.id, ...next })
+      plan.launches[index] = { ...current, ...next }
+    }
+  }
+  plan.launches.sort((a, b) => a.quinzena - b.quinzena || a.editavel - b.editavel || (a.tipo < b.tipo ? -1 : a.tipo > b.tipo ? 1 : 0) || a.id - b.id)
+  return plan
+}
+
+/**
+ * Situação da folha perante o contas a pagar, somando as empresas da consulta. `sheets` traz, por empresa:
+ * valor (folha com o cadastro atual), changed (há lançamento fixo a gravar), account (conta viva ou null), paid e others
+ * (outras contas de folha do mesmo mês, lançadas por fora).
+ */
+function payrollSheetStatus(sheets = []) {
+  const rows = sheets.map(row => {
+    const amount = money(row.amount), account = row.account || null
+    const situacao = payrollLocked(account, row.paid, row.direct) ? 'paga'
+      : amount <= 0 && !account ? 'vazia'
+        // Funcionário sem empresa tem folha, mas ela não gera conta a pagar.
+        : !account && row.semEmpresa ? (row.changed ? 'nao_gerada' : 'gerada')
+        : !account ? 'nao_gerada'
+          : row.changed || (amount > 0 && amount !== money(account.valor_centavos)) ? 'desatualizada' : 'gerada'
+    return { situacao, amount, account: money(account?.valor_centavos), others: row.others || [] }
+  })
+  const situacao = ['nao_gerada', 'desatualizada', 'gerada', 'paga', 'vazia'].find(key => rows.some(row => row.situacao === key)) || 'vazia'
+  const same = rows.filter(row => row.situacao === situacao)
+  return {
+    situacao,
+    valor_centavos: same.reduce((sum, row) => sum + row.amount, 0),
+    conta_centavos: same.reduce((sum, row) => sum + row.account, 0),
+    outras_contas: same.flatMap(row => row.others).map(row => ({ id: row.id, descricao: row.descricao, valor_centavos: money(row.valor_centavos), status: row.status }))
+  }
+}
+
 function payrollPendingRows({ employee, cargo, competencia, launches = [], payments = [] }) {
   const paid = new Set(payments.filter(item => item.status === 'pago').map(item => Number(item.quinzena)))
   const result = []
@@ -1088,6 +1155,9 @@ module.exports = {
   payrollOverviewEmployeeRow,
   payrollOverviewCompanyExpenseRows,
   buildPayrollOverview,
+  payrollLocked,
+  planPayrollFixed,
+  payrollSheetStatus,
   payrollAmount,
   payrollDueDate,
   admissionDate,

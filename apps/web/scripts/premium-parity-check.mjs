@@ -123,7 +123,8 @@ test('folha: status com maiúscula, quinzena paga e variável recusada',t=>{
   const data={empresa_id:p.company,obra_atual_id:p.work,nome:'Maria',cpf:'52998224725',status:'Ativo'},person=p.desktop.save('funcionarios',{...data,cargo_id:role}).id;
   assert.equal(p.cloud.call('POST','funcionarios',{...data,cargo_id:remote}).id,person);
   const body={funcionario_id:person,competencia:'2026-12'};
-  service.getEmployee(body);const mine=()=>p.cloud.call('POST','rh/payroll/employee',body);mine();
+  const mine=()=>p.cloud.call('POST','rh/payroll/employee',body);
+  assert.ok(p.same('gerar',()=>service.generate({competencia:body.competencia}),()=>p.cloud.call('POST','rh/payroll/generate',{competencia:body.competencia}),row=>row.folha).ok);
   p.table('lançamentos','SELECT tipo,quinzena,valor_centavos,natureza,status FROM folha_lancamentos ORDER BY quinzena,tipo,natureza');
   const variable=(label,quinzena)=>{const data={...body,quinzena,tipo:'diaria',descricao:'Diária',natureza:'credito',valor_centavos:100};return p.same(label,()=>service.saveVariable(data),()=>p.cloud.call('POST','rh/payroll/save-variable',data),()=>true)};
   assert.ok(variable('variável aberta',1).ok);

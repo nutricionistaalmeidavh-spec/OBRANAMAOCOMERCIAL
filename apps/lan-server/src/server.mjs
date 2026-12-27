@@ -1074,6 +1074,13 @@ export function createLanServer({ serverVersion = LAN_SERVER_VERSION, repository
         return sendJson(response, 200, payroll.getEmployee(await readJson(request)))
       }
 
+      if (url.pathname === '/api/v1/rh/payroll/generate') {
+        if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
+        if (!payroll?.generate) return sendJson(response, 503, { error: 'rh_unavailable', message: 'Folha central indisponível.' })
+        await authorizeRh(request, security, 'edit')
+        return sendJson(response, 200, payroll.generate(await readJson(request)))
+      }
+
       if (url.pathname === '/api/v1/rh/payroll/save-variable') {
         if (request.method !== 'POST') return methodNotAllowed(response, ['POST'])
         if (!payroll?.saveVariable) return sendJson(response, 503, { error: 'rh_unavailable', message: 'Folha central indisponível.' })

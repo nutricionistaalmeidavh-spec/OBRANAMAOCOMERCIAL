@@ -559,6 +559,7 @@ function registerIpc() {
   ipcMain.handle('employees:admission-commit', envelope(({ token }) => services.employeeBatch.commit(token)))
   ipcMain.handle('employees:export-report', envelope(payload => exportEmployeeReport({ dataAccess: services.dataAccess, dialog, window: mainWindow }, payload)))
   ipcMain.handle('payroll:employee', envelope((payload) => services.payroll.getEmployee(payload)))
+  ipcMain.handle('payroll:generate', envelope((payload) => services.payroll.generate(payload)))
   ipcMain.handle('payroll:save-variable', envelope((payload) => services.payroll.saveVariable(payload)))
   ipcMain.handle('payroll:remove-variable', envelope(({ id }) => services.payroll.removeVariable(id)))
   ipcMain.handle('payroll:confirm', envelope(async (payload) => {

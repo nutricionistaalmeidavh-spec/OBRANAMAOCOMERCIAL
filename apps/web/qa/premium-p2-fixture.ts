@@ -48,7 +48,14 @@ export async function exerciseP2(storage:any,bucket:any){
   assert(measure.itens.length===1&&count('medicoes')===1,'medição sem itens');
   const cargo=create('cargos',{empresa_id:a.id,nome:'Encanador',salario_base_centavos:250000,ativo:1});
   const employee=create('funcionarios',{empresa_id:a.id,obra_atual_id:work.id,cargo_id:cargo.id,nome:'Funcionário P2',status:'ativo',salario_centavos:250000,jornada_inicio:'07:00',intervalo_inicio:'11:00',intervalo_fim:'12:00',jornada_fim:'17:00'});
+  // Consultar a folha não grava: nem folha, nem conta a pagar, nem recibo da operação.
+  const stored=()=>['folhas_pagamento','folha_lancamentos','contas','record_revisions','premium_operation_receipts'].map(count).join();
+  const untouched=stored();
+  post('rh/payroll/overview',{competencia:'2026-10'});post('rh/payroll/pending',{competencia:'2026-10'});
   const payroll=post('rh/payroll/employee',{funcionario_id:employee.id,competencia:'2026-10'});
+  assert(stored()===untouched,'consultar a folha gravou no banco');
+  const generated=post('rh/payroll/generate',{competencia:'2026-10'},'payroll-generate-p2');post('rh/payroll/generate',{competencia:'2026-10'},'payroll-generate-p2');
+  assert(generated.folha.situacao==='gerada'&&count('folhas_pagamento')===1,'folha não foi gerada a pedido');
   assert(payroll.launches.some((row:any)=>row.tipo==='salario'),'folha não gerou salário');
   post('rh/payroll/save-variable',{funcionario_id:employee.id,competencia:'2026-10',tipo:'diaria',descricao:'Diária',natureza:'credito',quinzena:1,valor_centavos:10000});
   const time=post('rh/time/save',{funcionario_id:employee.id,competencia:'2026-10',marks:[{data:'2026-10-01',tipo:'trabalho',entrada:'07:02',intervalo_saida:'11:00',intervalo_entrada:'12:00',saida:'17:03'}]});

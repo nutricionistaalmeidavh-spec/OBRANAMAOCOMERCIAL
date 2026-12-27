@@ -38,6 +38,7 @@ const services = {
   },
   payrollService: {
     getEmployee() { return { ok: true } },
+    generate() { return { ok: true } },
     saveVariable() { return { ok: true } },
     removeVariable() { return true },
     confirm() { return { ok: true } },
@@ -115,6 +116,7 @@ test('payroll routes map view, edit and approve independently', async () => {
   try {
     assert.equal((await post(viewer, '/api/v1/rh/payroll/employee')).status, 200)
     assert.equal((await post(viewer, '/api/v1/rh/payroll/pending')).status, 200)
+    assert.equal((await post(viewer, '/api/v1/rh/payroll/generate')).status, 403)
     assert.equal((await post(viewer, '/api/v1/rh/payroll/save-variable')).status, 403)
     assert.equal((await post(viewer, '/api/v1/rh/payroll/confirm')).status, 403)
     assert.equal((await post(viewer, '/api/v1/rh/payroll/confirm-receipt-credits')).status, 403)
@@ -122,6 +124,7 @@ test('payroll routes map view, edit and approve independently', async () => {
 
   const editor = await fixture('rh', ['edit'])
   try {
+    assert.equal((await post(editor, '/api/v1/rh/payroll/generate')).status, 200)
     assert.equal((await post(editor, '/api/v1/rh/payroll/save-variable')).status, 200)
     assert.equal((await post(editor, '/api/v1/rh/payroll/remove-variable', { id: 1 })).status, 200)
     assert.equal((await post(editor, '/api/v1/rh/payroll/confirm')).status, 403)

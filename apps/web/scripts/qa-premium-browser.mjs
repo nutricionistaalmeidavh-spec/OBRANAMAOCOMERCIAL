@@ -126,6 +126,10 @@ try{
  await page.getByRole('heading',{name:/^Folha de /}).waitFor();await page.getByRole('button',{name:/^Revisar e pagar 1 pessoa/}).first().click();
  const payReview=page.getByRole('dialog',{name:/^Pagar 1ª quinzena/});await payReview.getByLabel('Data do pagamento').waitFor();await payReview.getByRole('checkbox').first().uncheck();
  assert.ok(await payReview.getByRole('button',{name:'Registrar pagamentos'}).isDisabled(),'sem pessoa marcada não registra');await payReview.getByRole('button',{name:'Cancelar'}).click();
+ // Mês sem folha: abrir mostra a prévia e o pedido para gerar; nada é gravado até alguém apertar.
+ const payrollMonth=page.locator('input[type=month]').first(),openMonth=await payrollMonth.inputValue(),nextMonth=(([year,month])=>month===12?(year+1)+'-01':year+'-'+String(month+1).padStart(2,'0'))(openMonth.split('-').map(Number));
+ await payrollMonth.fill(nextMonth);await page.getByText('Esta folha ainda não está em contas a pagar').waitFor();await page.getByRole('button',{name:'Gerar folha',exact:true}).waitFor();await shot('folha-previa');
+ await payrollMonth.fill(openMonth);await page.getByText('Esta folha ainda não está em contas a pagar').waitFor({state:'detached'});
  await page.getByRole('link',{name:'Ponto',exact:true}).click();
  await page.getByText('Registrado no celular — conferir').waitFor();await page.getByRole('button',{name:/^Lançar|^Conferir|^Aplicar/}).first().click();await page.getByText('Registrado no celular — conferir').waitFor({state:'detached'});
  await page.getByRole('button',{name:'Matriz mensal da equipe'}).click();

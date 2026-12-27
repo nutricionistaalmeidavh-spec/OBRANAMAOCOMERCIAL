@@ -221,6 +221,10 @@ export class LanContractClient {
     return this.request('POST', '/api/v1/rh/payroll/employee', { body: payload })
   }
 
+  async payrollGenerate(payload) {
+    return this.request('POST', '/api/v1/rh/payroll/generate', { body: payload })
+  }
+
   async payrollSaveVariable(payload) {
     return this.request('POST', '/api/v1/rh/payroll/save-variable', { body: payload })
   }

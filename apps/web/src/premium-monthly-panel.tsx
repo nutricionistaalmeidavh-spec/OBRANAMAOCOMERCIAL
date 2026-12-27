@@ -24,7 +24,7 @@ export async function generateMonthly(client:PremiumContractClient,context:Month
   await client.uploadDocument({file:{name:safeDownloadName(title+' - '+employee.nome+'.pdf'),mimeType:'application/pdf',contentBase64:bytesToBase64(bytes)},document:{empresa_id:employee.empresa_id,obra_id:employee.obra_atual_id||null,funcionario_id:employee.id,categoria,titulo:title,status_assinatura:'nao_assinado'}});
  };
  if(policy.point){if(context.marks.length)await store(await buildPointPdf(context),'Ficha de ponto - '+point.competencia,'ponto');else warnings.push('ficha de ponto sem marcações registradas')}
- if(policy.receipts){const receipt=await buildReceiptPdf(context);if(receipt)await store(receipt,'Recibos de benefícios - '+point.competencia,'recibo_beneficios');else warnings.push('sem lançamentos de crédito para os benefícios selecionados')}
+ if(policy.receipts){const receipt=await buildReceiptPdf(context);if(receipt)await store(receipt,'Recibos de benefícios - '+point.competencia,'recibo_beneficios');else warnings.push('sem lançamentos de crédito para os benefícios selecionados. Se a folha do mês ainda não foi gerada, use Gerar folha na tela Folha')}
  return {files,warnings};
 }
 export function PremiumMonthlyPanel({client,people,employee,competencia,blocked=false}:{client:PremiumContractClient;people:Row[];employee:string;competencia:string;blocked?:boolean}){

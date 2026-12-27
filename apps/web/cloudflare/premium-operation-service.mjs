@@ -80,8 +80,8 @@ for(const [path,fn] of [['bank-accounts','listAccounts'],['bank-balances','listM
 for(const [path,fn,action] of [['bank-accounts','saveAccount','create'],['bank-balances','recordManualBalance','approve'],['bank-imports/preview','previewImport','view'],['bank-imports/confirm','confirmImport','create'],['planned-banks','assignPlannedBank','edit'],['bank-reconciliation/confirm','confirmReconciliation','approve'],['bank-reconciliation/reverse','reverseReconciliation','approve'],['bank-period/close','closePeriod','approve'],['bank-period/reopen','reopenPeriod','approve'],['forecast-snapshots','captureForecast','approve'],['cash-simulate','simulateCashFlow','view']])
   post('finance/'+path,'finance',action,'bank',fn,{injectActor:true});
 post('rh/catalog/compensation-policy','rh','edit','compensation','save');
-for(const [path,fn,action] of [['import/preview','importPreview','view'],['import/commit','importCommit','edit'],['import/undo','importUndo','edit'],['overview','overview','view'],['employee','getEmployee','view'],['save-variable','saveVariable','edit'],['remove-variable','removeVariable','edit'],['confirm-receipt-credits','confirmReceiptCredits','approve'],['confirm','confirm','approve'],['pending','pending','view']])
-  post('rh/payroll/'+path,'rh',action,'payroll',fn,{financialEffect:!['importPreview','overview','pending'].includes(fn),bodyKey:fn==='importUndo'?'importacao_id':fn==='removeVariable'?'id':fn==='pending'?'competencia':undefined,wrapOk:fn==='removeVariable'});
+for(const [path,fn,action] of [['import/preview','importPreview','view'],['import/commit','importCommit','edit'],['import/undo','importUndo','edit'],['overview','overview','view'],['employee','getEmployee','view'],['generate','generate','edit'],['save-variable','saveVariable','edit'],['remove-variable','removeVariable','edit'],['confirm-receipt-credits','confirmReceiptCredits','approve'],['confirm','confirm','approve'],['pending','pending','view']])
+  post('rh/payroll/'+path,'rh',action,'payroll',fn,{financialEffect:!['importPreview','overview','pending','getEmployee'].includes(fn),readOnly:['overview','pending','getEmployee'].includes(fn),bodyKey:fn==='importUndo'?'importacao_id':fn==='removeVariable'?'id':fn==='pending'?'competencia':undefined,wrapOk:fn==='removeVariable'});
 read('rh/payroll/import/history','rh','payroll','importHistory',{queryLimit:true});
 for(const [path,fn,action] of [['get','get','view'],['save','save','edit'],['document-context','documentContext','view']])post('rh/time/'+path,'rh',action,'time',fn);
 for(const [path,domain] of [['planning/sheet','planning'],['operation/sheet','operation'],['finance/sheet','finance']])post(path,domain,'edit','sheet','commit');
@@ -257,7 +257,8 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
   const op=parsePremiumOperation(input);assertPremiumPermission(op,scope,allowWrites);
   return withDurableRepositoryTransaction(storage,db=>{
     const repo=new LanRepositoryCore(db);
-    if(op.method==='GET')return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
+    // Consulta da folha vem por POST, mas só lê: não deixa recibo nem nada no banco.
+    if(op.method==='GET'||op.service?.readOnly)return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
     return executeIdempotentReceipt(db,op,scope,()=>op.universalImport?runUniversalImport(repo,db,op.body,op.universalImport,services(repo,db),op.requestId):op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
   });
 }

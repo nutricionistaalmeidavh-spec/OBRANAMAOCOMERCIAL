@@ -58,6 +58,7 @@ describe('folha automática por cargo',()=>{
   it('baixa somente os créditos de recibo selecionados e cobra o restante uma única vez',()=>{
     const {db,payroll,employee}=setup()
     const scope = { funcionario_id: employee.id, competencia: '2026-08' }
+    payroll.generate({competencia:scope.competencia})
     const {sheet,launches}=payroll.getEmployee(scope)
     const credit=launches.find((row:any)=>row.tipo.startsWith('beneficio_'))
     const salary=launches.find((row:any)=>row.tipo==='salario')
@@ -227,6 +228,7 @@ describe('importação guardada — criação e restauração',()=>{
 describe('integração canônica folha → financeiro',()=>{
   it('cria uma única conta canônica da folha e registra a baixa financeira ao confirmar pagamento',()=>{
     const {db,payroll,employee}=setup()
+    payroll.generate({competencia:'2026-08'})
     const state=payroll.getEmployee({funcionario_id:employee.id,competencia:'2026-08'})
     const sheet=db.get('folhas_pagamento',state.sheet.id)
     expect(sheet.conta_id).toBeTruthy()
@@ -248,6 +250,7 @@ describe('integração canônica folha → financeiro',()=>{
 
   it('recalcula a mesma conta quando um variável da competência muda antes do pagamento',()=>{
     const {db,payroll,employee}=setup()
+    payroll.generate({competencia:'2026-09'})
     const state=payroll.getEmployee({funcionario_id:employee.id,competencia:'2026-09'})
     const accountId=db.get('folhas_pagamento',state.sheet.id).conta_id
     payroll.saveVariable({funcionario_id:employee.id,competencia:'2026-09',tipo:'diaria',descricao:'Diária',natureza:'credito',quinzena:1,valor_centavos:10000})

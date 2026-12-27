@@ -94,7 +94,7 @@ class RhDocumentService {
       result.receipt = { ...registered, localPath:receiptPath }
     }
     if (receiptsSelected && !result.receipt) {
-      result.receiptWarning = 'Sem lançamentos de crédito para os benefícios selecionados nesta competência.'
+      result.receiptWarning = 'Sem lançamentos de crédito para os benefícios selecionados nesta competência. Se a folha do mês ainda não foi gerada, use Gerar folha em RH > Folha.'
     }
     return result
   }

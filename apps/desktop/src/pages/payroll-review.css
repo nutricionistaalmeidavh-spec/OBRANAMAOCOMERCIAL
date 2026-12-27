@@ -37,6 +37,16 @@
 .payroll-overview-filter .field-wide { grid-column: 2 / -1; }
 .payroll-period-header .status { display: inline-flex; align-items: center; flex: none; }
 
+/* Folha: gravada ou só prévia */
+.payroll-sheet-notice { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin: 0 0 14px; padding: 14px 18px; border: 1px solid #bcd1fb; border-radius: 8px; background: #eaf1ff; color: #182840; }
+.payroll-sheet-notice > div { flex: 1 1 320px; }
+.payroll-sheet-notice strong { font-size: 14px; font-weight: 650; }
+.payroll-sheet-notice p { margin: 4px 0 0; color: #425471; font-size: 13px; }
+.payroll-sheet-notice p.payroll-sheet-warning { color: #7a4300; font-weight: 600; }
+.payroll-sheet-notice.is-paid { padding: 10px 18px; border-color: var(--border); background: #f7f9fc; }
+.payroll-sheet-notice.is-paid p { display: flex; flex: 1 1 320px; align-items: center; gap: 6px; margin: 0; }
+.payroll-sheet-notice.is-paid svg { flex: none; color: #076b72; }
+
 /* Folha: situação das quinzenas, pessoas e detalhe ao lado */
 .payroll-batch-result { background: #f7f9fc; margin: 0 0 14px; }
 .payroll-pick { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
