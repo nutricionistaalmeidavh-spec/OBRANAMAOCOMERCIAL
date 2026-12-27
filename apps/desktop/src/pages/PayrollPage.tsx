@@ -112,6 +112,8 @@ export default function PayrollPage(){
   const [paymentDate, setPaymentDate] = useState(today)
   const [paymentMethod, setPaymentMethod] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [recalculateOpen, setRecalculateOpen] = useState(false)
   const [batchResult, setBatchResult] = useState<{ competencia: string; confirmed: string[]; failures: string[] } | null>(null)
   const [tableZoom,setTableZoom]=useState(100)
   const { competencia, empresaId, obraId, update, setCompetencia } = useWorkContext()
@@ -141,6 +143,23 @@ export default function PayrollPage(){
     }
   }
   const chosen = review ? review.rows.filter(row => !excluded.includes(paymentKey(row))) : []
+
+  // Abrir a tela só lê. Gravar a folha e a conta a pagar depende deste pedido.
+  const generatePayroll = async (recalcular = false) => {
+    if (generating) return
+    setGenerating(true)
+    setMessage('')
+    try {
+      await window.fluxoDre.folha.generate({ competencia, empresa_id: empresaId ? Number(empresaId) : null, recalcular })
+      setMessage(`Folha de ${competenceLabel(competencia)} ${recalcular ? 'recalculada' : 'gravada'} e conta a pagar atualizada.`)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error))
+    } finally {
+      setRecalculateOpen(false)
+      setVersion(value => value + 1)
+      setGenerating(false)
+    }
+  }
 
   const openPaymentReview = (rows: PendingPayment[]) => {
     setPaymentDate(today())
@@ -336,6 +355,26 @@ export default function PayrollPage(){
     </Card>
   }
 
+  /** Servidor da empresa em versão anterior não informa a situação da folha: sem aviso, como era antes. */
+  const sheetNotice = () => {
+    const sheet = currentOverview?.folha
+    if (!sheet || !['nao_gerada', 'desatualizada', 'paga'].includes(sheet.situacao)) return null
+    if (sheet.situacao === 'paga') return <div className="payroll-sheet-notice is-paid" role="status">
+      <p><CheckCircle2 size={15} aria-hidden="true"/> A conta desta folha já tem pagamento. Os valores ficam como foram gravados, mesmo que o cadastro mude.</p>
+      <Button variant="secondary" disabled={generating} onClick={() => setRecalculateOpen(true)}>Recalcular folha</Button>
+    </div>
+    const missing = sheet.situacao === 'nao_gerada', others = sheet.outras_contas || []
+    return <div className="payroll-sheet-notice" role="status">
+      <div>
+        <strong>{missing ? 'Esta folha ainda não está em contas a pagar' : 'A folha mudou depois de gerada'}</strong>
+        <p>{missing ? `Os valores abaixo são uma prévia do cadastro. Ao gerar, eles são gravados e a conta de ${brl(sheet.valor_centavos)} entra com vencimento em ${brDate(payrollDue(competencia))}.`
+          : `Contas a pagar ainda mostra ${brl(sheet.conta_centavos)}. Com o cadastro atual, a folha dá ${brl(sheet.valor_centavos)}.`}</p>
+        {missing && others.length > 0 && <p className="payroll-sheet-warning">Já {others.length === 1 ? 'existe uma conta' : `existem ${others.length} contas`} de folha neste mês: {others.slice(0, 2).map((row: any) => `${row.descricao}, ${brl(row.valor_centavos)}`).join('; ')}{others.length > 2 ? ' e outras' : ''}. Gerar cria mais uma.</p>}
+      </div>
+      <Button disabled={generating} onClick={() => void generatePayroll()}>{generating ? 'Gravando…' : missing ? 'Gerar folha' : 'Atualizar folha'}</Button>
+    </div>
+  }
+
   const selectedRow = staff.find(row => String(row.funcionario_id) === employee) || null
   // No computador, a primeira pessoa já aparece aberta ao lado da lista.
   useEffect(() => {
@@ -386,6 +425,7 @@ export default function PayrollPage(){
     const next = periods.find(item => item.pending.length)?.quinzena
     const sum = (read: (row: any) => number) => staff.reduce((total, row) => total + read(row), 0)
     return <>
+      {sheetNotice()}
       {result && <div className="payroll-batch-result" role="status">
         <strong>{result.confirmed.length} {result.confirmed.length === 1 ? 'pagamento registrado' : 'pagamentos registrados'}{result.failures.length > 0 && `, ${result.failures.length} para revisar`}</strong>
         {result.confirmed.length > 0 && <details><summary>Ver pagamentos registrados</summary><ul>{result.confirmed.map(label => <li key={label}>{label}</li>)}</ul></details>}
@@ -476,7 +516,7 @@ export default function PayrollPage(){
         <div className="payroll-period-header"><div><h2>1ª Quinzena — Pagamento mensal</h2><p>Salário e benefícios fixos vinculados ao cargo.</p></div>{(payment(1)||hasPaidOnly(first))?<Status value="pago"/>:<span className="status status-warning"><Clock3 size={12}/> Pendente</span>}</div>
         <div className="payroll-period-body"><h3>Valores fixos</h3><div className="fixed-values-grid">{first.filter((row:any)=>!row.editavel).map((row:any)=><label key={row.id}><span>{row.descricao}</span><div className="locked-value">{brl(row.valor_centavos)}<small>{row.status==='pago'?'Pago':'Vinculado ao cargo'}</small></div></label>)}</div>
         <div className="variable-heading"><h3>Variáveis da competência</h3>{!payment(1)&&<Button variant="secondary" icon={<Plus size={14}/>} onClick={()=>openVariable(undefined,1)}>Adicionar</Button>}</div><VariableRows items={first}/></div>
-        <div className="payroll-total-bar"><div><span>Total bruto</span><strong className="amount-positive">{brl(firstTotals.credito)}</strong></div><div><span>Descontos</span><strong className="amount-negative">{brl(firstTotals.desconto)}</strong></div><div className="payroll-payable"><span>A pagar</span><strong>{brl(amountPending(first))}</strong></div><div className="payroll-actions">{payment(1)?<span className="paid-confirmation"><CheckCircle2 size={17}/> Pago em {payment(1).data}</span>:hasPaidOnly(first)?<span className="paid-confirmation">Créditos baixados</span>:<><span className="payroll-save-state">Lançamentos já salvos · pagamento pendente</span><Button icon={<CheckCircle2 size={16}/>} onClick={()=>confirm(1)}>Confirmar pagamento</Button></>}</div></div>
+        <div className="payroll-total-bar"><div><span>Total bruto</span><strong className="amount-positive">{brl(firstTotals.credito)}</strong></div><div><span>Descontos</span><strong className="amount-negative">{brl(firstTotals.desconto)}</strong></div><div className="payroll-payable"><span>A pagar</span><strong>{brl(amountPending(first))}</strong></div><div className="payroll-actions">{payment(1)?<span className="paid-confirmation"><CheckCircle2 size={17}/> Pago em {payment(1).data}</span>:hasPaidOnly(first)?<span className="paid-confirmation">Créditos baixados</span>:<><span className="payroll-save-state">{first.some((row:any)=>row.id<0)?'Prévia do cadastro · ainda não gravada':'Lançamentos já salvos · pagamento pendente'}</span><Button icon={<CheckCircle2 size={16}/>} onClick={()=>confirm(1)}>Confirmar pagamento</Button></>}</div></div>
       </Card>
 
       <Card className="payroll-period-card second-period">
@@ -487,7 +527,7 @@ export default function PayrollPage(){
     </>}
     {message&&<div className="success-box" style={{marginTop:14}}>{message}</div>}
     <PayrollImportModal open={importModal} onClose={()=>setImportModal(false)} competencia={competencia} empresaId={importCompanyId} obraId={obraId} onImported={()=>setVersion(value=>value+1)}/>
-    <Modal open={!!cellDetail} title="Origem do valor" onClose={()=>setCellDetail(null)} size="sm">{cellDetail&&<div className="modal-body payroll-source-detail"><div className="payroll-source-heading"><span className="payroll-source-icon"><Info size={18}/></span><div><strong>{cellDetail.title}</strong><small>{cellDetail.subtitle}</small></div><b>{brl(cellDetail.group==='descontos'?-Math.abs(cellDetail.value):cellDetail.value)}</b></div><div className="payroll-source-list">{cellDetail.sources?.length?cellDetail.sources.map((source:any,index:number)=><div className="payroll-source-row" key={(source.kind||'source')+'-'+(source.id||index)}><div><strong>{source.kind==='conta'?'Conta a pagar':'Lançamento da folha'} #{source.id||'—'}</strong><small>{source.origem?('Origem: '+source.origem):'Origem registrada no lançamento'}{source.importacao_linha_id?(' · linha importada #'+source.importacao_linha_id):''}</small></div>{source.kind==='folha_lancamento'&&source.origem==='variavel'&&<Button variant="secondary" onClick={()=>void editMatrixSource(source)}>Editar variável</Button>}</div>):<div className="notice">Nenhuma referência de origem foi encontrada para este valor.</div>}</div><div className="payroll-source-actions">{cellDetail.kind==='employee'?<Button variant="secondary" onClick={()=>{setEmployee(String(cellDetail.employeeId));setTab('funcionarios');setCellDetail(null)}}>Abrir funcionário</Button>:<Link className="button button-secondary" to={'/financeiro?' + new URLSearchParams({ tipo: 'pagar', competencia, empresa: empresaId, obra: obraId })} onClick={()=>setCellDetail(null)}>Abrir contas a pagar</Link>}</div></div>}</Modal>
+    <Modal open={!!cellDetail} title="Origem do valor" onClose={()=>setCellDetail(null)} size="sm">{cellDetail&&<div className="modal-body payroll-source-detail"><div className="payroll-source-heading"><span className="payroll-source-icon"><Info size={18}/></span><div><strong>{cellDetail.title}</strong><small>{cellDetail.subtitle}</small></div><b>{brl(cellDetail.group==='descontos'?-Math.abs(cellDetail.value):cellDetail.value)}</b></div><div className="payroll-source-list">{cellDetail.sources?.length?cellDetail.sources.map((source:any,index:number)=><div className="payroll-source-row" key={(source.kind||'source')+'-'+(source.id||index)}><div><strong>{source.id<0?'Prévia do cadastro, ainda não gravada':<>{source.kind==='conta'?'Conta a pagar':'Lançamento da folha'} #{source.id||'—'}</>}</strong><small>{source.origem?('Origem: '+source.origem):'Origem registrada no lançamento'}{source.importacao_linha_id?(' · linha importada #'+source.importacao_linha_id):''}</small></div>{source.kind==='folha_lancamento'&&source.origem==='variavel'&&<Button variant="secondary" onClick={()=>void editMatrixSource(source)}>Editar variável</Button>}</div>):<div className="notice">Nenhuma referência de origem foi encontrada para este valor.</div>}</div><div className="payroll-source-actions">{cellDetail.kind==='employee'?<Button variant="secondary" onClick={()=>{setEmployee(String(cellDetail.employeeId));setTab('funcionarios');setCellDetail(null)}}>Abrir funcionário</Button>:<Link className="button button-secondary" to={'/financeiro?' + new URLSearchParams({ tipo: 'pagar', competencia, empresa: empresaId, obra: obraId })} onClick={()=>setCellDetail(null)}>Abrir contas a pagar</Link>}</div></div>}</Modal>
     <Modal open={!!review} title={review?`Pagar ${new Set(review.rows.map(row=>row.quinzena)).size>1?'as duas quinzenas':`${review.rows[0]?.quinzena}ª quinzena`} de ${monthName(review.competencia)}`:'Pagar quinzena'} size="lg" onClose={() => { if (!confirming) setReview(null) }}>
       {review && <form onSubmit={confirmBatch}>
         <div className="modal-body">
@@ -510,6 +550,11 @@ export default function PayrollPage(){
           <Button type="submit" disabled={confirming || !chosen.length || !paymentDate || !paymentMethod || review.competencia !== competencia}>{confirming ? 'Registrando pagamentos…' : 'Registrar pagamentos'}</Button>
         </div>
       </form>}
+    </Modal>
+
+    <Modal open={recalculateOpen} title="Recalcular folha paga" size="sm" onClose={() => { if (!generating) setRecalculateOpen(false) }}>
+      <div className="modal-body"><p>A folha de {competenceLabel(competencia)} já está paga. Recalcular troca salários e benefícios de quem ainda não tem pagamento confirmado pelos valores de hoje do cadastro, e o total da conta pode mudar.</p></div>
+      <div className="form-actions"><Button variant="secondary" disabled={generating} onClick={() => setRecalculateOpen(false)}>Cancelar</Button><Button disabled={generating} onClick={() => void generatePayroll(true)}>{generating ? 'Recalculando…' : 'Recalcular'}</Button></div>
     </Modal>
 
     <Modal open={modal} title={form.id?'Editar lançamento':'Lançar adicional ou desconto'} onClose={()=>setModal(false)}><form onSubmit={submit}><div className="modal-body form-grid"><Field label="Funcionário" wide><div className="readonly-person"><UserRound size={17}/>{selectedEmployee?.nome} · CPF {selectedEmployee?.cpf||'não informado'}</div></Field><Field label="Rubrica" required><select value={form.tipo} onChange={selectType}>{variables.map(item=><option value={item.tipo} key={item.tipo}>{item.descricao}</option>)}</select></Field><Field label="Natureza"><select value={form.natureza} onChange={event=>setForm({...form,natureza:event.target.value})}><option value="credito">Crédito</option><option value="desconto">Desconto</option></select></Field><Field label="Quinzena"><select value={form.quinzena} onChange={event=>setForm({...form,quinzena:Number(event.target.value)})}><option value="1">1ª quinzena</option><option value="2">2ª quinzena</option></select></Field><Field label="Valor" required><input required value={form.valor} onChange={event=>setForm({...form,valor:event.target.value})} placeholder="0,00"/></Field><Field label="Data"><input type="date" value={form.data||today()} onChange={event=>setForm({...form,data:event.target.value})}/></Field>{formError&&<p role="alert" className="field-wide" style={{color:"#a32636",margin:0}}>{formError}</p>}</div><FormActions onCancel={()=>setModal(false)} submitLabel="Salvar lançamento"/></form></Modal>

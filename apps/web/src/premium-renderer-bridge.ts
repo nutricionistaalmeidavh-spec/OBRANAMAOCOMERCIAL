@@ -49,7 +49,7 @@ export function createPremiumRendererBridge(client:PremiumContractClient){
     contratos:{...entity('contratos_obra'),aditivos:entity('contrato_aditivos'),create:client.contractCreate.bind(client),addendum:client.contractAddendum.bind(client)},
     funcionarios:entity('funcionarios'),cargos:entity('cargos'),beneficios:entity('beneficios'),folhas:entity('folhas_pagamento'),lancamentosFolha:entity('folha_lancamentos'),pagamentosFuncionario:entity('pagamentos_funcionario'),epis:entity('epis'),funcionarioEpis:entity('funcionario_epis'),
     catalogo:{saveCompensationPolicy:client.saveCompensationPolicy.bind(client)},
-    folha:{overview:client.payrollOverview.bind(client),employee:client.payrollEmployee.bind(client),saveVariable:client.payrollSaveVariable.bind(client),removeVariable:client.payrollRemoveVariable.bind(client),confirm:client.payrollConfirm.bind(client),pending:client.payrollPending.bind(client)},
+    folha:{overview:client.payrollOverview.bind(client),employee:client.payrollEmployee.bind(client),generate:client.payrollGenerate.bind(client),saveVariable:client.payrollSaveVariable.bind(client),removeVariable:client.payrollRemoveVariable.bind(client),confirm:client.payrollConfirm.bind(client),pending:client.payrollPending.bind(client)},
     importacaoFolha:{preview:client.payrollImportPreview.bind(client),commit:client.payrollImportCommit.bind(client),history:client.payrollImportHistory.bind(client),undo:client.payrollImportUndo.bind(client)},
     ponto:{get:client.timeGet.bind(client),save:client.timeSave.bind(client),documentContext:client.timeDocumentContext.bind(client)},
     arquivos:entity('arquivos'),fontes:entity('fontes_documentais'),

@@ -1,4 +1,4 @@
-const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits } = require('./domain-core.cjs')
+const { payrollDueDate, admittedIn, assertAdmitted, admissionSalary, payrollAmount, payrollPendingRows, buildPayrollOverview, createPayrollImportEngine, classifyPayrollOverviewLaunch, paymentStatus, isActiveEmployee, settleReceiptCredits, payrollLocked, planPayrollFixed, payrollSheetStatus } = require('./domain-core.cjs')
 
 
 class PayrollService {
@@ -12,19 +12,83 @@ class PayrollService {
     })
   }
 
-  ensureSheet(employeeId, competencia) {
+  activeEmployee(employeeId) {
     const employee = this.db.get('funcionarios', Number(employeeId))
     if (!isActiveEmployee(employee)) throw new Error('Funcionário ativo não encontrado.')
-    const cargo = employee.cargo_id ? this.db.get('cargos', employee.cargo_id) : null
-    let sheet = this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(employee.empresa_id || null, competencia)
+    return employee
+  }
+
+  companyEmployees(companyId) {
+    return this.db.db.prepare("SELECT * FROM funcionarios WHERE empresa_id IS ? AND deleted_at IS NULL AND LOWER(TRIM(COALESCE(status,'')))='ativo' ORDER BY id").all(companyId)
+  }
+
+  cargoOf(employee) { return employee.cargo_id ? this.db.get('cargos', employee.cargo_id) : null }
+
+  /** Folha, conta e catálogo de uma empresa no mês, só leitura. `locked`: a conta já tem pagamento. */
+  sheetContext(companyId, competencia) {
+    const sheet = this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(companyId, competencia) || null
+    const account = this.liveAccount(sheet)
+    const paid = account ? this.accountPaid(account.id) : 0
+    const direct = account ? this.accountPaid(account.id, " AND COALESCE(observacoes,'') NOT LIKE 'RH pagamento funcionário #%' AND COALESCE(observacoes,'') NOT LIKE 'RH crédito de benefício #%'") : 0
+    const catalog = new Map(this.db.db.prepare("SELECT id,nome,tipo FROM beneficios WHERE ativo=1").all().map(item=>[Number(item.id),item]))
+    return { companyId, competencia, sheet, account, paid, direct, catalog, locked: payrollLocked(account, paid, direct) }
+  }
+
+  liveAccount(sheet) {
+    if (!sheet) return null
+    const linked = sheet.conta_id ? this.db.get('contas', sheet.conta_id) : null
+    if (linked && !linked.deleted_at) return linked
+    return this.db.db.prepare("SELECT * FROM contas WHERE empresa_id=? AND origem_tipo='folha_pagamento' AND origem_id=? AND deleted_at IS NULL LIMIT 1").get(sheet.empresa_id, sheet.id) || null
+  }
+
+  accountPaid(accountId, only = '') {
+    return Number(this.db.db.prepare(`SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos_conta WHERE conta_id=?${only}`).get(accountId)?.total || 0)
+  }
+
+  /** O que falta gravar para a pessoa ficar com o cadastro atual. Quem já recebeu e folha já paga não mudam. */
+  planEmployee(context, employee, recalculate = false) {
+    const { sheet, competencia, catalog } = context
+    const launches = sheet ? this.db.db.prepare('SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? ORDER BY quinzena,editavel,tipo,id').all(sheet.id, employee.id) : []
+    const paid = Number(this.db.db.prepare("SELECT COUNT(*) total FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND status='pago'").get(employee.id, competencia)?.total || 0)
+    const locked = paid > 0 || (context.locked && !recalculate)
+    const admitted = admittedIn(employee, competencia)
+    const fixed = locked || !admitted ? [] : this.fixedItems(employee, this.cargoOf(employee), competencia)
+    return planPayrollFixed({ launches, fixed, admitted, catalog, locked })
+  }
+
+  applyPlan(sheet, employee, plan) {
+    for (const id of plan.remove) this.db.db.prepare('DELETE FROM folha_lancamentos WHERE id=?').run(id)
+    const update = this.db.db.prepare("UPDATE folha_lancamentos SET descricao=?,natureza=?,quinzena=?,valor_centavos=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendente' AND importacao_linha_id IS NULL")
+    for (const item of plan.update) update.run(item.descricao, item.natureza, item.quinzena, item.valor_centavos, item.id)
+    const insert = this.db.db.prepare("INSERT INTO folha_lancamentos(folha_id,funcionario_id,tipo,descricao,natureza,quinzena,valor_centavos,origem,editavel,status,updated_at) VALUES (?,?,?,?,?,?,?,'cargo',0,'pendente',CURRENT_TIMESTAMP)")
+    for (const item of plan.insert) insert.run(sheet.id, employee.id, item.tipo, item.descricao, item.natureza, item.quinzena, item.valor_centavos)
+  }
+
+  /**
+   * Cria ou atualiza a folha do mês e a conta a pagar. Grava: só para quem pediu (gerar, lançar, pagar, importar).
+   * Consulta usa getEmployee, overview e pending, que não passam por aqui. Folha já paga só é recalculada com `recalculate`.
+   */
+  ensureSheet(employeeId, competencia, { recalculate = false, recreateAccount = false } = {}) {
+    const employee = this.activeEmployee(employeeId)
+    const cargo = this.cargoOf(employee)
+    const context = this.sheetContext(employee.empresa_id || null, competencia)
+    let sheet = context.sheet
     if (!sheet) sheet = this.db.save('folhas_pagamento', { empresa_id: employee.empresa_id || null, competencia, status: 'aberta' })
-    const companyEmployees = this.db.db.prepare("SELECT * FROM funcionarios WHERE empresa_id IS ? AND deleted_at IS NULL AND LOWER(TRIM(COALESCE(status,'')))='ativo' ORDER BY id").all(employee.empresa_id || null)
-    for (const person of companyEmployees) {
-      const paid = this.db.db.prepare("SELECT COUNT(*) total FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND status='pago'").get(person.id, competencia).total
-      if (!paid) this.syncFixed(sheet, person, person.cargo_id ? this.db.get('cargos', person.cargo_id) : null)
-    }
-    sheet = this.syncPayrollAccount(sheet)
+    if (!context.locked || recalculate) {
+      for (const person of this.companyEmployees(employee.empresa_id || null)) this.applyPlan(sheet, person, this.planEmployee(context, person, recalculate))
+      sheet = this.syncPayrollAccount(sheet, { recreateAccount })
+    } else sheet = this.keepPaidAccount(sheet, context.account)
     return { employee, cargo, sheet }
+  }
+
+  /** Conta já paga fica como está; só confere o vínculo com a folha. */
+  keepPaidAccount(sheet, account) {
+    return Number(sheet.conta_id || 0) === Number(account.id) ? sheet : this.linkAccount(sheet, account.id)
+  }
+
+  linkAccount(sheet, accountId) {
+    this.db.db.prepare('UPDATE folhas_pagamento SET conta_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(accountId, sheet.id)
+    return this.db.get('folhas_pagamento', sheet.id)
   }
 
   payrollAccountAmount(sheetId) {
@@ -32,16 +96,17 @@ class PayrollService {
     return payrollAmount(rows)
   }
 
-  syncPayrollAccount(sheet) {
+  /** A conta excluída por alguém só volta quando a pessoa manda gerar a folha (`recreateAccount`). */
+  syncPayrollAccount(sheet, { recreateAccount = false } = {}) {
     const companyId = Number(sheet?.empresa_id || 0)
     if (!companyId) return sheet
     const amount = this.payrollAccountAmount(sheet.id)
     if (amount <= 0) return sheet
     let category = this.db.db.prepare("SELECT * FROM categorias_financeiras WHERE lower(nome)=lower('Folha de pagamento') LIMIT 1").get()
     if (!category) category = this.db.save('categorias_financeiras', { nome:'Folha de pagamento', natureza:'despesa', grupo_dre:'pessoal', ativa:1 })
-    let account = sheet.conta_id ? this.db.get('contas', sheet.conta_id) : null
-    if (!account) account = this.db.db.prepare("SELECT * FROM contas WHERE empresa_id=? AND origem_tipo='folha_pagamento' AND origem_id=? AND deleted_at IS NULL LIMIT 1").get(companyId, sheet.id)
-    const paid = account ? Number(this.db.db.prepare('SELECT COALESCE(SUM(valor_centavos),0) total FROM pagamentos_conta WHERE conta_id=?').get(account.id).total || 0) : 0
+    let account = this.liveAccount(sheet)
+    if (!account && sheet.conta_id && !recreateAccount) account = this.db.get('contas', sheet.conta_id)
+    const paid = account ? this.accountPaid(account.id) : 0
     const data = {
       tipo:'pagar',
       empresa_id:companyId,
@@ -57,9 +122,7 @@ class PayrollService {
       origem_id:sheet.id
     }
     account = this.db.save('contas', account ? { ...data, id:account.id } : data)
-    if (Number(sheet.conta_id || 0) !== Number(account.id)) {
-      this.db.db.prepare('UPDATE folhas_pagamento SET conta_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(account.id, sheet.id)
-    }
+    if (Number(sheet.conta_id || 0) !== Number(account.id)) return this.linkAccount(sheet, account.id)
     return this.db.get('folhas_pagamento', sheet.id)
   }
 
@@ -78,50 +141,89 @@ class PayrollService {
     this.db.db.prepare('UPDATE contas SET status=?,data_efetiva=?,updated_at=CURRENT_TIMESTAMP WHERE id=?').run(status, payment.data, account.id)
   }
 
-  syncFixed(sheet, employee, cargo) {
-    // Antes da admissão não há salário nem benefício; se a data foi corrigida, sai o que ainda estava pendente.
-    if (!admittedIn(employee, sheet.competencia)) {
-      this.db.db.prepare("DELETE FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND origem='cargo' AND status='pendente' AND importacao_linha_id IS NULL").run(sheet.id, employee.id)
-      return
-    }
+  /** Salário e benefícios da pessoa no mês, conforme o cadastro. Só leitura. */
+  fixedItems(employee, cargo, competencia) {
     const fixed = []
     const salary = employee.salario_centavos || cargo?.salario_base_centavos || 0
-    if (salary) fixed.push({ tipo: 'salario', ...admissionSalary(employee, sheet.competencia, salary), natureza: 'credito', quinzena: 1 })
+    if (salary) fixed.push({ tipo: 'salario', ...admissionSalary(employee, competencia, salary), natureza: 'credito', quinzena: 1 })
     const benefitMap = new Map()
     if (cargo) {
       const benefits = this.db.db.prepare(`SELECT cb.*,b.nome,b.tipo FROM cargo_beneficios cb JOIN beneficios b ON b.id=cb.beneficio_id WHERE cb.cargo_id=? AND cb.ativo=1 AND b.ativo=1`).all(cargo.id)
       for (const benefit of benefits) benefitMap.set(benefit.beneficio_id,{ tipo: `beneficio_${benefit.beneficio_id}`, descricao: benefit.nome, valor: benefit.valor_centavos, natureza: benefit.natureza, quinzena: benefit.quinzena })
     }
-    const overrides = this.db.db.prepare(`SELECT fb.*,b.nome,b.tipo FROM funcionario_beneficios fb JOIN beneficios b ON b.id=fb.beneficio_id WHERE fb.funcionario_id=? AND b.ativo=1 AND (fb.inicio IS NULL OR substr(fb.inicio,1,7)<=?) AND (fb.fim IS NULL OR substr(fb.fim,1,7)>=?) ORDER BY fb.beneficio_id,fb.inicio DESC`).all(employee.id,sheet.competencia,sheet.competencia)
+    const overrides = this.db.db.prepare(`SELECT fb.*,b.nome,b.tipo FROM funcionario_beneficios fb JOIN beneficios b ON b.id=fb.beneficio_id WHERE fb.funcionario_id=? AND b.ativo=1 AND (fb.inicio IS NULL OR substr(fb.inicio,1,7)<=?) AND (fb.fim IS NULL OR substr(fb.fim,1,7)>=?) ORDER BY fb.beneficio_id,fb.inicio DESC`).all(employee.id,competencia,competencia)
     for (const benefit of overrides) if (!benefitMap.has('employee-'+benefit.beneficio_id)) {
       benefitMap.set('employee-'+benefit.beneficio_id,{ tipo: `beneficio_${benefit.beneficio_id}`, descricao: benefit.nome, valor: benefit.valor_centavos, natureza: 'credito', quinzena: 1 })
       benefitMap.delete(benefit.beneficio_id)
     }
     for (const benefit of benefitMap.values()) fixed.push(benefit)
-    const benefitCatalog = new Map(this.db.db.prepare("SELECT id,nome,tipo FROM beneficios WHERE ativo=1").all().map(item=>[Number(item.id),item]))
-    const importedKeys = new Set(this.db.db.prepare("SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND origem='importacao'").all(sheet.id,employee.id).map(item=>classifyPayrollOverviewLaunch(item,benefitCatalog)))
-    const find = this.db.db.prepare("SELECT id FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND tipo=? AND origem='cargo'")
-    const insert = this.db.db.prepare("INSERT INTO folha_lancamentos(folha_id,funcionario_id,tipo,descricao,natureza,quinzena,valor_centavos,origem,editavel,status,updated_at) VALUES (?,?,?,?,?,?,?,?,0,'pendente',CURRENT_TIMESTAMP)")
-    const update = this.db.db.prepare("UPDATE folha_lancamentos SET descricao=?,natureza=?,quinzena=?,valor_centavos=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pendente' AND importacao_linha_id IS NULL")
-    for (const item of fixed) {
-      const key = classifyPayrollOverviewLaunch(item,benefitCatalog)
-      if (importedKeys.has(key)) continue
-      const current = find.get(sheet.id, employee.id, item.tipo)
-      if (current) update.run(item.descricao, item.natureza, item.quinzena, item.valor, current.id)
-      else insert.run(sheet.id, employee.id, item.tipo, item.descricao, item.natureza, item.quinzena, item.valor, 'cargo')
+    return fixed
+  }
+
+  /** Folha da pessoa com o cadastro atual. Só leitura: o que ainda não foi gravado vem com id negativo. */
+  getEmployee(payload, context) {
+    const employee = this.activeEmployee(payload.funcionario_id)
+    context ||= this.sheetContext(employee.empresa_id || null, payload.competencia)
+    const { launches } = this.planEmployee(context, employee)
+    const payments = this.db.db.prepare('SELECT * FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? ORDER BY quinzena').all(employee.id, payload.competencia)
+    return { employee, cargo: this.cargoOf(employee), sheet: context.sheet, launches, payments }
+  }
+
+  /** Uma leitura de folha e conta por empresa, para não repetir a consulta a cada pessoa da lista. */
+  contextReader(competencia) {
+    const contexts = new Map()
+    return companyId => {
+      const key = companyId || null
+      if (!contexts.has(key)) contexts.set(key, this.sheetContext(key, competencia))
+      return contexts.get(key)
     }
   }
 
-  getEmployee(payload) {
-    const { employee, cargo, sheet } = this.ensureSheet(payload.funcionario_id, payload.competencia)
-    const launches = this.db.db.prepare('SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? ORDER BY quinzena,editavel,tipo,id').all(sheet.id, employee.id)
-    const payments = this.db.db.prepare('SELECT * FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? ORDER BY quinzena').all(employee.id, payload.competencia)
-    return { employee, cargo, sheet, launches, payments }
+  /** Compara a folha do mês com o contas a pagar de cada empresa. Só leitura. */
+  sheetStatus(companyIds, competencia, contextOf = this.contextReader(competencia)) {
+    return payrollSheetStatus(companyIds.map(companyId => {
+      const context = contextOf(companyId)
+      const plans = new Map(this.companyEmployees(companyId).map(person => [Number(person.id), this.planEmployee(context, person)]))
+      const stored = context.sheet ? this.db.db.prepare('SELECT * FROM folha_lancamentos WHERE folha_id=?').all(context.sheet.id) : []
+      const rows = [...stored.filter(row => !plans.has(Number(row.funcionario_id))), ...[...plans.values()].flatMap(plan => plan.launches)]
+      const others = companyId ? this.db.db.prepare(`
+        SELECT c.id,c.descricao,c.valor_centavos,c.status FROM contas c JOIN categorias_financeiras cf ON cf.id=c.categoria_id
+        WHERE c.empresa_id=? AND c.tipo='pagar' AND c.competencia=? AND c.deleted_at IS NULL AND c.status<>'cancelado'
+          AND lower(cf.nome)=lower('Folha de pagamento') AND COALESCE(c.origem_tipo,'')<>'folha_pagamento'
+        ORDER BY c.valor_centavos DESC,c.id
+      `).all(companyId, competencia) : []
+      return {
+        amount: payrollAmount(rows.filter(row => [1, 2].includes(Number(row.quinzena)))),
+        changed: [...plans.values()].some(plan => plan.remove.length || plan.update.length || plan.insert.length),
+        account: context.account, paid: context.paid, direct: context.direct, semEmpresa: !companyId, others
+      }
+    }))
+  }
+
+  /** Gera ou atualiza a folha do mês a pedido. Folha já paga só muda com `recalcular`. */
+  generate(payload = {}) {
+    const competencia = String(payload.competencia || '')
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia)) throw new Error('Competência inválida para gerar a folha.')
+    const empresaId = Number(payload.empresa_id) || null
+    const recalculate = payload.recalcular === true
+    const first = new Map()
+    for (const person of this.db.db.prepare("SELECT * FROM funcionarios WHERE deleted_at IS NULL AND LOWER(TRIM(COALESCE(status,'')))='ativo' ORDER BY id").all()) {
+      if ((empresaId && Number(person.empresa_id) !== empresaId) || !admittedIn(person, competencia)) continue
+      if (!first.has(person.empresa_id || null)) first.set(person.empresa_id || null, person)
+    }
+    if (!first.size) throw new Error('Nenhum funcionário ativo nesta competência para gerar a folha.')
+    this.db.db.transaction(() => {
+      for (const person of first.values()) {
+        const paid = this.sheetContext(person.empresa_id || null, competencia).locked
+        if (!paid || recalculate) this.ensureSheet(person.id, competencia, { recalculate, recreateAccount: true })
+      }
+    }).immediate()
+    return { folha: this.sheetStatus([...first.keys()], competencia) }
   }
 
   saveVariable(payload) {
+    assertAdmitted(this.activeEmployee(payload.funcionario_id), payload.competencia)
     const { employee, sheet } = this.ensureSheet(payload.funcionario_id, payload.competencia)
-    assertAdmitted(employee, payload.competencia)
     const data = {
       id: payload.id,
       folha_id: sheet.id,
@@ -162,7 +264,8 @@ class PayrollService {
       const employee = this.db.get('funcionarios', Number(payload.funcionario_id))
       const company = employee?.empresa_id ? this.db.get('empresas', employee.empresa_id) : null
       const current = employee && this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(employee.empresa_id || null, payload.competencia)
-      const sheet = current && this.syncPayrollAccount(current)
+      const context = current && this.sheetContext(current.empresa_id, current.competencia)
+      const sheet = current && (context.locked ? this.keepPaidAccount(current, context.account) : this.syncPayrollAccount(current))
       return settleReceiptCredits({
         db: this.db.db, employee, sheet, company, payload,
         recordPayment: payment => {
@@ -174,9 +277,9 @@ class PayrollService {
   }
 
   confirm(payload) {
-    const { employee, sheet } = this.ensureSheet(payload.funcionario_id, payload.competencia)
     const quinzena = Number(payload.quinzena)
     return this.db.db.transaction(() => {
+      const { employee, sheet } = this.ensureSheet(payload.funcionario_id, payload.competencia)
       const existing = this.db.db.prepare("SELECT id FROM pagamentos_funcionario WHERE funcionario_id=? AND competencia=? AND quinzena=? AND status='pago'").get(employee.id, payload.competencia, quinzena)
       if (existing) throw new Error('Esta quinzena já foi confirmada.')
       const rows = this.db.db.prepare("SELECT * FROM folha_lancamentos WHERE folha_id=? AND funcionario_id=? AND quinzena=? AND status='pendente'").all(sheet.id, employee.id, quinzena)
@@ -203,8 +306,9 @@ class PayrollService {
     if (obraId) { employeeWhere.push('obra_atual_id=?'); employeeParams.push(obraId) }
     const employees = this.db.db.prepare(`SELECT * FROM funcionarios WHERE ${employeeWhere.join(' AND ')} ORDER BY nome COLLATE NOCASE`).all(...employeeParams)
     const benefits = this.db.db.prepare('SELECT * FROM beneficios WHERE ativo=1 ORDER BY nome COLLATE NOCASE').all()
+    const contextOf = this.contextReader(competencia)
     const employeeEntries = employees.map(employee => {
-      const data = this.getEmployee({ funcionario_id: employee.id, competencia })
+      const data = this.getEmployee({ funcionario_id: employee.id, competencia }, contextOf(employee.empresa_id))
       return { employee: data.employee, cargo: data.cargo, launches: data.launches, payments: data.payments }
     }).filter(entry => entry.launches.length || admittedIn(entry.employee, competencia))
 
@@ -220,26 +324,40 @@ class PayrollService {
       ORDER BY c.vencimento, c.descricao COLLATE NOCASE, c.id
     `).all(...accountParams)
 
-    return buildPayrollOverview({
+    const folha = this.sheetStatus([...new Set(employeeEntries.map(entry => entry.employee.empresa_id || null))], competencia, contextOf)
+    return { ...buildPayrollOverview({
       competencia,
       empresa_id: empresaId,
       obra_id: obraId,
       employeeEntries,
       accounts,
       benefits
-    })
+    }), folha }
   }
 
   importPreview(payload) { return this.importEngine.preview(payload) }
-  importCommit(payload) { const result=this.importEngine.commit(payload);const sheet=this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(payload.empresa_id||null,payload.competencia);if(sheet)this.syncPayrollAccount(sheet);return result }
+  importCommit(payload) {
+    const result = this.importEngine.commit(payload)
+    const sheet = this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(result.empresa_id, result.competencia)
+    if (sheet) this.syncPayrollAccount(sheet)
+    return result
+  }
   importHistory(limit) { return this.importEngine.history(limit) }
-  importUndo(importacaoId) { const result=this.importEngine.undo(importacaoId);const sheets=this.db.db.prepare('SELECT * FROM folhas_pagamento').all();for(const sheet of sheets)this.syncPayrollAccount(sheet);return result }
+  importUndo(importacaoId) {
+    const result = this.importEngine.undo(importacaoId)
+    // Só o mês da importação desfeita: as outras folhas não mudaram.
+    let scope = {}
+    try { scope = JSON.parse(this.db.db.prepare('SELECT resumo FROM importacoes WHERE id=?').get(Number(importacaoId))?.resumo || '{}') } catch {}
+    const sheet = this.db.db.prepare('SELECT * FROM folhas_pagamento WHERE empresa_id IS ? AND competencia=?').get(Number(scope.empresa_id) || null, String(scope.competencia || ''))
+    if (sheet) this.syncPayrollAccount(sheet)
+    return result
+  }
 
   pending(competencia) {
     const employees = this.db.db.prepare("SELECT * FROM funcionarios WHERE deleted_at IS NULL AND LOWER(TRIM(COALESCE(status,'')))='ativo' ORDER BY nome COLLATE NOCASE").all()
-    const result = []
+    const result = [], contextOf = this.contextReader(competencia)
     for (const employee of employees) {
-      const data = this.getEmployee({ funcionario_id: employee.id, competencia })
+      const data = this.getEmployee({ funcionario_id: employee.id, competencia }, contextOf(employee.empresa_id))
       if (!data.launches.length && !admittedIn(employee, competencia)) continue
       result.push(...payrollPendingRows({ employee, cargo: data.cargo, competencia, launches: data.launches, payments: data.payments }))
     }

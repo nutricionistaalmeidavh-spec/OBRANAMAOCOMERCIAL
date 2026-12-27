@@ -77,6 +77,7 @@ test('document-context retorna somente contexto RH central necessário à geraç
     const scope = { funcionario_id: f.employee.id, competencia: '2026-10' }
     assert.deepEqual(f.time.documentContext(scope).benefits, [])
     const payroll = new PayrollService({ repository: f.repository })
+    payroll.generate({ competencia: scope.competencia })
     const { launches } = payroll.getEmployee(scope)
     const benefit = launches.find(row => row.tipo === 'beneficio_' + f.benefit.id)
     f.repository.connection().prepare('UPDATE folha_lancamentos SET valor_centavos=? WHERE id=?').run(31000, benefit.id)
