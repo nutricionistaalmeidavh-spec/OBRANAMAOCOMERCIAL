@@ -116,11 +116,13 @@ function showPortalLoading(){
 function toast(text:string){const e=document.getElementById('mhToast');if(!e)return;e.textContent=text;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),4500)}
 function card(key:string,title:string,text:string,href:string,_icon:string,role?:string){const names:Record<string,string>={gestao:'file-text',obra:'hard-hat',acessos:'shield-check',ativar:'plus',cobranca:'file-text'};return `<a class="cp-module" data-resource="${esc(key)}" href="${esc(href)}" aria-label="${esc(title)}${role?` — ${esc(role)}`:''}" title="${esc(text)}">${icon(names[key]||'file-text')}<span>${esc(title)}</span>${icon('chevron-right')}</a>`}
 
-export function shouldRouteCorporateToPlans(b:Pick<Bootstrap,'needsClaim'|'isOwner'|'platformRole'|'platformAccess'>){
+export function semLicenca(b:Pick<Bootstrap,'needsClaim'|'isOwner'|'platformRole'|'platformAccess'>){
   const status=b.platformAccess?.status;
   return !!b.needsClaim&&!b.isOwner&&b.platformRole!=='superadmin'&&status!=='pending'&&status!=='blocked';
 }
 
+// Sem planos mensais: a licença é comprada na página do Obra na Mão.
+const SEM_LICENCA='<article class="mh-empty"><h3>Sua conta ainda não tem licença</h3><p>Se você já comprou, ative com o código da licença. Se trabalha em uma empresa cliente, peça o acesso ao administrador.</p><a class="mh-primary" href="./obra.html#obra">Ativar com código</a><p><a href="/sistemas/obra-na-mao/">Conhecer e comprar o Obra na Mão</a></p></article>';
 function publicHome(){
   setBody(`<main class="cp-login">
     <a class="cp-back" href="./">${icon('arrow-left')}<span>Página principal</span></a>
@@ -247,13 +249,12 @@ async function renderCorporatePortal(verifiedUser?:Awaited<ReturnType<typeof aut
       portalShell(user.name||user.email||'Usuário','Credencial provisória pendente','<article class="mh-empty"><h3>Ativar credencial</h3><p>Informe o código provisório fornecido pelo administrador.</p><input id="platformCode" maxlength="12" placeholder="CÓDIGO"><button id="claimPlatform" class="mh-primary">Ativar acesso</button></article>');
       document.getElementById('claimPlatform')?.addEventListener('click',async()=>{try{const code=(document.getElementById('platformCode') as HTMLInputElement).value.trim().toUpperCase();await api.post('/api/platform/claim',{code});await renderCorporatePortal()}catch(e){toast(apiErr(e))}});return
     }
-    if(shouldRouteCorporateToPlans(b)){location.hash='#planos';await import('./billing').then(module=>module.mountBillingRoute());return}
+    if(semLicenca(b)){portalShell(user.name||user.email||'Usuário','Conta sem licença',SEM_LICENCA,b);return}
     const systems=pa?.systems,field=b.isOwner||b.platformRole==='superadmin'||b.access?.channels?.includes('mobile')!==false;let cards='';
     if(field&&systems?.gestao?.enabled&&b.role==='admin'&&!b.needsClaim&&b.access?.modules?.some(module=>['rh','dre','contracts','procurement','measurements','documents'].includes(module)))cards+=card('gestao','Gestão','RH, documentos, contratos, compras, medições e visão administrativa.','./gestao.html#gestao','▥',systems.gestao.role);
     if(field&&systems?.obra360?.enabled&&!b.needsClaim)cards+=card('obra','Obra360','Dias, etapas, equipe, tarefas, RDO e rotina de campo.','./obra.html#obra','⌂',systems.obra360.role);
     if(b.platformRole==='superadmin'||b.isOwner)cards+=card('acessos','Central Artisys','Empresas clientes, licenças e ativações independentes.','./sistema.html#owner','◇','superadmin');
     if(b.needsClaim)cards+=card('ativar','Ativar operação','Conclua a configuração da empresa e da primeira obra.','./obra.html#obra','+');
-    if(b.role==='admin'||b.platformRole==='superadmin'||b.isOwner)cards+=card('cobranca','Plano e cobrança','Consulte sua assinatura, pagamentos ou conheça outros planos.','./sistema.html#plano-cobranca','▤');
     if(!cards)cards='<article class="mh-empty"><h3>Nenhum sistema liberado</h3><p>Seu login está válido, mas ainda não há módulos liberados para este perfil.</p></article>';
     portalShell(user.name||user.email||'Usuário',`${b.platformRole==='superadmin'?'Superadmin · ':''}${b.company?.name||'Empresa'}`,cards,b,'corporate');if(Number(b.projectCount||0)>1)void hydrateProjectSwitch();
     if(b.role==='admin'&&b.project?.id){if(webHomeHint()===b.project.id)unifyPortalHome(b.project.id,true);const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected){module.mountPremiumPilot(host,projectId,ready=>unifyPortalHome(projectId,ready));disposePremiumPilot=module.unmountPremiumPilot}}).catch(()=>{})}

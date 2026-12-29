@@ -48,6 +48,12 @@ describe('billing/licensing stages 2-6 integration contract',()=>{
     expect(service).not.toContain('Checkout criado com estado incerto')
   })
 
+  it('mantém os planos mensais fora de venda no servidor',()=>{
+    const routes=backend('billing-routes.ts')
+    expect(routes).toContain('const PLANOS_A_VENDA:boolean=false')
+    expect(routes.indexOf('if(!PLANOS_A_VENDA)return error(')).toBeLessThan(routes.indexOf('checkoutForUser(c.env'))
+  })
+
   it('persists provider events before business processing and validates payment binding',()=>{
     const service=backend('billing-service.ts'),webhook=backend('asaas-webhook.ts')
     expect(service.indexOf('INSERT OR IGNORE INTO billing_provider_events')).toBeLessThan(service.indexOf("if(next==='paid')"))
