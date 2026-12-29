@@ -53,7 +53,6 @@ const { ContractsService } = require('./services/contracts-service.cjs')
 const { ContractsSourceService } = require('./services/contracts-source-service.cjs')
 const { ProductService } = require('./services/product-service.cjs')
 const { DemoDataService } = require('./services/demo-data-service.cjs')
-const { UiPreferencesService } = require('./services/ui-preferences-service.cjs')
 const { OnlineService } = require('./services/online-service.cjs')
 const { CanonicalStorageOnboardingService } = require('./services/canonical-storage-onboarding-service.cjs')
 const { SyncCoordinator } = require('./services/sync-coordinator.cjs')
@@ -141,7 +140,6 @@ function createServices() {
   const procurement = new ProcurementSourceService({ local: localProcurement, lanClient: dataAccess.remote, moduleStorage, notes: createReceivedNotesService(db.db, { audit: (...entry) => db.audit(...entry) }) })
   const localContracts = new ContractsService({ db, product })
   const contracts = new ContractsSourceService({ local: localContracts, lanClient: dataAccess.remote, moduleStorage, dataAccess, product })
-  const uiPreferences = new UiPreferencesService({ db })
   const online = new OnlineService({ dataDir: paths.dataDir, shell, safeStorage, expectedEmail: () => accounts.current()?.email, sharedInstallationIdPath: accounts.isolated ? path.join(app.getPath('appData'), 'obra-na-mao-comercial', 'installation-id') : null })
   const sync = new SyncCoordinator({
     database: db,
@@ -186,7 +184,7 @@ function createServices() {
     operationalSheet: new OperationalSheetService({ db, moduleStorage, dialog }),
     operationalSheetP1: new OperationalSheetP1Service({db,moduleStorage,timeService:localTime}),
     works: new WorksService({ db, dataAccess, moduleStorage }), planning, field, finance, bankFinance, measurements,
-    product, uiPreferences, procurement, contracts, demo: new DemoDataService({ db, product }), online, sync
+    product, procurement, contracts, demo: new DemoDataService({ db, product }), online, sync
   }
 }
 
@@ -314,10 +312,8 @@ async function connectStorageAddress(address, operationalMode = 'lan-client') {
 }
 
 function registerIpc() {
-  ipcMain.handle('app:bootstrap', envelope(() => ({ dataPath: services.paths.dataDir, documentsPath: services.documentRoot.getRoot(), databasePath: services.db.dbPath, firstRun: services.db.list('empresas').length === 0, version: app.getVersion(), product: services.product.getEdition(), layout: services.uiPreferences.getLayout() })))
+  ipcMain.handle('app:bootstrap', envelope(() => ({ dataPath: services.paths.dataDir, documentsPath: services.documentRoot.getRoot(), databasePath: services.db.dbPath, firstRun: services.db.list('empresas').length === 0, version: app.getVersion(), product: services.product.getEdition() })))
   ipcMain.handle('app:retry-database', envelope(() => withSyncStopped(() => { services.db.close(); services.db.open(); return true })))
-  ipcMain.handle('app:get-layout', envelope(() => services.uiPreferences.getLayout()))
-  ipcMain.handle('app:set-layout', envelope(({ layout }) => services.uiPreferences.setLayout(layout)))
   ipcMain.handle('storage:state', envelope(() => services.storage.state()))
   ipcMain.handle('storage:configure', envelope((payload) => configureStorage(payload)))
   ipcMain.handle('storage:test-connection', envelope(() => services.storage.testConnection()))

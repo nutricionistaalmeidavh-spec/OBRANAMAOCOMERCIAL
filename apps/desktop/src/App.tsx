@@ -3,8 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ReactNode, useEffect, useState } from 'react'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { useAsync } from './hooks/useAsync'
-import { CommandCenterShell, DashboardPage as CommandCenterDashboardPage, DrePage as CommandCenterDrePage, FinancePage as CommandCenterFinancePage } from './modules/command-center'
-import { ClassicAppShell, ClassicDashboardPage, ClassicDrePage, ClassicFinancePage } from './modules/classic-ui'
+import { CommandCenterShell, DashboardPage, DrePage, FinancePage } from './modules/command-center'
 import AiAssistantPage from './pages/AiAssistantPage'
 import PayrollPage from './pages/PayrollPage'
 import WorksPage from './pages/WorksPage'
@@ -38,49 +37,34 @@ import { LEGACY_ROUTE_ALIASES, ROUTES } from './routes/registry'
 
 export default function App() {
   const connection = useAsync(() => window.fluxoDre.online.state(), [])
-  const layoutPreference = useAsync(() => window.fluxoDre.app.getLayout(), [])
   const [commandCenterStylesReady, setCommandCenterStylesReady] = useState(false)
   const [revisionConflict, setRevisionConflict] = useState<RevisionConflictDetails | null>(null)
 
   useEffect(() => {
     let active = true
-    if (layoutPreference.data === 'classic') {
-      setCommandCenterStylesReady(true)
-      return () => { active = false }
-    }
-    if (layoutPreference.data === 'command-center') {
-      setCommandCenterStylesReady(false)
-      void Promise.all([
-        import('./modules/command-center/command-center.css'),
-        import('./modules/command-center/artisys-desktop.css'),
-        import('./modules/command-center/artisys-rh.css'),
-        import('./modules/command-center/artisys-operations.css'),
-        import('./modules/command-center/artisys-utilities.css'),
-        import('./modules/command-center/artisys-acabamento.css'),
-      ]).finally(() => {
-        if (active) setCommandCenterStylesReady(true)
-      })
-    }
+    void Promise.all([
+      import('./modules/command-center/command-center.css'),
+      import('./modules/command-center/artisys-desktop.css'),
+      import('./modules/command-center/artisys-rh.css'),
+      import('./modules/command-center/artisys-operations.css'),
+      import('./modules/command-center/artisys-utilities.css'),
+      import('./modules/command-center/artisys-acabamento.css'),
+    ]).finally(() => {
+      if (active) setCommandCenterStylesReady(true)
+    })
     return () => { active = false }
-  }, [layoutPreference.data])
+  }, [])
 
   useEffect(() => window.fluxoDre.conflicts.onRevisionConflict(setRevisionConflict), [])
 
-  if (layoutPreference.error) return <div className="app-loading">Não foi possível carregar a preferência de layout.</div>
-  if (layoutPreference.loading || !layoutPreference.data || !commandCenterStylesReady) return <div className="app-loading">Carregando interface...</div>
+  if (!commandCenterStylesReady) return <div className="app-loading">Carregando interface...</div>
 
   if (connection.loading) return <div className="app-loading">Carregando acesso...</div>
   if (connection.error) return <div className="app-loading">Não foi possível carregar o acesso. Reinicie o aplicativo.</div>
   if (!connection.data?.linked) return <DesktopLogin storageRequired={connection.data?.storageRequired || null} onLinked={() => { void connection.reload() }}/>
 
-  const isClassic = layoutPreference.data === 'classic'
-  const Shell = isClassic ? ClassicAppShell : CommandCenterShell
-  const DashboardPage = isClassic ? ClassicDashboardPage : CommandCenterDashboardPage
-  const DrePage = isClassic ? ClassicDrePage : CommandCenterDrePage
-  const FinancePage = isClassic ? ClassicFinancePage : CommandCenterFinancePage
-
   return <>
-    <ErrorBoundary><WorkContextProvider><Shell><DocumentRootRecoveryNotice/><RouteBoundary><Routes>
+    <ErrorBoundary><WorkContextProvider><CommandCenterShell><DocumentRootRecoveryNotice/><RouteBoundary><Routes>
       <Route path={ROUTES.dashboard} element={<DashboardPage/>}/>
       <Route path={ROUTES.ai} element={<AiAssistantPage/>}/>
       <Route path={ROUTES.dre} element={<DrePage/>}/>
@@ -109,11 +93,11 @@ export default function App() {
       <Route path={ROUTES.rhTemplates} element={<HrTemplatesPage/>}/>
       <Route path={ROUTES.documents} element={<DocumentsPage/>}/>
       <Route path={ROUTES.import} element={<ImportPage/>}/>
-      <Route path={ROUTES.settings} element={isClassic ? <SettingsPage/> : <SettingsHubPage/>}/>
+      <Route path={ROUTES.settings} element={<SettingsHubPage/>}/>
       <Route path={ROUTES.systemSettings} element={<SettingsPage/>}/>
       {LEGACY_ROUTE_ALIASES.map(alias=><Route key={alias.from} path={alias.from} element={<LegacyRouteRedirect to={alias.to}/>}/>)}
       <Route path="*" element={<Navigate to={ROUTES.dashboard} replace/>}/>
-    </Routes></RouteBoundary></Shell></WorkContextProvider></ErrorBoundary>
+    </Routes></RouteBoundary></CommandCenterShell></WorkContextProvider></ErrorBoundary>
     {revisionConflict && <RevisionConflictDialog conflict={revisionConflict} onClose={() => setRevisionConflict(null)}/>} 
   </>
 }

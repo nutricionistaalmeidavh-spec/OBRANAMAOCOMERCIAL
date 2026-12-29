@@ -42,9 +42,9 @@ describe('ArtiSys commercial desktop redesign contract',()=>{
     for(const route of ['ROUTES.rhEmployees','ROUTES.rhAdmissions','ROUTES.rhCompensation','ROUTES.rhPayroll','ROUTES.rhTime','ROUTES.rhTemplates'])expect(hub).toContain(route)
   })
 
-  it('keeps the classic layout available as a compatibility fallback',()=>{
-    const settings=read('../src/pages/SettingsPage.tsx')
-    expect(settings).toContain("changeLayout('classic')")
-    expect(settings).toContain("changeLayout('command-center')")
+  it('usa só o layout atual: o clássico está desativado e a planilha de contas veio para a tela atual',()=>{
+    for(const file of ['../src/App.tsx','../src/pages/SettingsPage.tsx','../electron/main.cjs','../electron/preload.cjs'])expect(read(file)).not.toMatch(/classic|changeLayout|set-layout|getLayout/i)
+    expect(read('../src/App.tsx')).toContain('<CommandCenterShell>')
+    expect(read('../src/modules/command-center/FinancePage.tsx')).toContain('<AccountsSheet')
   })
 })
