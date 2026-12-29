@@ -44,9 +44,9 @@ export const VISUAL = {
 };
 const TELAS = {
   rdo: ['rdo-zoom', 1800, 806, 'Lista do diário de obra'], estoque: ['estoque-zoom', 1800, 751, 'Estoque com entradas, saídas e saldo por obra'],
-  dre: ['dre-zoom', 1800, 688, 'DRE com receitas e despesas'], obras: ['obras-zoom', 1540, 1240, 'Obras com contrato, prazo e avanço físico'], painel: ['painel-zoom', 1800, 876, 'Painel com receitas, despesas e resultado'],
+  contas: ['contas-zoom', 1615, 891, 'Contas a pagar com vencimento, situação e valor'], caixa: ['caixa-zoom', 927, 643, 'Caixa dos próximos 30 dias, com o dia de menor saldo'], obras: ['obras-zoom', 970, 915, 'Obras com contrato, prazo e avanço físico'], painel: ['painel-zoom', 1615, 931, 'Painel com contas vencidas, caixa e resultado do mês'],
 };
-const TELA_DE = { 'controle-de-material': 'estoque', 'compras-para-obra': 'estoque', 'lucro-da-obra': 'dre', 'cronograma-de-obra': 'obras', 'aditivo-de-obra': 'obras', 'medicao-de-obra': 'painel', 'fluxo-de-caixa-da-obra': 'painel', 'orcamento-de-obra': 'painel' };
+const TELA_DE = { 'controle-de-material': 'estoque', 'compras-para-obra': 'contas', 'lucro-da-obra': 'painel', 'cronograma-de-obra': 'obras', 'aditivo-de-obra': 'obras', 'medicao-de-obra': 'obras', 'fluxo-de-caixa-da-obra': 'caixa', 'orcamento-de-obra': 'painel' };
 export const telaDoSistema = (slug) => {
   const [arq, w, h, alt] = TELAS[TELA_DE[slug] || (slug ? 'rdo' : 'painel')];
   return `<img src="${MEDIA}/${arq}.webp" width="${w}" height="${h}" loading="lazy" decoding="async" alt="${alt}, tela real do Obra na Mão com dados de demonstração">`;

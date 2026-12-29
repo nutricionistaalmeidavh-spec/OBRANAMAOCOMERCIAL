@@ -299,7 +299,7 @@
       "media": {
         "cover": {
           "src": "/sistemas/obra-na-mao-media/painel.webp",
-          "alt": "Painel do Obra na Mão com receitas, despesas, resultado e status das obras"
+          "alt": "Painel do Obra na Mão com contas vencidas, caixa dos próximos 30 dias e resultado do mês"
         }
       },
       "name": "Obra na Mão",
