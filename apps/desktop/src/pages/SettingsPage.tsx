@@ -1,4 +1,4 @@
-import { Archive, Cloud, DatabaseBackup, FolderCog, FolderOpen, HardHat, MonitorSmartphone, Network, PanelsTopLeft, RefreshCw, RotateCcw, Settings2, Unplug, UserRound, UsersRound } from 'lucide-react'
+import { Archive, Cloud, DatabaseBackup, FolderCog, FolderOpen, HardHat, MonitorSmartphone, Network, RefreshCw, RotateCcw, Settings2, Unplug, UserRound, UsersRound } from 'lucide-react'
 import * as React from 'react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -60,7 +60,6 @@ export default function SettingsPage(){
   const checkOnline=async()=>{setMessage('Verificando autorização...');try{const status=await window.fluxoDre.online.status();await online.reload();setMessage(status.linked?'Desktop vinculado com sucesso. Agora você pode testar a conexão online.':'A autorização ainda está pendente.')}catch(error:any){setMessage(error.message)}}
   const testOnline=async()=>{setMessage('Testando conexão online...');try{const session=await window.fluxoDre.online.session();setMessage(`Conexão online ativa${session?.company?.name?` — ${session.company.name}`:''}.`);await online.reload()}catch(error:any){setMessage(error.message)}}
   const disconnectOnline=async()=>{try{await window.fluxoDre.online.disconnect();await online.reload();window.location.reload()}catch(error:any){setMessage(error.message)}}
-  const changeLayout=async(layout:'command-center'|'classic')=>{if(layout===boot.data?.layout)return;setMessage('Aplicando layout...');try{await window.fluxoDre.app.setLayout(layout);window.location.reload()}catch(error:any){setMessage(error.message)}}
   const action=async(fn:()=>Promise<any>,success:string)=>{setMessage('Processando...');try{const result=await fn();setMessage(result?success:'Operação cancelada.');await boot.reload()}catch(error:any){setMessage(error.message)}}
 
   return <div className="settings-page">
@@ -115,7 +114,6 @@ export default function SettingsPage(){
 
     <Panel id="sistema" current={current}>
       <Card className="setting-card setting-card-compact"><HardHat size={21}/><div className="setting-card-copy"><h3>Tipo de empresa</h3><p>{boot.data?.product?.edition==='empreiteira'?'Empreiteira: medições como receita e margem por etapa.':'Construtora: foco em custo, contratado, pago e saldo por etapa.'}</p></div><div className="setting-actions"><Button variant={boot.data?.product?.edition==='construtora'?'primary':'secondary'} onClick={()=>action(()=>window.fluxoDre.product.setEdition('construtora'),'Edição Construtora aplicada.')}>Construtora</Button><Button variant={boot.data?.product?.edition==='empreiteira'?'primary':'secondary'} onClick={()=>action(()=>window.fluxoDre.product.setEdition('empreiteira'),'Edição Empreiteira aplicada.')}>Empreiteira</Button></div></Card>
-      <Card className="setting-card setting-card-compact"><PanelsTopLeft size={21}/><div className="setting-card-copy"><h3>Aparência</h3><p>{boot.data?.layout==='classic'?'Visual antigo, com o menu original.':'Menu compacto à esquerda, com foco na operação.'}</p></div><div className="setting-actions"><Button variant={boot.data?.layout!=='classic'?'primary':'secondary'} onClick={()=>changeLayout('command-center')}>Atual</Button><Button variant={boot.data?.layout==='classic'?'primary':'secondary'} onClick={()=>changeLayout('classic')}>Clássico</Button></div></Card>
       <UpdaterSettingsCard/>
     </Panel>
   </div>

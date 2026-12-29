@@ -224,3 +224,4 @@ body{background:var(--canvas)}
 .artisys-desktop-shell .dre-row-head{background:#dfe9fa;color:#27457f}
 .route-rh-modelos .card>:is(.field,.form-grid){padding-inline:18px}
 @media(max-width:760px){.artisys-desktop-shell .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.artisys-desktop-shell .accounts-sheet{margin-top:16px}

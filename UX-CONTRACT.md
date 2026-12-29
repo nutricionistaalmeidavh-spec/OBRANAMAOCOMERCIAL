@@ -50,7 +50,7 @@
 - Runtime design-system/token source: `apps/desktop/src/styles/index.css`, `apps/desktop/src/modules/command-center/artisys-desktop.css`.
 - Mapping/export/adapters: classes compartilhadas do Command Center e `apps/desktop/src/components/ui.tsx`.
 - Token drift gate: revisão de diff + QA visual do Desktop.
-- Supported themes: Command Center ArtiSys (canônico); classic é legado/compatibilidade.
+- Supported themes: Command Center ArtiSys (canônico); o layout clássico foi desativado em 29/12/2026.
 - Design-context owner/review policy: mudanças duráveis atualizam `DESIGN.md` e runtime no mesmo changeset.
 
 ## Canonical UI Map
