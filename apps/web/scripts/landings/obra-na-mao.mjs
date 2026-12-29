@@ -12,11 +12,13 @@ const GRAFICO = `<div class="grafico" data-mov="grafico" role="img" aria-label="
 
 const showcase = [
   ['rdo', 'Diário de obra', 'O RDO de cada dia, sem caderno.', 'Data, etapa, clima, atividades e status de cada dia de obra, em uma lista que você filtra por obra e etapa.', ['Equipe, equipamentos, ocorrências e anexos', 'Materiais usados ligados ao dia', 'PDF pronto para mandar ao cliente']],
+  ['celular', 'No celular', 'A equipe registra direto do canteiro.', 'O encarregado abre o dia, marca a presença e fecha o RDO pelo celular. O escritório recebe na mesma obra.', ['Presença e etapa de cada pessoa', 'Tarefas e pendências da obra', 'RDO revisado e fechado no fim do dia']],
   ['estoque', 'Estoque por obra', 'Quanto entrou, quanto saiu e quanto sobrou.', 'Cada material tem entradas, saídas e saldo por obra e etapa. A entrega parcial do fornecedor fica registrada.', ['Pedidos de compra e notas recebidas', 'Histórico de movimentações', 'Importação por planilha, Excel ou CSV']],
   ['painel', 'Painel de comando', 'A empresa inteira em uma tela.', 'Receitas, despesas, resultado, contas vencidas e a evolução mês a mês, com o status de todas as obras ao lado.', ['Margem calculada automaticamente', 'Volume contratado e saldo a medir', 'Filtro por empresa e período']],
   ['obras', 'Obras', 'Todas as obras, cada uma com seus números.', 'Contrato, início, previsão e avanço físico de cada obra. Você troca de obra sem perder o contexto.', ['Várias obras e empresas', 'Etapas, subetapas e planejamento', 'Medições ligadas ao contas a receber']],
   ['caixa', 'Fluxo de caixa', 'Veja o aperto antes de ele chegar.', 'O painel soma o que está em conta, o que vai entrar e o que vai sair nos próximos 30 dias, e marca o dia de menor saldo.', ['Contas vencidas e recebimentos atrasados no topo', 'Medição aprovada que falta faturar', 'Previsão por obra ou da empresa inteira']],
   ['contas', 'Contas a pagar e receber', 'O que venceu e o que falta pagar.', 'Cada conta tem obra, categoria, vencimento e situação. O pagamento em parte também fica registrado.', ['Busca e filtro por empresa, obra e período', 'Totais pagos, em aberto e vencidos', 'Histórico de cada baixa']],
+  ['folha', 'Folha de pagamento', 'O que cada pessoa recebe e o que falta pagar.', 'A folha do mês separa as quinzenas e mostra salário, adicionais, benefícios e descontos de cada pessoa.', ['Filtro por empresa e obra', 'Importação por planilha', 'Exporta em Excel e PDF']],
   ['dre', 'Financeiro e DRE', 'Saiba se a obra dá lucro enquanto ela roda.', 'DRE por empresa, obra e competência, com previsto e realizado lado a lado. Exporta para CSV.', ['Receitas e despesas por categoria', 'Visão mensal ou anual', 'Resultado por competência']],
 ];
 
