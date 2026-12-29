@@ -1,9 +1,9 @@
 /**
  * Compra dos sistemas com checkout próprio (os que têm checkoutOfferId em products.json).
- * true: o botão de compra abre o WhatsApp, enquanto o webhook do Asaas não confirma os pagamentos.
- * false: o botão volta ao checkout. É só trocar aqui; endereços e preços continuam em products.json.
+ * false: o botão abre o checkout da ArtiSys, com Pix e cartão pelo Mercado Pago.
+ * true: o botão abre o WhatsApp, para quando o checkout precisar ser pausado. É só trocar aqui; endereços e preços continuam em products.json.
  */
-export const COMPRA_PELO_WHATSAPP = true;
+export const COMPRA_PELO_WHATSAPP = false;
 
 const WHATSAPP = 'https://wa.me/5516982338805?text=';
 export const compraNoWhatsapp = product => COMPRA_PELO_WHATSAPP && Boolean(product.checkoutOfferId);
