@@ -49,7 +49,7 @@ await mkdir(output,{recursive:true});
 const port = server.address().port;
 const base = 'http://127.0.0.1:' + port;
 const browser = await chromium.launch({headless:true});
-const foraDaPagina = ['pdv-nexus','obra-na-mao','nutriway'];
+const foraDaPagina = ['pdv-nexus','obra-na-mao','nutriway','pdv-frota-rastreio'];
 const expected = loadCanonicalCatalog().products.length - foraDaPagina.length;
 
 try {

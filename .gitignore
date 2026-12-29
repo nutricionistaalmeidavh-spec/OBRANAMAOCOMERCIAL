@@ -13,6 +13,8 @@ qa-artifacts/
 *.tsbuildinfo
 apps/web/public/sistemas/pdv-artisys/
 apps/web/public/sistemas/obra-na-mao/
+apps/web/public/sistemas/pdv-frota-rastreio/
+apps/web/public/obras/
 apps/web/public/sistemas/loja-online/
 apps/web/public/sistemas/debora-lactacao/
 apps/web/public/sistemas/oficina-agricola/

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defineSeoConfig } from './vendor/artisys-seo/config.mjs';
+import { obrasSeoPages } from './scripts/landings/conteudo-obras-seo.mjs';
 import { productBelongsToCollection, withCanonicalCollections } from './catalog-collections.mjs';
 
 const catalog = withCanonicalCollections(JSON.parse(readFileSync(new URL('./public/sistemas/products.json', import.meta.url), 'utf8')));
@@ -205,6 +206,7 @@ export const artisysSeoConfig = defineSeoConfig({
         }))
       }]
     },
+    ...obrasSeoPages,
     ...collectionPages,
     ...productPages
   ]

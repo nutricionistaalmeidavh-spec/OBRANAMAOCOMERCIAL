@@ -16,8 +16,8 @@ assert.ok(page.includes('data-catalog-filter'), 'static filter absent');
 assert.ok(!page.includes('data-product="pdv-nexus"'), 'PDV Nexus voltou à lista');
 assert.ok(!page.includes('data-marketplace-item="MLB7417818080"'), 'retired Oficina marketplace item has returned');
 const productCount = (page.match(/data-catalog-item/g) || []).length;
-assert.equal(productCount, loadCanonicalCatalog().products.length - 3, 'not all canonical products are in the static storefront');
-for (const product of primary.filter(item => !['pdv-nexus','obra-na-mao','nutriway'].includes(item.slug))) {
+assert.equal(productCount, loadCanonicalCatalog().products.length - 4, 'not all canonical products are in the static storefront');
+for (const product of primary.filter(item => !['pdv-nexus','obra-na-mao','nutriway','pdv-frota-rastreio'].includes(item.slug))) {
   const path = new URL(product.href).pathname;
   assert.ok(page.includes('href="' + path + '"') || page.includes('href="' + product.href + '"'), 'system link absent: ' + product.slug);
 }
