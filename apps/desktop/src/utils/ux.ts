@@ -8,7 +8,7 @@ export function statusTone(value: string) {
   const tones: Record<string, string> = {
     pago:'success', recebida:'success', recebido:'success', ativo:'success', ativa:'success', concluido:'success', concluida:'success', assinado:'success', assinada:'success',
     vencido:'danger', vencida:'danger', cancelado:'danger', cancelada:'danger', inativo:'danger', inativa:'danger',
-    parcial:'warning', parcialmente_pago:'warning', parcialmente_recebido:'warning', pendente:'warning', rascunho:'warning', aberta:'warning', aberto:'warning', em_andamento:'warning',
+    parcial:'warning', parcialmente_pago:'warning', parcialmente_recebido:'warning', pendente:'warning', rascunho:'warning', aberta:'warning', aberto:'warning', em_andamento:'info',
   }
   return tones[status] || 'neutral'
 }

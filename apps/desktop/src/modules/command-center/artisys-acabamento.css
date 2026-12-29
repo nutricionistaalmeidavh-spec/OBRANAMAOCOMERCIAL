@@ -167,3 +167,60 @@
 .command-sidebar .artisys-brand img{width:122px}
 .modal .path-text{font-family:inherit;white-space:normal;word-break:normal;overflow-wrap:anywhere}
 .modal .stock-move-context{background:#eef4ff;border-color:#d3e0f8;color:#22406f}
+
+/* Cor: fundo azulado para o cartão branco aparecer, cabeçalhos no tom da marca e cor de situação nos resumos. */
+:root{--canvas:#e4ecf8;--head:#edf3fd;--muted:#53617d}
+body{background:var(--canvas)}
+.artisys-desktop-shell :is(.artisys-breadcrumb,.artisys-topbar-status,.state p,.data-table td small,.command-kpi small,.dre-row small,.dre-insights p,.command-summary-strip span,.command-contract-summary span,.command-work-metrics span,.progress-values,.compensation-cell-note,.muted-text,.path-text,.section-heading p){color:#53617d}
+.artisys-desktop-shell :is(.card,.wizard,.measurement-grid-wrap,.work-hero){border-color:#cdd9ec;box-shadow:0 1px 2px rgba(16,25,54,.06),0 4px 14px rgba(20,50,110,.05)}
+.artisys-desktop-shell .card>.card-header{background:var(--head);border-color:#d3dff1;border-radius:13px 13px 0 0}
+.artisys-desktop-shell .card>.card-header :is(h2,h3){color:#0a2d78}
+.artisys-desktop-shell :is(.data-table,.measurement-grid,.painel-works) thead th{background:#dfe9fa;color:#27457f;border-color:#cbd9ef}
+.artisys-desktop-shell :is(.page-header,.command-header){border-color:#cbd8ec}
+.artisys-desktop-shell :is(.page-header,.command-header) :is(h1){color:#0a2d78}
+.artisys-desktop-shell :is(.page-header,.command-header) p{color:#53617d}
+.artisys-desktop-shell .segmented{background:#d3dff2;border-color:#c3d2ea}
+.artisys-desktop-shell .segmented button{color:#40557f}
+.artisys-desktop-shell .segmented button.active{background:var(--primary);color:#fff}
+.artisys-desktop-shell .command-summary-strip>div{background:#edf3fd}
+.artisys-desktop-shell .command-summary-strip>.positive{background:#dcf3f1}
+.artisys-desktop-shell .command-summary-strip>.warning{background:#ffecd6}
+.artisys-desktop-shell .command-summary-strip :is(span,small){color:#4b5875}
+.artisys-desktop-shell .command-summary-strip .positive strong{color:#076b72}
+.artisys-desktop-shell .command-summary-strip .warning strong{color:#8a4a0f}
+.artisys-desktop-shell .works-totals{background:#0a2d78;border-color:#0a2d78}
+.artisys-desktop-shell .works-totals :is(dt,small){color:#c3d5f7}
+.artisys-desktop-shell .works-totals dd{color:#fff}
+.artisys-desktop-shell .works-row.is-selected{background:#e6eeff}
+.artisys-desktop-shell .works-shortcuts svg:first-child{color:var(--primary)}
+.artisys-desktop-shell .status-info{background:#e0eaff;color:#1249bd;border-color:#c3d5fb}
+
+/* Mesmo tom nas telas que têm tabela, aba ou resumo próprios. */
+.artisys-desktop-shell :is(.bank-table,.payroll-people,.payroll-import-preview-table,.web-data-table,.time-table) thead th{background:#dfe9fa;color:#27457f}
+.artisys-desktop-shell .payroll-people tfoot :is(th,td){background:var(--head)}
+.artisys-desktop-shell .bank-finance-tabs button{border-color:#c3d2ea;color:#40557f}
+.artisys-desktop-shell .bank-finance-tabs button:is([aria-selected=true],[aria-current],[aria-pressed=true],.active){background:var(--primary);border-color:var(--primary);color:#fff}
+.artisys-desktop-shell .cash-summary-grid>.card{background:var(--head)}
+.artisys-desktop-shell .cash-summary-grid>.card:has(.cash-negative){background:#fde8ea}
+.artisys-desktop-shell .payroll-status>.card:has(.is-main){background:#0a2d78;border-color:#0a2d78;color:#fff}
+.artisys-desktop-shell .payroll-status>.card:has(.is-main) :is(span,strong){color:#fff}
+.artisys-desktop-shell .command-kpi{background:var(--head)}
+.artisys-desktop-shell .kpi{background:var(--head)}
+.artisys-desktop-shell :is(.kpi-positive,.command-kpi-positive){background:#dcf3f1}
+.artisys-desktop-shell .kpi-negative{background:#fde8ea}
+.artisys-desktop-shell :is(.kpi-warning,.command-kpi-warning){background:#ffecd6}
+.artisys-desktop-shell .dre-command-group .dre-command-subtotal{background:var(--head)}
+.artisys-desktop-shell .state .button svg{width:16px;height:16px;margin:0;color:inherit}
+.artisys-desktop-shell .status-success{color:#076b72}
+.artisys-desktop-shell .status-danger{color:#a32636}
+.artisys-desktop-shell .status-warning{color:#8a4a0f}
+.artisys-desktop-shell .status-neutral{background:#e6ebf3;color:#4b5875}
+.artisys-desktop-shell :is(.amount-negative,.danger-text,.dre-command-result.negative,.dre-command-result.negative *,.command-summary-strip .negative strong){color:#a32636!important}
+.artisys-breadcrumb,.artisys-topbar-status{color:#53617d}
+.artisys-desktop-shell .cash-summary-grid small,.artisys-desktop-shell .card-header strong{color:#4b5875}
+.artisys-desktop-shell .amount-positive{color:#076b72!important}
+.artisys-desktop-shell .error-inline{color:#a32636}
+.artisys-desktop-shell .fatal{background:none}
+.artisys-desktop-shell .dre-row-head{background:#dfe9fa;color:#27457f}
+.route-rh-modelos .card>:is(.field,.form-grid){padding-inline:18px}
+@media(max-width:760px){.artisys-desktop-shell .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
