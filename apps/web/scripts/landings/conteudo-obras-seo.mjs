@@ -5,9 +5,9 @@ const SITE = 'https://artisys.dev';
 const IMAGEM = `${SITE}/sistemas/obra-na-mao-media/painel.webp`;
 export const ATUALIZADO = '2026-12-29';
 export const GUIA = {
-  titulo: 'Controle de obra na prática: RDO, material, medição e lucro',
-  seo: 'Controle de obra: RDO, material, medição e lucro',
-  descricao: 'Guia gratuito para quem toca obra: como preencher o RDO, modelo para baixar, controle de material, medição com retenção e como saber se a obra dá lucro.',
+  titulo: 'Controle de obra na prática, do orçamento ao lucro',
+  seo: 'Controle de obra: do orçamento ao lucro, com modelos',
+  descricao: 'Guia gratuito para quem toca obra: orçamento com BDI, cronograma, RDO com modelo para baixar, compras, material, medição, fluxo de caixa e lucro.',
 };
 const trilha = (itens) => ({
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',

@@ -79,6 +79,36 @@
     <priority>0.75</priority>
   </url>
   <url>
+    <loc>https://artisys.dev/obras/orcamento-de-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/cronograma-de-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/compras-para-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/aditivo-de-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/fluxo-de-caixa-da-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://artisys.dev/sistemas/agro/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.82</priority>
