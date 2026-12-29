@@ -2,7 +2,7 @@
    Loaded after field.css so it can safely repair/extend every field surface. */
 
 /* Never paint the legacy static shell while auth/bootstrap/field state are loading. */
-body.field-booting{background:#f7f9fd}
+html,body.field-booting{background:#e4ecf8}
 body.field-booting .top{visibility:hidden}
 body.field-booting main{visibility:visible}
 body.field-booting main>:not(.field-startup){visibility:hidden}
@@ -15,12 +15,12 @@ body.field-booting main>:not(.field-startup){visibility:hidden}
 body.field-booting .nav{visibility:hidden}
 
 /* Shared premium material language. */
-body.field-shell-active{background:linear-gradient(180deg,#fbfcff 0%,#f4f7fc 62%,#f9fbff 100%)}
+body.field-shell-active{background:#e4ecf8}
 body.field-shell-active .card,
 body.field-shell-active .stage,
 body.field-shell-active .metric{border-color:rgba(177,190,216,.5);background:linear-gradient(145deg,#fff,#fafcff);box-shadow:0 16px 34px rgba(24,45,91,.09),0 4px 10px rgba(24,45,91,.055),inset 0 1px 0 rgba(255,255,255,.98)}
-body.field-shell-active .section-head h2{font-weight:760;letter-spacing:-.03em;color:#101936}
-body.field-shell-active .section-head p{color:#6b7691}
+body.field-shell-active .section-head h2{font-weight:760;letter-spacing:-.03em;color:#0a2d78}
+body.field-shell-active .section-head p{color:#53617d}
 
 /* Gestão — classes are emitted by mobile-dashboard.ts on gestao.html. */
 .management-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}
@@ -257,3 +257,14 @@ body.field-shell-active .management-section>.section-head p{
 /* P2: old Desktop publications are historical, never presented as live. */
 body.field-shell-active .management-stale>.section-head p{color:#8e550e}
 body.field-shell-active .management-stale .management-kpi{border-color:#e2cba6}
+
+/* Cor: aba atual em azul cheio e números da Gestão no tom de cada situação. */
+body.field-shell-active .nav button.active{background:#0b59f5;color:#fff;box-shadow:none}
+body.field-shell-active .management-kpi.revenue{background:#e3edff}
+body.field-shell-active .management-kpi.expense{background:#dcf3f1}
+body.field-shell-active .management-kpi.due{background:#ffecd6}
+body.field-shell-active .management-kpi>:is(span,.management-kpi-foot){color:#4b5875}
+body.field-shell-active .management-kpi.revenue .management-kpi-head strong{color:#1249bd}
+body.field-shell-active .management-kpi.expense .management-kpi-head strong{color:#076b72}
+body.field-shell-active .management-kpi.due .management-kpi-head strong{color:#8a4a0f}
+body.field-shell-active .management-kpi.due .management-kpi-icon{color:#8a4a0f;background:#fff5e8}
