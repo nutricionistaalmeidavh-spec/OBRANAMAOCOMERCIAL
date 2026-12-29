@@ -63,3 +63,23 @@
   .painel-works tbody td{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center}
   .painel-works tbody td::before{content:attr(data-label);color:#5b6881;font-weight:400}
 }
+
+/* O caixa é o destaque azul do Painel; o resto usa cor só para situação. */
+.artisys-desktop-shell .painel .painel-cash{background:#0a2d78;border-color:#0a2d78;color:#fff}
+.artisys-desktop-shell .painel .painel-cash>.card-header{background:#08255f;border-color:#214791}
+.artisys-desktop-shell .painel .painel-cash>.card-header :is(h2,span,a){color:#fff}
+.painel-cash .painel-figures dt{color:#c3d5f7}
+.painel-cash .painel-figures dd{color:#fff}
+.painel-cash .state,.painel-cash .state :is(strong,p,svg){color:#dbe6fc}
+.painel-cash .recharts-area-area{fill:#1c4da8}
+.painel-cash .recharts-area-curve{stroke:#5fd0f7}
+.painel-cash .recharts-text{fill:#c3d5f7}
+.painel-cash .recharts-text tspan{fill:#c3d5f7}
+.painel-cash .recharts-cartesian-axis-line{stroke:#3a62ad}
+.painel-cash .recharts-tooltip-wrapper{color:#101936}
+.painel-actions li.is-urgent{background:#fde4e7}
+.painel-actions .painel-count{padding:2px 9px;border-radius:999px;background:#0b59f5;color:#fff!important;font-weight:600}
+.painel-result .painel-figures>div{padding:9px 14px;border-radius:10px;background:#edf3fd}
+.painel-result .painel-figures{gap:10px}
+.painel-result .painel-figures>div:has(.is-positive){background:#dcf3f1}
+.painel-result .painel-figures>div:has(.is-negative){background:#fde8ea}
