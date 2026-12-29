@@ -13,6 +13,7 @@ describe('financial indicators and account drill-down', () => {
     expect(statusTone('inativo')).toBe('danger')
     expect(statusTone('ATIVO')).toBe('success')
     expect(statusTone('parcialmente_pago')).toBe('warning')
+    expect(statusTone('em_andamento')).toBe('info')
     expect(statusTone('não identificado')).toBe('neutral')
   })
   it('includes outstanding partial payments but excludes settled accounts', () => {
