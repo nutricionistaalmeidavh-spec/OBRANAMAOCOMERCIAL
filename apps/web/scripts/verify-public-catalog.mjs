@@ -186,13 +186,14 @@ for (const product of catalog.products) {
     }
     if (product.slug === 'agente-vendas') {
       for (const peca of ['papo', 'horas', 'cota']) assert.ok(page.includes(`data-mov="${peca}"`), 'Agente Vendas sem a animação: ' + peca);
-      for (const shot of ['conversa', 'leads', 'produtos', 'horarios', 'perfil', 'bolo']) {
+      for (const shot of ['conversa', 'sugestoes', 'avaliacao', 'leads', 'produtos', 'horarios', 'perfil', 'bolo']) {
         assert.ok(page.includes(`../agente-vendas-telas/${shot}.webp`), 'tela ausente na página: ' + shot);
         assert.equal(readFileSync(new URL(`sistemas/agente-vendas-telas/${shot}.webp`, publicRoot)).subarray(8, 12).toString(), 'WEBP');
       }
       assert.match(page, /loja e clientes fictícios/, 'telas identificadas como exemplo');
-      assert.match(page, /Em breve/, 'sem venda antes da aprovação da Meta');
-      assert.doesNotMatch(page, /Comprar/, 'em breve não oferece compra');
+      assert.match(page, /R\$ 19,90 e o Automático, R\$ 39,90/, 'preço dos dois planos');
+      assert.doesNotMatch(page, /em breve/i, 'já está à venda');
+      assert.equal(page.match(/data-product-cta href="https:\/\/agente\.artisys\.dev\/assinar"/g)?.length, 2, 'os dois botões abrem a assinatura');
     }
     if (product.slug === 'pdv-frota-rastreio') {
       assert.match(page, /href="\/sistemas\/pdv-frota-rastreio\.css"/, 'PDV com rastreio tem folha própria');
