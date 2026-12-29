@@ -23,7 +23,7 @@ const server=createServer(async(req,res)=>{try{
   const response=await fetch(upstream+'/browser/'+suffix,{method:req.method,...(req.method==='GET'?{}:{body:Buffer.concat(chunks),headers:{'content-type':'application/json'}})});
   res.writeHead(response.status,{'content-type':'application/json','cache-control':'no-store'});res.end(Buffer.from(await response.arrayBuffer()));return;
  }
- const portal={'GET /api/v1/web-premium/settings':{role:'admin',company:{name:'Construtora Horizonte QA'},project:{id:'qa-project',name:'Residencial Primavera QA'},employees:[{id:'e1',name:'Maria Silva QA'}],devices:[{id:'d1',name:'PC escritório QA',email:'admin@qa.local',status:'active'}]},'GET /api/v1/web-premium/health':{provisioned:true,backup:{lastSuccessAt:'2026-12-21T10:00:00.000Z'}},'POST /api/v1/web-premium/backup':{backup:{id:'qa'}},'GET /api/v1/web-premium/backups':{backups:[{id:'qa-copia-1',createdAt:'2026-12-20T10:00:00.000Z'}]},'POST /api/v1/web-premium/restore':{changed:3,removed:1,safetyBackupId:'qa-2'},'GET /api/members':{members:[{id:'m1',email:'admin@qa.local',name:'Administradora QA',role:'admin',userId:'u1',status:'active',modules:['obra360','rh','finance'],channels:['mobile','desktop']}],companyAccess:{modules:['obra360','rh','finance'],channels:['mobile','desktop']},storageTopology:{mode:'local-single'}}}[req.method+' '+path];
+ const portal={'GET /api/v1/web-premium/settings':{role:'admin',company:{name:'Construtora Horizonte QA'},project:{id:'qa-project',name:'Residencial Primavera QA'},employees:[{id:'e1',name:'Maria Silva QA'}],devices:[{id:'d1',name:'PC escritório QA',email:'admin@qa.local',status:'active'}]},'GET /api/v1/web-premium/health':{provisioned:true,backup:{lastSuccessAt:'2026-12-21T10:00:00.000Z'}},'POST /api/v1/web-premium/backup':{backup:{id:'qa'}},'GET /api/v1/web-premium/backups':{backups:[{id:'qa-copia-1',createdAt:'2026-12-20T10:00:00.000Z'}]},'POST /api/v1/web-premium/restore':{changed:3,removed:1,safetyBackupId:'qa-2'},'POST /api/v1/web-premium/open-editing':{mode:'bidirectional'},'GET /api/members':{members:[{id:'m1',email:'admin@qa.local',name:'Administradora QA',role:'admin',userId:'u1',status:'active',modules:['obra360','rh','finance'],channels:['mobile','desktop']}],companyAccess:{modules:['obra360','rh','finance'],channels:['mobile','desktop']},storageTopology:{mode:'local-single'}}}[req.method+' '+path];
  if(portal){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(portal));return}
  const file=resolve(dist,'.'+decodeURIComponent(path));
  if(!file.startsWith(dist+sep)){res.writeHead(404);res.end();return}
@@ -47,6 +47,15 @@ try{
  await page.getByText('Material QA',{exact:true}).waitFor();
  assert.equal(await page.locator('input[type="month"]').count(),1,'o período aparece uma vez só');
  await page.screenshot({path:'qa-artifacts/premium-browser/financeiro.png',fullPage:true});
+ // Baixa em lote e estorno: a conta termina em aberto, como começou.
+ await page.getByLabel('Selecionar Material QA').check();await page.getByText('1 conta selecionada').waitFor();await page.getByRole('button',{name:'Dar baixa',exact:true}).click();
+ const lote=page.getByRole('dialog',{name:'Dar baixa em 1 conta'});await lote.getByRole('button',{name:'No vencimento de cada uma'}).click();
+ await page.screenshot({path:'qa-artifacts/premium-browser/baixa-em-lote.png'});await lote.getByRole('button',{name:'Confirmar baixas'}).click();await lote.waitFor({state:'detached'});
+ await page.getByRole('row',{name:/Material QA/}).getByText('Pago',{exact:true}).waitFor();await page.getByRole('row',{name:/Material QA/}).getByTitle('Ver baixas').click();
+ const feitas=page.getByRole('dialog',{name:'Baixas da conta'});await feitas.getByRole('list',{name:'Baixas',exact:true}).getByRole('checkbox').check();await feitas.getByLabel(/Motivo do estorno/).fill('Baixa de teste');
+ await page.screenshot({path:'qa-artifacts/premium-browser/estornar-baixa.png'});await feitas.getByRole('button',{name:/^Estornar R/}).click();await feitas.getByText('Esta conta não tem baixas.').waitFor();await feitas.getByRole('list',{name:'Baixas estornadas'}).getByText('Baixa de teste').waitFor();
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:'qa-artifacts/premium-browser/estornar-baixa-celular.png'});await page.setViewportSize({width:1440,height:900});
+ await feitas.getByRole('button',{name:'Fechar'}).last().click();await page.getByRole('row',{name:/Material QA/}).getByText('Pendente').or(page.getByRole('row',{name:/Material QA/}).getByText('Vencido')).first().waitFor();
  await page.getByRole('link',{name:'DRE',exact:true}).click();await page.getByRole('heading',{name:'Demonstrativo de resultado'}).waitFor();assert.equal(await page.locator('input[type="month"]').count(),1);
  // Custos por etapa: classificar despesa, cadastrar nota ligada à conta, corrigir e ver o histórico.
  const field=(scope,name)=>scope.locator('label.field').filter({has:page.locator('span',{hasText:new RegExp('^'+name+'( \\*)?$')})}).locator('select,input').first();
@@ -126,6 +135,10 @@ try{
  await page.getByRole('heading',{name:/^Folha de /}).waitFor();await page.getByRole('button',{name:/^Revisar e pagar 1 pessoa/}).first().click();
  const payReview=page.getByRole('dialog',{name:/^Pagar 1ª quinzena/});await payReview.getByLabel('Data do pagamento').waitFor();await payReview.getByRole('checkbox').first().uncheck();
  assert.ok(await payReview.getByRole('button',{name:'Registrar pagamentos'}).isDisabled(),'sem pessoa marcada não registra');await payReview.getByRole('button',{name:'Cancelar'}).click();
+ // Mês sem folha: abrir mostra a prévia e o pedido para gerar; nada é gravado até alguém apertar.
+ const payrollMonth=page.locator('input[type=month]').first(),openMonth=await payrollMonth.inputValue(),nextMonth=(([year,month])=>month===12?(year+1)+'-01':year+'-'+String(month+1).padStart(2,'0'))(openMonth.split('-').map(Number));
+ await payrollMonth.fill(nextMonth);await page.getByText('Esta folha ainda não está em contas a pagar').waitFor();await page.getByRole('button',{name:'Gerar folha',exact:true}).waitFor();await shot('folha-previa');
+ await payrollMonth.fill(openMonth);await page.getByText('Esta folha ainda não está em contas a pagar').waitFor({state:'detached'});
  await page.getByRole('link',{name:'Ponto',exact:true}).click();
  await page.getByText('Registrado no celular — conferir').waitFor();await page.getByRole('button',{name:/^Lançar|^Conferir|^Aplicar/}).first().click();await page.getByText('Registrado no celular — conferir').waitFor({state:'detached'});
  await page.getByRole('button',{name:'Matriz mensal da equipe'}).click();
@@ -155,6 +168,16 @@ try{
  await page.getByRole('link',{name:'Configurações',exact:true}).click();await page.getByText('Administradora QA').waitFor();await page.getByRole('button',{name:'Criar cópia agora'}).click();await page.getByText('Cópia de segurança criada.').waitFor();
  await page.getByLabel('Cópia de segurança',{exact:true}).selectOption('qa-copia-1');assert.equal(await page.getByRole('button',{name:'Restaurar dados'}).isDisabled(),true);await page.getByLabel('Digite RESTAURAR para confirmar').fill('RESTAURAR');await shot('restaurar');await page.getByRole('button',{name:'Restaurar dados'}).click();await page.getByText(/Dados restaurados: 3/).waitFor();
  await page.getByRole('button',{name:'Adicionar colaborador'}).click();await page.getByRole('option',{name:'Maria Silva QA'}).waitFor({state:'attached'});await page.keyboard.press('Escape');const cancel=page.getByRole('button',{name:'Cancelar'});if(await cancel.count())await cancel.first().click();await shot('configuracoes');
+ // Empresa em consulta: o aviso aponta para Configurações e a liberação some com ele, sem recarregar.
+ const closed=await browser.newPage({viewport:{width:390,height:844}});let released=false;
+ await closed.route('**/api/v1/web-premium/status',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),writeEnabled:released,canOpenEditing:!released}})});
+ await closed.route('**/api/v1/web-premium/open-editing',async route=>{released=true;await route.continue()});
+ await closed.goto(base+'/premium.html?project=qa-project&tela=/configuracoes');await closed.getByText(/A web está liberada só para consulta/).waitFor();
+ await closed.screenshot({path:'qa-artifacts/premium-browser/consulta.png'});await closed.getByRole('button',{name:'Liberar edição na web'}).click();
+ await closed.getByText(/faz uma cópia de segurança e permite/).waitFor();await closed.screenshot({path:'qa-artifacts/premium-browser/liberar-edicao.png'});assert.equal(released,false);
+ await closed.getByRole('button',{name:'Confirmar'}).click();await closed.getByText('Edição liberada. Você já pode alterar os dados por aqui.').waitFor();
+ assert.equal(await closed.getByText(/A web está liberada só para consulta/).count(),0);assert.equal(await closed.getByRole('button',{name:'Liberar edição na web'}).count(),0);
+ await closed.screenshot({path:'qa-artifacts/premium-browser/edicao-liberada.png'});await closed.close();
  // Celular pequeno e Chromebook com zoom: nada passa da largura e os formulários cabem na tela.
  for(const [device,width,height] of [['celular',360,740],['chromebook',1093,500]]){
   await page.setViewportSize({width,height});

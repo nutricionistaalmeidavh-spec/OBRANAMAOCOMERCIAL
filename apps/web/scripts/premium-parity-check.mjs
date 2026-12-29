@@ -116,6 +116,33 @@ test('planejamento, painel e baixa de contas',t=>{
   p.same('painel',()=>p.desktop.dashboard({competencia:'2026-12'}),()=>p.cloud.call('GET','finance/dashboard',{competencia:'2026-12'}),clean);
   p.same('DRE',()=>p.desktop.dre({competencia:'2026-12'}),()=>p.cloud.call('GET','finance/dre',{competencia:'2026-12'}),clean);
 });
+test('baixas: lote, conferência do saldo e estorno',t=>{
+  const p=pair(t),row={empresa_id:p.company,obra_id:p.work,tipo:'pagar',competencia:'2026-12',vencimento:'2026-12-20',status:'pendente'};
+  const a=p.add('contas',{...row,descricao:'Areia',valor_centavos:9000}),b=p.add('contas',{...row,descricao:'Brita',valor_centavos:2000,vencimento:'2026-12-22'});
+  const settle=(label,input)=>p.same(label,()=>p.desktop.settleAccounts(input),()=>p.cloud.call('POST','finance/accounts/settle',input),result=>result);
+  assert.match(settle('saldo mudou',{data:'2026-12-21',contas:[{id:b,saldo_centavos:2000},{id:a,saldo_centavos:1}]}).erro,/nenhuma baixa/);
+  assert.equal(settle('lote no vencimento',{usar_vencimento:true,forma_pagamento:'PIX',contas:[{id:a,saldo_centavos:9000},{id:b,saldo_centavos:2000}]}).ok.total_centavos,11000);
+  assert.ok(settle('já quitadas',{data:'2026-12-21',contas:[{id:a,saldo_centavos:9000}]}).erro);
+  const view=label=>p.same(label,()=>p.desktop.accountPayments(a),()=>p.cloud.call('GET','finance/accounts/'+a+'/payments'),result=>result);
+  const paid=view('baixas').ok.baixas[0].id;
+  const reverse=(label,motivo)=>p.same(label,()=>p.desktop.reversePayments(a,{baixas:[paid],motivo},'web:paridade'),()=>p.cloud.call('POST','finance/accounts/'+a+'/payments/reverse',{baixas:[paid],motivo}),result=>result);
+  assert.ok(reverse('sem motivo','').erro);assert.equal(reverse('estorno','Lançada em dobro').ok.baixas.length,0);assert.ok(reverse('de novo','Lançada em dobro').erro);
+  assert.equal(view('histórico').ok.estornos[0].motivo,'Lançada em dobro');p.table('contas','SELECT status,data_efetiva FROM contas ORDER BY id');
+  assert.equal(p.desktop.db.prepare("SELECT COUNT(*) n FROM auditoria WHERE entidade='contas' AND acao='estornar_baixa'").get().n,1);
+  assert.throws(()=>p.cloud.call('POST','pagamento_conta_estornos',{conta_id:a}),/homologada/);
+});
+test('folha baixada direto em Contas não recebe a mesma baixa de novo pelo RH',t=>{
+  const p=pair(t),service=new PayrollService({db:p.desktop});
+  const role=p.desktop.save('cargos',{nome:'Pedreiro',salario_base_centavos:300000,ativo:1}).id,remote=p.cloud.call('POST','cargos',{empresa_id:p.company,nome:'Pedreiro',salario_base_centavos:300000,ativo:1}).id;
+  const data={empresa_id:p.company,obra_atual_id:p.work,nome:'Maria',cpf:'52998224725',status:'ativo'},person=p.desktop.save('funcionarios',{...data,cargo_id:role}).id;p.cloud.call('POST','funcionarios',{...data,cargo_id:remote});
+  p.same('gerar',()=>service.generate({competencia:'2026-12'}),()=>p.cloud.call('POST','rh/payroll/generate',{competencia:'2026-12'}));
+  const bill=p.desktop.db.prepare('SELECT id,valor_centavos FROM contas').get(),payment={valor_centavos:bill.valor_centavos-50000,data:'2027-01-05'};
+  p.same('direto',()=>p.desktop.accountPayment(bill.id,payment),()=>p.cloud.call('POST','finance/accounts/'+bill.id+'/payment',{payment}));
+  const body={funcionario_id:person,competencia:'2026-12',quinzena:1,data:'2027-01-05'},revision=p.cloud.call('POST','rh/payroll/employee',body).sheet.revision;
+  assert.ok(p.same('confirmar no RH',()=>service.confirm(body),()=>p.cloud.call('POST','rh/payroll/confirm',{...body,expectedRevision:revision}),row=>row.valor_centavos).ok);
+  const rows=p.table('baixas','SELECT valor_centavos,observacoes FROM pagamentos_conta ORDER BY id').ok;
+  assert.deepEqual(rows.map(item=>item.valor_centavos),[bill.valor_centavos-50000,50000]);p.table('conta',accounts);
+});
 test('folha: status com maiúscula, quinzena paga e variável recusada',t=>{
   const p=pair(t),service=new PayrollService({db:p.desktop});
   const role=p.desktop.save('cargos',{nome:'Pedreiro',salario_base_centavos:300000,ativo:1}).id;
@@ -123,7 +150,8 @@ test('folha: status com maiúscula, quinzena paga e variável recusada',t=>{
   const data={empresa_id:p.company,obra_atual_id:p.work,nome:'Maria',cpf:'52998224725',status:'Ativo'},person=p.desktop.save('funcionarios',{...data,cargo_id:role}).id;
   assert.equal(p.cloud.call('POST','funcionarios',{...data,cargo_id:remote}).id,person);
   const body={funcionario_id:person,competencia:'2026-12'};
-  service.getEmployee(body);const mine=()=>p.cloud.call('POST','rh/payroll/employee',body);mine();
+  const mine=()=>p.cloud.call('POST','rh/payroll/employee',body);
+  assert.ok(p.same('gerar',()=>service.generate({competencia:body.competencia}),()=>p.cloud.call('POST','rh/payroll/generate',{competencia:body.competencia}),row=>row.folha).ok);
   p.table('lançamentos','SELECT tipo,quinzena,valor_centavos,natureza,status FROM folha_lancamentos ORDER BY quinzena,tipo,natureza');
   const variable=(label,quinzena)=>{const data={...body,quinzena,tipo:'diaria',descricao:'Diária',natureza:'credito',valor_centavos:100};return p.same(label,()=>service.saveVariable(data),()=>p.cloud.call('POST','rh/payroll/save-variable',data),()=>true)};
   assert.ok(variable('variável aberta',1).ok);

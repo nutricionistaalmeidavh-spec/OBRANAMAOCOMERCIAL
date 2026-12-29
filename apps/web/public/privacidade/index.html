@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#ffffff">
   <title>Política de Privacidade | ArtiSys</title>
-  <meta name="description" content="Quais dados a ArtiSys recebe pelo site, pelo WhatsApp e nas compras, para que usa e como pedir a exclusão.">
+  <meta name="description" content="Quais dados a ArtiSys recebe pelo site, pelo WhatsApp, nas compras e no Agente Vendas, para que usa e como pedir a exclusão.">
   <link rel="canonical" href="https://artisys.dev/privacidade/">
   <link rel="icon" type="image/png" href="/artisys-icon.png">
   <link rel="preload" href="/fonts/rethink-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -32,8 +32,8 @@
   <header><div class="coluna"><a class="marca" href="/" aria-label="ArtiSys, página inicial"><img src="/images/home/logo.webp" alt="" width="38" height="38">ArtiSys</a></div></header>
   <main class="coluna">
     <h1>Política de Privacidade</h1>
-    <p>Atualizada em 26 de dezembro de 2026.</p>
-    <p>A ArtiSys, de Ribeirão Preto, SP, desenvolve e vende sistemas de gestão. Esta página explica quais dados pessoais recebemos no site artisys.dev, no nosso WhatsApp e nas compras, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
+    <p>Atualizada em 28 de dezembro de 2026.</p>
+    <p>A ArtiSys, de Ribeirão Preto, SP, desenvolve e vende sistemas de gestão. Esta página explica quais dados pessoais recebemos no site artisys.dev, no nosso WhatsApp, nas compras e no Agente Vendas, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
 
     <h2>Quais dados recebemos</h2>
     <ul>
@@ -55,12 +55,14 @@
 
     <h2>Atendimento automático no WhatsApp</h2>
     <p>Parte das respostas pode ser escrita por inteligência artificial. Para isso, a mensagem e o trecho recente da conversa são processados na infraestrutura da Cloudflare. Se preferir falar com uma pessoa, peça na própria conversa.</p>
+    <p>Nossa equipe também pode usar o Claude, um assistente de inteligência artificial da Anthropic, para ler as conversas do nosso WhatsApp, ver quem ficou sem resposta e escrever sugestões. Nesse uso, o Claude recebe as mensagens, o nome do perfil, o número de telefone e o interesse anotado. Ele não envia mensagens a você.</p>
     <p>Não envie senhas, dados de cartão nem documentos pelo WhatsApp.</p>
 
     <h2>Com quem compartilhamos</h2>
     <ul>
       <li><strong>Meta:</strong> fornece o WhatsApp e transporta as mensagens.</li>
       <li><strong>Cloudflare:</strong> hospeda o site, os bancos de dados e o atendimento automático.</li>
+      <li><strong>Anthropic:</strong> fornece o Claude e processa as conversas que nossa equipe consulta por ele.</li>
       <li><strong>Mercado Livre e empresas de pagamento:</strong> quando você compra por esses canais.</li>
       <li><strong>Autoridades:</strong> quando a lei exigir.</li>
     </ul>
@@ -80,6 +82,27 @@
 
     <h2>Sistemas usados pelos nossos clientes</h2>
     <p>Quando uma empresa usa um sistema da ArtiSys, é ela quem decide quais dados cadastra e como os usa. Se seus dados estão no sistema de uma empresa, fale primeiro com ela. Produtos com política própria seguem o que estiver nela.</p>
+
+    <h2 id="agente-vendas">Agente Vendas: lojas e clientes das lojas</h2>
+    <p>O Agente Vendas é o nosso atendimento por WhatsApp para outras lojas. A loja decide como usar os dados dos clientes dela, e a ArtiSys os processa para prestar o serviço. Se você falou com uma loja, faça seu pedido primeiro a ela.</p>
+    <ul>
+      <li><strong>O que fica guardado:</strong> número, nome do perfil, mensagens, interesse de compra anotado e os dados que a loja cadastra, como produtos, horários e regras de atendimento.</li>
+      <li><strong>Conversas antigas:</strong> se a loja autorizar ao conectar o número, trazemos as dos últimos 30 dias.</li>
+      <li><strong>Inteligência artificial:</strong> as respostas e sugestões são geradas na infraestrutura da Cloudflare.</li>
+      <li><strong>Exclusão:</strong> a loja pode apagar uma conversa no painel. A mensagem, o contato e o interesse anotado são apagados juntos.</li>
+    </ul>
+
+    <h2 id="claude">Conexão do Agente Vendas com o Claude</h2>
+    <p>A loja pode conectar o Agente Vendas à conta dela no Claude, da Anthropic. A conexão é opcional e só começa quando a loja entra com a senha do painel e escolhe a permissão.</p>
+    <ul>
+      <li><strong>Só ler:</strong> o Claude consulta conversas, nomes, telefones, interesses anotados, produtos e configurações daquela loja.</li>
+      <li><strong>Ler e configurar:</strong> também muda dados da loja, regras da inteligência artificial, produtos e perfil do WhatsApp.</li>
+      <li><strong>O que ele não faz:</strong> a conexão não permite enviar mensagens, apagar conversas nem ver dados de outra loja.</li>
+      <li><strong>O que vai para a Anthropic:</strong> o que o Claude consultar passa a fazer parte da conversa na conta de quem conectou e segue os termos e a <a href="https://www.anthropic.com/legal/privacy" rel="noopener">política de privacidade da Anthropic</a>. Apagar uma conversa no Agente Vendas não apaga o que já foi consultado no Claude.</li>
+      <li><strong>O que guardamos da conexão:</strong> um código de acesso protegido, a permissão escolhida e o histórico das mudanças feitas pelo Claude, para poder desfazê-las. Não recebemos o conteúdo das suas conversas com o Claude, só os pedidos que ele faz ao Agente Vendas.</li>
+      <li><strong>Como cortar o acesso:</strong> desconecte o Agente Vendas no Claude ou troque a senha do painel. Sem uso, o acesso vence em 30 dias.</li>
+    </ul>
+    <p>A loja que usar essa conexão deve informar isso aos próprios clientes.</p>
 
     <h2>Segurança</h2>
     <p>Usamos conexão criptografada e acesso restrito por senha. Nenhum sistema é totalmente imune a falhas. Se houver um incidente com risco relevante para você, avisaremos conforme a lei.</p>

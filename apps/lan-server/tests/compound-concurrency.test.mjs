@@ -65,6 +65,7 @@ test('stale payroll confirmation conflicts before duplicating or mutating sheet 
     const cargo = repository.save('cargos', { empresa_id: company.id, nome: 'Encanador', salario_base_centavos: 250000, ativo: 1 })
     const employee = repository.save('funcionarios', { empresa_id: company.id, cargo_id: cargo.id, nome: 'Funcionário', status: 'ativo', salario_centavos: 250000 })
     const payroll = new PayrollService({ repository })
+    payroll.generate({ competencia: '2026-10' })
     const state = payroll.getEmployee({ funcionario_id: employee.id, competencia: '2026-10' })
     const observedRevision = state.sheet.revision ?? 1
 

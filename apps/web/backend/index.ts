@@ -297,7 +297,7 @@ export const handler=router({
     let info:Record<string,any>={mode:'desktop'};
     if(pilot&&scope.enabled&&scope.principal){const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');if(response.ok)info=asRecord(await response.json())}
     const capability=webPremiumCapability(scope.enabled,pilot,info.mode);
-    return json({...capability,pilotReadAllowed:scope.enabled&&scope.principal,...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
+    return json({...capability,pilotReadAllowed:scope.enabled&&scope.principal,...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
   }],
   'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
     const request=runtimeRequest();
@@ -320,19 +320,29 @@ export const handler=router({
     if(response.ok)await audit(scope.member,ctx.user!,'web_started',{edition});
     return response;
   }],
+  // Empresa que veio do Desktop: quem administra abre a edição por aqui, sem voltar ao computador.
+  'POST /api/v1/web-premium/open-editing':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||!scope.principal)return error('Só o administrador principal da empresa pode liberar a edição na web.',403);
+    const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'open-editing');
+    if(response.ok)await audit(scope.member,ctx.user!,'web_editing_opened');
+    return response;
+  }],
   'POST /api/v1/web-premium/transport':[...secured,async(ctx)=>{
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
     if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId)});
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
   }],
   'POST /api/desktop/web-premium/transport':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
     if(!session?.member||!session.device.projectId||session.member.status==='revoked')return error('Dispositivo não autorizado.',403);
     const scope=await premiumBrowserContext({userId:String(session.device.userId||''),email:session.device.email},session.device.projectId);
     if(!scope?.enabled||!scope.principal||scope.member.companyId!==session.device.companyId)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'desktop:'+String(session.device.userId||session.device.id)});
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'desktop:'+String(session.device.userId||session.device.id),actorName:session.device.email});
   }],
   'POST /api/desktop/web-premium/sync':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));

@@ -29,6 +29,13 @@ export async function exerciseSync(base,migrationsDir){
     const file=db.save('arquivos',{nome_original:'contrato.pdf',nome_armazenado:'contrato.pdf',caminho:pdf,tamanho:bytes.length,extensao:'.pdf',mime_type:'application/pdf',hash:createHash('sha256').update(bytes).digest('hex'),origem:'importado'});
     db.save('documentos',{arquivo_id:file.id,empresa_id:company.id,obra_id:work.id,funcionario_id:person.id,titulo:'Contrato QA',categoria:'geral'});
     await assert.rejects(web('GET','/api/v1/contas'),/homologada|autorizado/);
+    // Carga começada e nunca conferida: a web não abre a edição sozinha.
+    const client=service.prepare().clientId();
+    await post('/sync-desktop',{op:'hello',client});assert.equal((await post('/sync-desktop',{op:'start',client,edition:'construtora'})).mode,'mirror');
+    assert.equal((await post('/tenant-info',{})).canOpenEditing,false);
+    await assert.rejects(post('/open-editing',{}),/ainda não foram conferidos/);
+    await assert.rejects(web('POST','/api/v1/fornecedores',{empresa_id:1,nome:'Bloqueado'}),/desativada/);
+    calls.length=0;
     const started=Date.now(),state=await service.start();
     assert.equal(backups,1);assert.equal(state.mode,'bidirectional','conferência igual libera a edição');assert.deepEqual(state.issues,[]);
     assert.equal(state.verification.ok,true,JSON.stringify(state.verification.tables));assert.ok(state.verification.records>24000);
@@ -37,7 +44,25 @@ export async function exerciseSync(base,migrationsDir){
     await service.setMode('mirror');
     assert.equal((await web('GET','/api/v1/contas',undefined,{limit:1})).length,1);
     await assert.rejects(web('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Bloqueado'}),/desativada/);
-    await service.setMode('bidirectional');
+    // Fora do escritório: a edição abre pela web com o computador desligado e cheio de alterações por enviar.
+    db.save('contas',{id:5,valor_centavos:5555});db.db.prepare("INSERT INTO pagamentos_conta(conta_id,valor_centavos,data) VALUES(6,1005,'2026-12-20')").run();
+    assert.equal((await post('/tenant-info',{})).canOpenEditing,true);
+    assert.equal((await post('/open-editing',{})).mode,'bidirectional');assert.equal((await post('/open-editing',{})).mode,'bidirectional','repetir não muda nada');
+    const away=await web('GET','/api/v1/contas/5');await web('PUT','/api/v1/contas/5',{expectedRevision:away.revision,data:{...away,valor_centavos:6666}});
+    await web('POST','/api/v1/finance/accounts/6/payment',{payment:{valor_centavos:1005,data:'2026-12-21',forma_pagamento:'Pix'}});
+    await web('POST','/api/v1/contas',{empresa_id:company.id,obra_id:work.id,tipo:'receber',descricao:'Lançada fora do escritório',competencia:'2026-12',vencimento:'2026-12-28',valor_centavos:4200});
+    // O computador volta: reconhece a liberação, recebe o que é novo e pergunta o que mudou nos dois lados.
+    let back=await service.run();
+    assert.equal(back.mode,'bidirectional');assert.equal(db.db.prepare("SELECT COUNT(*) n FROM contas WHERE descricao='Lançada fora do escritório'").get().n,1);
+    assert.deepEqual(back.conflicts.map(item=>[item.table,item.kind]).sort(),[['contas','edit'],['pagamentos_conta','overlap']]);
+    assert.equal(db.db.prepare('SELECT valor_centavos v FROM contas WHERE id=5').get().v,5555);assert.equal((await web('GET','/api/v1/contas/5')).valor_centavos,6666);
+    assert.equal((await web('GET','/api/v1/pagamentos_conta',undefined,{conta_id:6})).length,1,'o pagamento não dobra');
+    for(const item of back.conflicts){service.resolve(item.id,'remote');await service.running}
+    back=await service.verify();assert.equal(back.verification.ok,true,JSON.stringify(back.verification.tables));
+    assert.equal(db.db.prepare('SELECT valor_centavos v FROM contas WHERE id=5').get().v,6666);
+    assert.equal(db.db.prepare('SELECT COUNT(*) n FROM pagamentos_conta WHERE conta_id=6').get().n,1);
+    assert.equal((await service.setMode('bidirectional')).mode,'bidirectional','o botão do computador continua funcionando');
+    console.log('  edição liberada pela web com o computador desligado: conflito e pagamento em dobro perguntados');
     // Incremental: uma alteração envia um registro.
     calls.length=0;db.save('contas',{id:1,descricao:'Conta alterada'});await service.run();
     assert.deepEqual(calls.filter(call=>call.op==='push').map(call=>call.changes.length),[1]);

@@ -25,7 +25,7 @@ export const HOME_DESTINATIONS = [
   {id:'ramo-outros',label:'Abriu a escolha · Outro ramo'},
   {id:'ramo-seguranca',label:'Abriu o card · Blindora'},
   {id:'ramo-agente',label:'Abriu o card · Agente Vendas'},
-  {id:'blindora',label:'Blindora · Auditar grátis'}
+  {id:'blindora',label:'Blindora · Criar conta grátis'}
 ] as const;
 const homeDestinations=new Set<string>(HOME_DESTINATIONS.map(x=>x.id));
 /** Nova Vitrine ArtiSys (/vitrine, Worker artisys-vitrine): origem separada de /links e do catálogo /sistemas/. */

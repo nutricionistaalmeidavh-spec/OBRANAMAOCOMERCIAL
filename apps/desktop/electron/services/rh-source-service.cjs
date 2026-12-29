@@ -42,6 +42,13 @@ class RhSourceService {
     )
   }
 
+  async generate(payload) {
+    return this.localOrCentral(
+      () => this.localPayroll.generate(payload),
+      () => this.lanClient.payrollGenerate(payload)
+    )
+  }
+
   async saveVariable(payload) {
     return this.localOrCentral(
       () => this.localPayroll.saveVariable(payload),

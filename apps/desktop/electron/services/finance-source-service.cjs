@@ -47,6 +47,33 @@ class FinanceSourceService {
     }
   }
 
+  /** Repetir o mesmo pedido depois de uma queda de rede usa o mesmo identificador e não grava duas vezes. */
+  async write(key, local, central) {
+    const state = this.state()
+    if (state === 'local' || state === 'migration-required') return local()
+    if (state !== 'central-active') return this.blocked()
+    const requestId = this.pendingPaymentRequests.get(key) || this.randomUUID()
+    this.pendingPaymentRequests.set(key, requestId)
+    const result = await central(requestId)
+    this.pendingPaymentRequests.delete(key)
+    return result
+  }
+
+  async accountPayments(id) {
+    const state = this.state()
+    if (state === 'local' || state === 'migration-required') return this.local.accountPayments(id)
+    if (state === 'central-active') return this.lanClient.accountPayments(id)
+    return this.blocked()
+  }
+
+  async reversePayments(id, input, actor) {
+    return this.write(JSON.stringify(['estorno', Number(id), input]), () => this.local.reversePayments(id, input, actor), requestId => this.lanClient.reversePayments(id, input, requestId))
+  }
+
+  async settleAccounts(input) {
+    return this.write(JSON.stringify(['lote', input]), () => this.local.settleAccounts(input), requestId => this.lanClient.settleAccounts(input, requestId))
+  }
+
   async dre(filters = {}) {
     const state = this.state()
     if (state === 'local' || state === 'migration-required') return this.local.dre(filters)

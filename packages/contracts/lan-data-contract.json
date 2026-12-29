@@ -47,6 +47,7 @@
         "categorias_financeiras",
         "contas",
         "pagamentos_conta",
+        "pagamento_conta_estornos",
         "solicitacoes_compra",
         "cotacoes_compra",
         "pedidos_compra",

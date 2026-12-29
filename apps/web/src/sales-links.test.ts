@@ -9,7 +9,7 @@ import { COMPRA_PELO_WHATSAPP } from '../scripts/landings/compra.mjs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const listed = ['pdv-artisys', 'artisys-finance', 'nutriway'];
-// Sem anúncio confirmado: a venda vai direto para o WhatsApp, não para a loja.
+// Sem anúncio confirmado na loja: o segundo caminho é o WhatsApp.
 const whatsappOnly = ['pdv-nexus', 'obra-na-mao'];
 
 describe('Páginas de produto: compra e dúvida em todas', () => {
@@ -26,15 +26,15 @@ describe('Páginas de produto: compra e dúvida em todas', () => {
     expect(page.indexOf('data-product-cta')).toBeLessThan(page.indexOf(channel));
   });
 
-  it.each(['pdv-artisys', 'pdv-nexus', 'obra-na-mao', 'artisys-finance'])('%s vende pelo WhatsApp enquanto o checkout está pausado', (slug) => {
+  it.each([
+    ['pdv-artisys', 'pdv-artisys-restaurantes'], ['pdv-nexus', 'pdv-nexus'],
+    ['obra-na-mao', 'obra-na-mao'], ['artisys-finance', 'artisys-sistema-financeiro']
+  ])('%s leva ao checkout no topo e no final', (slug, offer) => {
     const page = read(`../public/sistemas/${slug}/index.html`);
-    expect(COMPRA_PELO_WHATSAPP).toBe(true);
-    expect(page).not.toMatch(/<a [^>]*href="[^"]*comprar\?oferta=/);
-    for (const cta of ['comprar-topo', 'comprar-final']) {
-      expect(page).toContain(`data-wa-cta="${cta}"`);
-      expect(validWhatsappEvent(slug, cta)).toBe(true);
-    }
-    expect(page.match(/>Comprar pelo WhatsApp<\/a>/g)).toHaveLength(2);
+    expect(COMPRA_PELO_WHATSAPP).toBe(false);
+    expect(page.match(/<a [^>]*href="[^"]*comprar\?oferta=[^"]*"/g)).toHaveLength(2);
+    expect(page).toContain(`/comprar?oferta=${offer}"`);
+    expect(page).not.toContain('data-wa-cta="comprar-');
   });
 
   it.each(['../public/oficina', '../public/gestãoholerites'])('%s mantém os dois canais', (dir) => {

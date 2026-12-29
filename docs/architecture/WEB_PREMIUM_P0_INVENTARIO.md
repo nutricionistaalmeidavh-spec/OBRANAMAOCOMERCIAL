@@ -137,6 +137,7 @@ O Desktop usa better-sqlite3 (WAL, FK, VACUUM INTO, PRAGMA user_version); LAN us
 - /api/v1/rh/payroll/confirm
 - /api/v1/rh/payroll/confirm-receipt-credits
 - /api/v1/rh/payroll/employee
+- /api/v1/rh/payroll/generate
 - /api/v1/rh/payroll/import/commit
 - /api/v1/rh/payroll/import/history
 - /api/v1/rh/payroll/import/preview

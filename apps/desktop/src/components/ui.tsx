@@ -81,7 +81,7 @@ export function Confirm({ open, title, description, onCancel, onConfirm, danger 
 }
 
 export function Segmented({ options, value, onChange }: { options: { value: string; label: string }[]; value: string; onChange: (value: string) => void }) {
-  return <div className="segmented">{options.map((option) => <button key={option.value} className={value === option.value ? 'active' : ''} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>
+  return <div className="segmented">{options.map((option) => <button type="button" key={option.value} className={value === option.value ? 'active' : ''} onClick={() => onChange(option.value)}>{option.label}</button>)}</div>
 }
 
 export function Status({ value }: { value: string }) {

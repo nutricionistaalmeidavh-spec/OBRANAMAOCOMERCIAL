@@ -456,6 +456,9 @@ function registerIpc() {
   ipcMain.handle('contracts:addendum', envelope((payload) => services.contracts.createAddendum(payload)))
   ipcMain.handle('dre:get', envelope((filters) => services.finance.dre(filters)))
   ipcMain.handle('accounts:payment', envelope(({ id, payment }) => services.finance.accountPayment(id, payment)))
+  ipcMain.handle('accounts:payments', envelope(({ id }) => services.finance.accountPayments(id)))
+  ipcMain.handle('accounts:payments-reverse', envelope(({ id, input }) => services.finance.reversePayments(id, input, accounts.current()?.email || 'operador-local')))
+  ipcMain.handle('accounts:settle', envelope((input) => services.finance.settleAccounts(input)))
   ipcMain.handle('bank:list', envelope(payload => services.bankFinance.listAccounts(payload)))
   ipcMain.handle('bank:manual-balances', envelope(payload => services.bankFinance.listManualBalances(payload)))
   ipcMain.handle('bank:record-balance', envelope(payload => services.bankFinance.recordManualBalance(payload)))
@@ -559,6 +562,7 @@ function registerIpc() {
   ipcMain.handle('employees:admission-commit', envelope(({ token }) => services.employeeBatch.commit(token)))
   ipcMain.handle('employees:export-report', envelope(payload => exportEmployeeReport({ dataAccess: services.dataAccess, dialog, window: mainWindow }, payload)))
   ipcMain.handle('payroll:employee', envelope((payload) => services.payroll.getEmployee(payload)))
+  ipcMain.handle('payroll:generate', envelope((payload) => services.payroll.generate(payload)))
   ipcMain.handle('payroll:save-variable', envelope((payload) => services.payroll.saveVariable(payload)))
   ipcMain.handle('payroll:remove-variable', envelope(({ id }) => services.payroll.removeVariable(id)))
   ipcMain.handle('payroll:confirm', envelope(async (payload) => {

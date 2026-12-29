@@ -59,6 +59,8 @@ class BankP0Service{
   const batch=this.db.prepare('SELECT * FROM reconciliacao_lotes WHERE id=?').get(positiveId(id,'Conciliação'))
   if(!batch)throw Error('Conciliação não encontrada.')
   const entries=this.db.prepare('SELECT a.pagamento_id pagamentoId,a.valor_centavos valorCentavos,c.descricao,p.data,c.obra_id obraId FROM reconciliacao_alocacoes a JOIN pagamentos_conta p ON p.id=a.pagamento_id JOIN contas c ON c.id=p.conta_id WHERE a.lote_id=? ORDER BY a.id').all(id)
+  // Conciliação desfeita cuja baixa foi estornada depois: o vínculo ficou guardado no estorno.
+  if(batch.status==='reversed')entries.push(...this.db.prepare("SELECT NULL pagamentoId,json_extract(j.value,'$.valor_centavos') valorCentavos,c.descricao,e.data,c.obra_id obraId FROM pagamento_conta_estornos e JOIN json_each(e.conciliacoes_json) j JOIN contas c ON c.id=e.conta_id WHERE e.conciliacoes_json IS NOT NULL AND json_extract(j.value,'$.lote_id')=? ORDER BY e.id").all(batch.id))
   return{id:batch.id,empresaId:batch.empresa_id,contaBancariaId:batch.conta_bancaria_id,transacaoId:batch.transacao_bancaria_id,status:batch.status,createdAt:batch.created_at,createdBy:batch.created_by,reversedAt:batch.reversed_at,reverseReason:batch.reverse_reason,allocatedCents:entries.reduce((s,a)=>s+Number(a.valorCentavos),0),allocations:entries}
  }
  listReconciliations({empresaId,contaBancariaId,transacaoId}={}){

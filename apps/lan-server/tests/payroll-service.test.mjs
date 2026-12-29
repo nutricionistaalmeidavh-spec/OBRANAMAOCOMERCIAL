@@ -21,6 +21,7 @@ function fixture() {
 test('folha central pré-cria salário/benefícios e aceita variável com paridade local', () => {
   const f = fixture()
   try {
+    f.payroll.generate({ competencia: '2026-10' })
     const first = f.payroll.getEmployee({ funcionario_id: f.employee.id, competencia: '2026-10' })
     assert.equal(first.sheet.revision, 1)
     assert.ok(first.launches.some(item => item.tipo === 'salario' && !item.editavel))
@@ -34,6 +35,7 @@ test('folha central pré-cria salário/benefícios e aceita variável com parida
 test('folha central confirma quinzena atomicamente e rejeita confirmação duplicada', () => {
   const f = fixture()
   try {
+    f.payroll.generate({ competencia: '2026-10' })
     const initial = f.payroll.getEmployee({ funcionario_id: f.employee.id, competencia: '2026-10' })
     const payload = { funcionario_id: f.employee.id, competencia: '2026-10', quinzena: 1, data: '2026-10-15', forma_pagamento: 'PIX', expectedRevision: initial.sheet.revision }
     const reviewedAmount = f.payroll.pending(payload.competencia).find(row => row.funcionario_id === f.employee.id && row.quinzena === 1).valor_centavos
@@ -53,6 +55,7 @@ test('folha central confirma quinzena atomicamente e rejeita confirmação dupli
 test('falha após inserir pagamento reverte toda confirmação da folha', () => {
   const f = fixture()
   try {
+    f.payroll.generate({ competencia: '2026-10' })
     const state = f.payroll.getEmployee({ funcionario_id: f.employee.id, competencia: '2026-10' })
     assert.ok(state.launches.length > 0)
     f.repository.connection().exec(`
@@ -156,6 +159,7 @@ test('importação central rejeita duplicidade por hash, aba e competência', ()
 test('folha central cria conta canônica e baixa financeira com o pagamento confirmado', () => {
   const f=fixture()
   try{
+    f.payroll.generate({competencia:'2026-10'})
     const state=f.payroll.getEmployee({funcionario_id:f.employee.id,competencia:'2026-10'})
     const sheet=f.repository.get('folhas_pagamento',state.sheet.id)
     assert.ok(sheet.conta_id)
@@ -175,6 +179,7 @@ test('folha central cria conta canônica e baixa financeira com o pagamento conf
 test('folha central mantém uma única conta e atualiza o valor quando variável muda antes do pagamento', () => {
   const f=fixture()
   try{
+    f.payroll.generate({competencia:'2026-11'})
     const state=f.payroll.getEmployee({funcionario_id:f.employee.id,competencia:'2026-11'})
     const accountId=f.repository.get('folhas_pagamento',state.sheet.id).conta_id
     f.payroll.saveVariable({funcionario_id:f.employee.id,competencia:'2026-11',tipo:'diaria',descricao:'Diária',natureza:'credito',quinzena:1,valor_centavos:10000,expectedRevision:state.sheet.revision})

@@ -152,6 +152,14 @@ export class LanContractClient {
     return this.request('POST', `/api/v1/finance/accounts/${Number(id)}/payment`, { body: { requestId, payment } })
   }
 
+  async accountPayments(id) { return this.request('GET', `/api/v1/finance/accounts/${Number(id)}/payments`) }
+  async reversePayments(id, input, requestId) {
+    return this.request('POST', `/api/v1/finance/accounts/${Number(id)}/payments/reverse`, { body: { requestId, baixas: input?.baixas, motivo: input?.motivo } })
+  }
+  async settleAccounts(input, requestId) {
+    return this.request('POST', '/api/v1/finance/accounts/settle', { body: { ...input, requestId } })
+  }
+
   async bankList(payload) { return this.request('GET', '/api/v1/finance/bank-accounts', { query: payload }) }
   async bankManualBalances(payload) { return this.request('GET', '/api/v1/finance/bank-balances', { query: payload }) }
   async bankRecordBalance(payload) { return this.request('POST', '/api/v1/finance/bank-balances', { body: payload }) }
@@ -219,6 +227,10 @@ export class LanContractClient {
 
   async payrollEmployee(payload) {
     return this.request('POST', '/api/v1/rh/payroll/employee', { body: payload })
+  }
+
+  async payrollGenerate(payload) {
+    return this.request('POST', '/api/v1/rh/payroll/generate', { body: payload })
   }
 
   async payrollSaveVariable(payload) {
