@@ -16,8 +16,8 @@ Superdesign drafts are branch-based and have not been overwritten.
 - [Command Center - Version 2](https://p.superdesign.dev/draft/a9d07fd8-0e57-4cd7-9918-fe1c5fa1e2cb)
 
 Implementation module: `src/modules/command-center/`.
-Preserved classic module: `src/modules/classic-ui/`.
+Classic module (disabled, not routed): `src/modules/classic-ui/`.
 
 ## Layout selection
 
-Both layouts are available in Settings > Layout da interface. The selection is stored locally in `configuracoes.layout_interface`; switching reloads only the renderer and preserves all business data.
+Only the Command Center is available since 2026-12-29. The classic layout was disabled; a saved `configuracoes.layout_interface = classic` is ignored and business data is untouched.

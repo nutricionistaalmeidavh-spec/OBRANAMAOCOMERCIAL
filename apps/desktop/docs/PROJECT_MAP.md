@@ -64,7 +64,7 @@ Ao mudar uma operação que cruza camadas, confira apenas os pontos corresponden
 - `src/components/AppShell.tsx`: navegação e estrutura visual global do layout clássico.
 - `src/components/ui.tsx`: componentes reutilizáveis de interface.
 - `src/modules/command-center/`: interface ativa, incluindo o shell ArtiSys e versões especializadas de Painel, DRE e Financeiro.
-- `src/modules/classic-ui/`: interface anterior preservada como fallback de compatibilidade.
+- `src/modules/classic-ui/`: interface anterior, desativada em 29/12/2026; nenhuma rota usa este código.
 - `src/pages/ProcurementContractsHubPage.tsx`: hub de Compras e Contratos com acesso aos módulos existentes.
 - `src/pages/SettingsHubPage.tsx`: hub de Documentos, Importação e Configurações do sistema.
 - `src/hooks/useAsync.ts`: carregamento assíncrono usado pelas páginas.

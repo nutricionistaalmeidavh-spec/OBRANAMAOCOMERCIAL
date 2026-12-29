@@ -144,7 +144,7 @@ try{
     const calls=[];window.__onboardingCalls=calls;
     const mark=(name,payload)=>{calls.push({name,payload:payload??null})};
     window.fluxoDre={
-      app:{getLayout:async()=> 'classic'},
+      app:{},
       conflicts:{onRevisionConflict:()=>()=>{}},
       online:{
         state:async()=>({linked:false,baseUrl:'https://obra.qa.example.test',pending:null,storageRequired:null}),
