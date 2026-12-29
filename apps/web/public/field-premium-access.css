@@ -1,5 +1,5 @@
 /* Block 2 — premium access, preparation and employee surfaces. */
-body.field-access-active{background:linear-gradient(180deg,#f9fbff 0%,#f4f7fc 58%,#f8faff 100%);color:#101936}
+body.field-access-active{background:#e4ecf8;color:#101936}
 body.field-access-active .top,body.field-access-active .nav{display:none!important}
 body.field-access-active .shell{min-height:100vh;padding-bottom:0;background:transparent}
 body.field-access-active main{padding:18px 16px calc(28px + env(safe-area-inset-bottom));min-height:100vh}

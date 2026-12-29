@@ -65,7 +65,7 @@ body.premium-renderer-body{min-width:0;min-height:100vh;margin:0;padding:0;backg
 .premium-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:14px;padding:18px}
 .premium-step-number{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#e6eeff;color:var(--primary-dark);font-size:13px;font-weight:700}
 .premium-step.is-done .premium-step-number{background:var(--primary);color:#fff}
-.premium-step.is-locked .premium-step-number{background:#edf0f5;color:#66738d}
+.premium-step.is-locked .premium-step-number{background:#e6ebf3;color:#4b5875}
 .premium-step-body{display:grid;gap:14px;justify-items:start;min-width:0}
 .premium-step-body>*{margin:0;min-width:0;max-width:100%}
 .premium-step-body h2{margin:3px 0 0;font-size:14px;color:var(--heading)}

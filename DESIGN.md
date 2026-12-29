@@ -7,8 +7,10 @@ colors:
   primary: "#0B59F5"
   cyan: "#0BB8F0"
   ink: "#101936"
-  muted: "#69758F"
-  background: "#F5F7FC"
+  muted: "#53617D"
+  background: "#E4ECF8"
+  header: "#EDF3FD"
+  highlight: "#0A2D78"
   surface: "#FFFFFF"
   success: "#0C929D"
   warning: "#D77724"
@@ -61,6 +63,13 @@ Uma central de operações de engenharia: leitura rápida, estados inequívocos 
 ## Colors
 
 `navy` ancora navegação e identidade; `primary` é reservado a ações e foco; `cyan` é acento secundário. `success`, `warning` e `danger` são semânticos e nunca decorativos. Superfícies operacionais usam `background` + `surface`, com `border` para separação antes de sombra.
+
+- O fundo é azulado (`background`) para o cartão branco aparecer. Cabeçalho de cartão usa `header`; cabeçalho de tabela usa `#DFE9FA`.
+- Cada tela tem no máximo um bloco em azul-marinho (`highlight`), para o número principal: Caixa no Painel, totais em Obras, total do mês na Folha.
+- Resumos usam fundo de situação: verde-água `#DCF3F1` (pago, sobra), laranja `#FFECD6` (vencido, atenção), vermelho `#FDE8EA` (negativo) e `header` para o neutro.
+- "Em andamento" é situação normal: usa azul (`status-info`), nunca laranja.
+- Aba ativa é azul cheio com texto branco. Texto sobre fundo colorido mantém contraste mínimo de 4,5:1.
+- A mesma cor de fundo vale na web, no portal, no login e no celular (Obra360 e Gestão).
 
 ## Typography
 

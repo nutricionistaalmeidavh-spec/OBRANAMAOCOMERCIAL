@@ -173,3 +173,11 @@
 .cp-snapshot-placeholder{color:transparent;background:#edf3ff;border-color:transparent;min-height:38px}
 .cp-wordmark{overflow-wrap:anywhere;white-space:normal;line-height:1.05}
 .cp-project-switch{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-weight:600;color:#4f5d75}.cp-project-switch select{flex:1;min-height:44px;border:1px solid #edf3ff;border-radius:12px;padding:0 12px;font:inherit;background:#fff}
+
+/* Cor: mesmo fundo azulado do sistema, com títulos e resumos no tom da marca. */
+html:has(.mh-portal-body),.mh-portal-body,.cp-startup{background:#e4ecf8}
+.cp-login{background:radial-gradient(ellipse 130% 35% at 50% 0%,#cfdff9 0%,transparent 100%)}
+.mh-portal-body :is(.cp-welcome h1,.cp-section h2,.cp-login-form h1){color:#0a2d78}
+.mh-portal-body :is(.cp-context,.cp-attention,.cp-metrics,.cp-module,.mh-empty){border-color:#cdd9ec;box-shadow:0 4px 14px #1432720d}
+.is-web-home .premium-pilot::before{background:#edf3fd;border-color:#cdd9ec}
+@media(min-width:720px){.cp-login{background:radial-gradient(ellipse 130% 35% at 50% 0%,#dbe7fb 0%,transparent 100%),#fff}}
