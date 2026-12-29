@@ -268,3 +268,21 @@ body.field-shell-active .management-kpi.revenue .management-kpi-head strong{colo
 body.field-shell-active .management-kpi.expense .management-kpi-head strong{color:#076b72}
 body.field-shell-active .management-kpi.due .management-kpi-head strong{color:#8a4a0f}
 body.field-shell-active .management-kpi.due .management-kpi-icon{color:#8a4a0f;background:#fff5e8}
+
+/* Cartões de ação: o título nunca corta a palavra e o ícone fica ao lado do texto. */
+body.field-shell-active .quick-action .quick-action-copy strong,
+body.field-shell-active .quick-action .quick-action-copy span{overflow-wrap:break-word;word-break:normal}
+body.field-shell-active .quick-action:not(.quick-action-enhanced)>.quick-action-glyph{grid-column:1;font-size:17px;color:#2159ee;background:#edf2ff}
+body.field-shell-active .quick-action:not(.quick-action-enhanced)>.quick-action-copy{grid-column:2;color:inherit}
+body.field-shell-active .quick-action:not(.quick-action-enhanced)>.quick-action-copy strong{display:block;color:#111a36}
+body.field-shell-active .quick-action:not(.quick-action-enhanced)>.quick-action-copy>span{display:block;color:#5f6b86}
+@media(max-width:480px){
+  /* Dois cartões por linha: ícone e seta em cima, texto na largura toda. */
+  body.field-shell-active .obra360-actions>.quick-action.quick-action-enhanced{grid-template-columns:36px minmax(0,1fr);align-content:start}
+  body.field-shell-active .obra360-actions>.quick-action-enhanced>.quick-action-copy{grid-column:1 / -1;grid-row:2}
+  body.field-shell-active .obra360-actions>.quick-action.quick-action-enhanced:after{grid-column:2;grid-row:1}
+}
+@media(max-width:340px){
+  body.field-shell-active .hero .stat{padding-left:8px;padding-right:6px}
+  body.field-shell-active .hero .stat span{font-size:11px;letter-spacing:-.01em}
+}

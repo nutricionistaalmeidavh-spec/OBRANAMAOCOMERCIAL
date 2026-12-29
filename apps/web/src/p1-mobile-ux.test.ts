@@ -73,6 +73,15 @@ describe('P1 mobile UX stability',()=>{
     expect(css).toContain('.management-section>.section-head p{');
   });
 
+  it('não corta palavras nos cartões de ação do celular',()=>{
+    const css=source('../public/field-premium-v2.css');
+    const cartoes=css.slice(css.indexOf('/* Cartões de ação'));
+    expect(cartoes).toContain('overflow-wrap:break-word;word-break:normal');
+    expect(cartoes).toContain('.obra360-actions>.quick-action-enhanced>.quick-action-copy{grid-column:1 / -1;grid-row:2}');
+    expect(cartoes).toContain('.quick-action:not(.quick-action-enhanced)>.quick-action-copy{grid-column:2');
+    for(const page of ['../obra.html','../gestao.html','../sistema.html'])expect(source(page)).toContain('field-premium-v2.css?v=20261229-cartoes-1');
+  });
+
   it('renders a usable Gestão shell before requesting the remote summary',()=>{
     const entry=source('./main.ts');
     const section=entry.slice(entry.indexOf('async function loadManagementOnly('),entry.indexOf('function injectAdminSettings('));

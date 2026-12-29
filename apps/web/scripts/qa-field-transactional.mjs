@@ -82,7 +82,10 @@ try{
     await page.goto(`${base}/obra.html#obra`,{waitUntil:'domcontentloaded'});await page.locator('#newPlan').waitFor({state:'visible'});
     if(!(await page.title()).includes('Obra QA Integrada'))throw new Error(`${viewport.name}: project identity was not loaded from remote bootstrap`);await page.getByText('Fixture QA').waitFor({state:'visible'});await shot('01-day-remote-state');
     // Obra360 stages come from the canonical subetapas; the unused hydraulic template is gone, history in use stays.
-    await page.locator('nav [data-screen="obra360"]').click();await page.locator('.quick-action[data-screen="floors"]').first().click();
+    await page.locator('nav [data-screen="obra360"]').click();await page.locator('.quick-action-copy strong').first().waitFor();
+    const cortadas=await page.locator('.quick-action-copy strong').evaluateAll(titulos=>titulos.filter(t=>!t.textContent.trim().includes(' ')&&new Set([...(()=>{const r=document.createRange();r.selectNodeContents(t);return r.getClientRects()})()].map(b=>Math.round(b.top))).size>1).map(t=>t.textContent));
+    if(cortadas.length)throw new Error(`${viewport.name}: palavra cortada no cartão: ${cortadas.join(', ')}`);
+    await page.locator('.quick-action[data-screen="floors"]').first().click();
     await page.locator('[data-floor]').first().click();
     if(viewport.name==='desktop')await page.getByText('Água fria').first().waitFor({state:'visible'});
     else{await page.getByText('AF/AQ',{exact:true}).first().waitFor({state:'visible'});if(await page.getByText('Água fria').count())throw new Error('mobile: canonical stage of another work leaked')}
