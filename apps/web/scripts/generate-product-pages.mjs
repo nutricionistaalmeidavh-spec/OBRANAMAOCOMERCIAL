@@ -1,4 +1,6 @@
 import { renderObraNaMaoPage } from './landings/obra-na-mao.mjs';
+import { renderPdvFrotaRastreioPage } from './landings/pdv-frota-rastreio.mjs';
+import { gerarConteudoObras } from './landings/conteudo-obras.mjs';
 import { CONVERSA, renderAgenteTelas } from './landings/agente-vendas.mjs';
 import { renderSalesLinks } from './landings/sales-links.mjs';
 import { linkDeCompra, marcaDeCompra, textoDeCompra } from './landings/compra.mjs';
@@ -221,6 +223,7 @@ function renderFinanceFeatures() {
 function renderProductPage(product) {
   const seo = buildPageSeo(artisysSeoConfig, `/sistemas/${product.slug}`);
   if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
+  if (product.slug === 'pdv-frota-rastreio') return renderPdvFrotaRastreioPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
   // Antes da liberação não há compra: o botão principal já abre o WhatsApp e o segundo leva às telas.
   const espera = product.status === 'waitlist';
@@ -354,6 +357,8 @@ export function generateCatalogPages() {
     mkdirSync(dir, { recursive: true });
     writeFileSync(new URL('index.html', dir), renderCollectionPage(collection, products), 'utf8');
   }
+
+  gerarConteudoObras();
 
   return { individualPages: individualProducts.length, collectionPages: catalog.collections.length };
 }

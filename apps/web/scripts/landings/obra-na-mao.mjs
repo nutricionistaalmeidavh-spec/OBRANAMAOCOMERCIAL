@@ -7,15 +7,19 @@ const MEDIA = '/sistemas/obra-na-mao-media';
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Gráfico com os números da tela real do painel (painel.webp): julho a dezembro, em milhares de reais.
+// Gráfico de demonstração, de julho a dezembro, em milhares de reais. Os números são só dele, não da tela painel.webp.
 const GRAFICO = `<div class="grafico" data-mov="grafico" role="img" aria-label="De julho a dezembro, dados de demonstração. Em dezembro: receitas de R$ 91.000, despesas de R$ 52.000 e resultado de R$ 39.000"><dl class="grafico-numeros"><div style="--cor:#0257e6"><dt>Receitas</dt><dd data-serie="52,142,71,58,84,91">R$ 91.000</dd></div><div style="--cor:#12806a"><dt>Despesas</dt><dd data-serie="31,38,40,36,47,52">R$ 52.000</dd></div><div style="--cor:#6d28d9"><dt>Resultado</dt><dd data-serie="21,104,31,22,37,39">R$ 39.000</dd></div></dl><div class="grafico-area"><svg viewBox="0 0 600 240" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1H600M0 60H600M0 120H600M0 180H600M0 239H600" stroke="#dfe6f2" stroke-width="1.5" vector-effect="non-scaling-stroke"/><g class="grafico-curvas" fill="none"><path d="M0 162C54 162 66 27 120 27C174 27 186 133.5 240 133.5C294 133.5 306 153 360 153C414 153 426 114 480 114C534 114 546 103.5 600 103.5V240H0Z" fill="#dce8ff" opacity=".8"/><path d="M0 193.5C54 193.5 66 183 120 183C174 183 186 180 240 180C294 180 306 186 360 186C414 186 426 169.5 480 169.5C534 169.5 546 162 600 162V240H0Z" fill="#cfe9e2" opacity=".75"/><g stroke-width="4" stroke-linecap="round"><path d="M0 162C54 162 66 27 120 27C174 27 186 133.5 240 133.5C294 133.5 306 153 360 153C414 153 426 114 480 114C534 114 546 103.5 600 103.5" stroke="#0257e6" vector-effect="non-scaling-stroke"/><path d="M0 193.5C54 193.5 66 183 120 183C174 183 186 180 240 180C294 180 306 186 360 186C414 186 426 169.5 480 169.5C534 169.5 546 162 600 162" stroke="#12806a" vector-effect="non-scaling-stroke"/></g></g></svg><ul class="grafico-meses"><li>jul</li><li>ago</li><li>set</li><li>out</li><li>nov</li><li>dez</li></ul></div></div>`;
 
 const showcase = [
   ['rdo', 'Diário de obra', 'O RDO de cada dia, sem caderno.', 'Data, etapa, clima, atividades e status de cada dia de obra, em uma lista que você filtra por obra e etapa.', ['Equipe, equipamentos, ocorrências e anexos', 'Materiais usados ligados ao dia', 'PDF pronto para mandar ao cliente']],
+  ['celular', 'No celular', 'A equipe registra direto do canteiro.', 'O encarregado abre o dia, marca a presença e fecha o RDO pelo celular. O escritório recebe na mesma obra.', ['Presença e etapa de cada pessoa', 'Tarefas e pendências da obra', 'RDO revisado e fechado no fim do dia']],
   ['estoque', 'Estoque por obra', 'Quanto entrou, quanto saiu e quanto sobrou.', 'Cada material tem entradas, saídas e saldo por obra e etapa. A entrega parcial do fornecedor fica registrada.', ['Pedidos de compra e notas recebidas', 'Histórico de movimentações', 'Importação por planilha, Excel ou CSV']],
   ['painel', 'Painel de comando', 'A empresa inteira em uma tela.', 'Receitas, despesas, resultado, contas vencidas e a evolução mês a mês, com o status de todas as obras ao lado.', ['Margem calculada automaticamente', 'Volume contratado e saldo a medir', 'Filtro por empresa e período']],
   ['obras', 'Obras', 'Todas as obras, cada uma com seus números.', 'Contrato, início, previsão e avanço físico de cada obra. Você troca de obra sem perder o contexto.', ['Várias obras e empresas', 'Etapas, subetapas e planejamento', 'Medições ligadas ao contas a receber']],
-  ['dre', 'Financeiro e DRE', 'Saiba se a obra dá lucro enquanto ela roda.', 'DRE por empresa, obra e competência, com previsto e realizado lado a lado. Exporta para CSV.', ['Contas a pagar e receber', 'Fluxo de caixa', 'Despesas por categoria']],
+  ['caixa', 'Fluxo de caixa', 'Veja o aperto antes de ele chegar.', 'O painel soma o que está em conta, o que vai entrar e o que vai sair nos próximos 30 dias, e marca o dia de menor saldo.', ['Contas vencidas e recebimentos atrasados no topo', 'Medição aprovada que falta faturar', 'Previsão por obra ou da empresa inteira']],
+  ['contas', 'Contas a pagar e receber', 'O que venceu e o que falta pagar.', 'Cada conta tem obra, categoria, vencimento e situação. O pagamento em parte também fica registrado.', ['Busca e filtro por empresa, obra e período', 'Totais pagos, em aberto e vencidos', 'Histórico de cada baixa']],
+  ['folha', 'Folha de pagamento', 'O que cada pessoa recebe e o que falta pagar.', 'A folha do mês separa as quinzenas e mostra salário, adicionais, benefícios e descontos de cada pessoa.', ['Filtro por empresa e obra', 'Importação por planilha', 'Exporta em Excel e PDF']],
+  ['dre', 'Financeiro e DRE', 'Saiba se a obra dá lucro enquanto ela roda.', 'DRE por empresa, obra e competência, com previsto e realizado lado a lado. Exporta para CSV.', ['Receitas e despesas por categoria', 'Visão mensal ou anual', 'Resultado por competência']],
 ];
 
 const faq = [
@@ -68,7 +72,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <ul class="hero-points"><li>Licença anual, sem mensalidade</li><li>Windows + acesso pelo celular</li><li>Várias obras e empresas</li></ul>
         </div>
         <figure class="hero-shot">
-          <a href="#telas"><img src="${MEDIA}/painel.webp" width="1440" height="900" alt="Painel de comando do Obra na Mão com receitas, despesas, resultado e status das obras." fetchpriority="high" decoding="async"></a>
+          <a href="#telas"><img src="${MEDIA}/painel.webp" width="1440" height="900" alt="Painel do Obra na Mão com o que precisa de atenção, o caixa dos próximos 30 dias e o resultado do mês." fetchpriority="high" decoding="async"></a>
           <figcaption>Tela real do sistema · dados de demonstração</figcaption>
         </figure>
       </div>
@@ -96,7 +100,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <div class="show-copy"><p class="tag">${esc(tag)}</p><h3>${esc(t)}</h3><p>${esc(d)}</p><ul class="checks">${bullets.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
           <figure class="show-shot">${k === 'painel' ? GRAFICO : `<div class="frame"><span></span><span></span><span></span></div><img src="${MEDIA}/${k}-zoom.webp" loading="lazy" decoding="async" alt="${esc(t)}: tela real do Obra na Mão.">`}</figure>
         </article>`).join('')}</div>
-        <p class="note">Telas reais do aplicativo e gráfico com os mesmos dados de demonstração.</p>
+        <p class="note">Telas reais do aplicativo e gráfico, com dados de demonstração.</p>
       </div>
     </section>
 
@@ -144,8 +148,15 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <div class="faq">${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
       </div>
     </section>
+
+    <section class="section" aria-labelledby="guia-title">
+      <div class="wrap narrow">
+        <h2 id="guia-title">Guia gratuito para controlar a obra</h2>
+        <ul class="checks"><li><a href="/obras/modelo-de-rdo/">Modelo de RDO em Excel e PDF</a></li><li><a href="/obras/como-preencher-rdo/">Como preencher o RDO</a></li><li><a href="/obras/controle-de-material/">Controle de material e perda</a></li><li><a href="/obras/medicao-de-obra/">Medição com retenção</a></li><li><a href="/obras/lucro-da-obra/">Como saber se a obra dá lucro</a></li></ul>
+      </div>
+    </section>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>Obra na Mão · ArtiSys</span><a href="/outros-sistemas/">Todos os sistemas</a><a href="/">Página inicial</a></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>Obra na Mão · ArtiSys</span><a href="/obras/">Guia de obras</a><a href="/outros-sistemas/">Todos os sistemas</a><a href="/">Página inicial</a></div></footer>
 </body>
 </html>
 `;
