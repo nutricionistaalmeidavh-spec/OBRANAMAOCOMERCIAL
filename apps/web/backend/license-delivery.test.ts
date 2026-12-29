@@ -9,7 +9,7 @@ describe('Obra na Mão automatic licensing email',()=>{
     expect(message.to).toBe('cliente@example.com');
     expect(message.text).toContain('ABCD1234EFGH');
     for(const body of [message.text,message.html]){
-      expect(body).toContain('desktop-commercial-v2.1.30/Obra-na-Mao-Desktop-Setup-2.1.30.exe');
+      expect(body).toContain('desktop-commercial-v2.1.38/Obra-na-Mao-Desktop-Setup-2.1.38.exe');
       expect(body).toContain('Obra-na-Mao-Desktop-v2.1.11-macOS-Apple-Silicon.dmg');
       expect(body).toContain('Obra-na-Mao-Desktop-v2.1.11-macOS-Intel.dmg');
       expect(body).not.toContain('2.1.6');
