@@ -29,7 +29,7 @@ const linhaDoTempo = () => `<figure class="quadro"><figcaption>O caminho do Livr
 /** Cor do painel por assunto, como na página inicial. */
 export const TONS = { registrar: 'azul', planejar: 'areia', comprar: 'amarelo', receber: 'verde' };
 export const VISUAL = {
-  'como-preencher-rdo': ['registrar', () => tela(`${MEDIA}/rdo-zoom.webp`, 1800, 806, 'Diário de obra do Obra na Mão, com data, etapa, clima, atividades e situação')],
+  'como-preencher-rdo': ['registrar', () => tela(`${MEDIA}/rdo-zoom.webp`, 1847, 1005, 'Diário de obra do Obra na Mão, com data, etapa, clima, atividades e situação')],
   'modelo-de-rdo': ['registrar', () => `<figure class="folha"><img src="/obras-arquivos/modelo-rdo.webp" width="900" height="1273" alt="Primeira página do modelo de RDO preenchida com um dia de exemplo" fetchpriority="high" decoding="async"></figure>`],
   'rdo-e-obrigatorio': ['registrar', linhaDoTempo],
   'rdo-instalacao-hidraulica': ['registrar', prumada],
@@ -44,7 +44,7 @@ export const VISUAL = {
 };
 const TELAS = {
   rdo: ['rdo-zoom', 1847, 1005, 'Lista do diário de obra'], estoque: ['estoque-zoom', 1847, 816, 'Estoque com entradas, saídas e saldo por obra'],
-  contas: ['contas-zoom', 1615, 891, 'Contas a pagar com vencimento, situação e valor'], caixa: ['caixa-zoom', 927, 643, 'Caixa dos próximos 30 dias, com o dia de menor saldo'], obras: ['obras-zoom', 970, 915, 'Obras com contrato, prazo e avanço físico'], painel: ['painel-zoom', 1615, 931, 'Painel com contas vencidas, caixa e resultado do mês'],
+  dre: ['dre-zoom', 1847, 864, 'DRE com receitas e despesas'], contas: ['contas-zoom', 1615, 891, 'Contas a pagar com vencimento, situação e valor'], caixa: ['caixa-zoom', 927, 643, 'Caixa dos próximos 30 dias, com o dia de menor saldo'], obras: ['obras-zoom', 970, 915, 'Obras com contrato, prazo e avanço físico'], painel: ['painel-zoom', 1615, 931, 'Painel com contas vencidas, caixa e resultado do mês'],
 };
 const TELA_DE = { 'controle-de-material': 'estoque', 'compras-para-obra': 'contas', 'lucro-da-obra': 'dre', 'cronograma-de-obra': 'obras', 'aditivo-de-obra': 'obras', 'medicao-de-obra': 'obras', 'fluxo-de-caixa-da-obra': 'caixa', 'orcamento-de-obra': 'painel' };
 export const telaDoSistema = (slug) => {
