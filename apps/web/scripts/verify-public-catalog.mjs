@@ -193,7 +193,7 @@ for (const product of catalog.products) {
       assert.match(page, /loja e clientes fictícios/, 'telas identificadas como exemplo');
       assert.match(page, /R\$ 19,90 e o Automático, R\$ 39,90/, 'preço dos dois planos');
       assert.doesNotMatch(page, /em breve/i, 'já está à venda');
-      assert.doesNotMatch(page, /Comprar/, 'a venda é pela conversa no WhatsApp');
+      assert.equal(page.match(/data-product-cta href="https:\/\/agente\.artisys\.dev\/assinar"/g)?.length, 2, 'os dois botões abrem a assinatura');
     }
     if (product.slug === 'obra-na-mao') {
       assert.match(page, /href="\/sistemas\/obra-na-mao-media\/obra-na-mao\.css"/, 'Obra na Mão has its own landing stylesheet');

@@ -1,6 +1,6 @@
 import { renderObraNaMaoPage } from './landings/obra-na-mao.mjs';
 import { CONVERSA, renderAgenteTelas } from './landings/agente-vendas.mjs';
-import { renderSalesLinks } from './landings/sales-links.mjs';
+import { renderSalesLinks, whatsappHref } from './landings/sales-links.mjs';
 import { linkDeCompra, marcaDeCompra, textoDeCompra } from './landings/compra.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -222,11 +222,11 @@ function renderProductPage(product) {
   const seo = buildPageSeo(artisysSeoConfig, `/sistemas/${product.slug}`);
   if (product.slug === 'obra-na-mao') return renderObraNaMaoPage(product, { headTags: renderHeadTags(seo) });
   const access = product.accessHref ? `<a class="button secondary" href="${escapeHtml(product.accessHref)}"${externalAttrs(product.accessHref)}>Já sou cliente</a>` : '';
-  // A venda é pela conversa: o botão principal já abre o WhatsApp e o segundo leva às telas.
-  const conversa = product.status === 'contact';
-  const marca = (position) => conversa ? ` data-wa-cta="avisar-${position}"` : marcaDeCompra(product, position);
-  const sales = (position) => conversa ? (position === 'topo' ? '<a class="button whatsapp" href="#telas">Ver as telas</a>' : '') : renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
-  const status = ({ available: 'Disponível', contact: 'Disponível' })[product.status] ?? 'Integrado à Central';
+  // Assinatura no Mercado Pago: o botão principal abre a página de planos e o WhatsApp fica para dúvida.
+  const assinatura = product.status === 'subscription';
+  const marca = (position) => marcaDeCompra(product, position);
+  const sales = (position) => assinatura ? `<a class="button whatsapp" data-wa-cta="avisar-${position}" href="${whatsappHref(product.name, true)}" target="_blank" rel="noopener noreferrer">Tirar dúvida no WhatsApp</a>` : renderSalesLinks(product, position, { button: 'button secondary', text: 'button whatsapp' });
+  const status = ({ available: 'Disponível', subscription: 'Disponível' })[product.status] ?? 'Integrado à Central';
   return `<!doctype html>
 <html lang="pt-BR">
 <head>

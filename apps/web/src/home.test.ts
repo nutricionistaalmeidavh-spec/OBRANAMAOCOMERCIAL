@@ -41,10 +41,9 @@ describe('página inicial por ramo', () => {
   it('mostra o Agente Vendas com o preço dos dois planos e link para a página', () => {
     const agente = painelDe('agente');
     expect(agente).toContain('A partir de R$ 19,90 por mês');
-    expect(agente).toContain('data-wa-cta="ramo-agente"');
+    expect(agente).toContain('href="https://agente.artisys.dev/assinar"');
     expect(agente).toContain('href="/sistemas/agente-vendas/"');
     expect(agente).toContain('R$ 39,90 se ela responde sozinha');
-    expect(ctas.home).toContain('ramo-agente');
     expect(home).toContain('<option value="agente">');
   });
 
