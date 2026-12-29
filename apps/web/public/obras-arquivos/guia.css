@@ -1,0 +1,46 @@
+/* Guia de obras: leitura em coluna. Cores, fonte e botões vêm da marca e do Obra na Mão. */
+.artigo{max-width:780px;padding:20px 0 72px}
+.artigo h1{font-size:clamp(34px,5.4vw,54px);line-height:1.05}
+.artigo h2{margin-top:52px;font-size:clamp(26px,3.4vw,34px);line-height:1.12}
+.artigo h3{margin-top:26px;font-size:21px;line-height:1.25;letter-spacing:-.015em}
+.artigo p{margin-top:14px}
+.artigo section>ul,.artigo section>ol{display:grid;gap:10px;margin-top:16px;padding-left:24px;list-style:disc}
+.artigo section>ol{list-style:decimal}
+.artigo li::marker{color:var(--azul);font-weight:700}
+.artigo section a:not(.btn),.trilha a,.nesta a,.continue a{color:var(--azul-escuro);text-underline-offset:4px}
+.trilha{display:flex;flex-wrap:wrap;gap:2px 8px;margin-bottom:22px;font-size:16px;color:var(--apoio)}
+.trilha a{padding:8px 0}.trilha span{padding:8px 0}
+.trilha a::after{content:"/";display:inline-block;margin-left:8px;color:var(--apoio)}
+.autoria,.nota{font-size:16px;color:var(--apoio)}
+.artigo .resposta{margin-top:24px;padding:22px 24px;border-radius:18px;background:var(--claro);font-size:20px;line-height:1.5}
+.baixar{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.nesta{margin-top:28px;padding-top:18px;border-top:1px solid var(--linha)}
+.nesta ul{margin-top:6px}
+.nesta a{display:inline-block;padding:6px 0}
+.tabela{overflow-x:auto;margin-top:18px;border:1px solid var(--linha);border-radius:14px}
+.tabela table{width:100%;border-collapse:collapse;font-size:17px;line-height:1.4}
+.tabela caption{padding:14px 16px 10px;font-weight:700;text-align:left}
+.tabela th,.tabela td{padding:12px 16px;border-top:1px solid var(--linha);text-align:left;vertical-align:top}
+.tabela thead th{background:var(--claro);font-size:16px}
+.tabela tfoot th,.tabela tfoot td{border-top:2px solid var(--tinta);font-weight:800}
+.tabela tbody th{font-weight:700}
+.artigo blockquote{margin-top:18px;padding:6px 24px 20px;border-radius:18px;background:#f4f6fb}
+.fontes ul{font-size:16px}
+.chamada{display:flex;flex-wrap:wrap;gap:22px 40px;align-items:center;margin-top:60px;padding:clamp(24px,4vw,38px);border-radius:22px;background:var(--noite);color:#fff}
+.chamada>div:first-child{flex:1.6 1 320px}
+.artigo .chamada h2{margin:0}
+.chamada p{color:var(--noite-texto)}
+.chamada-acoes{flex:1 1 210px;display:grid;gap:10px;font-size:16px;color:var(--noite-texto)}
+.chamada .btn-primary:hover{border-color:#2d78ff;background:#2d78ff}
+.chamada :focus-visible{outline-color:#fff}
+.continue ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:0 32px;margin-top:14px}
+.continue li{border-top:1px solid var(--linha)}
+.continue a{display:block;padding:13px 0}
+.artigo .indice{padding:0;list-style:none;gap:0}
+.indice li{border-top:1px solid var(--linha)}
+.artigo section .indice a{display:block;padding:18px 0;color:var(--tinta);text-decoration:none}
+.indice strong{display:block;font-size:21px;line-height:1.25;color:var(--azul-escuro)}
+.indice span{display:block;margin-top:4px;color:var(--apoio)}
+.indice a:hover strong{text-decoration:underline;text-underline-offset:4px}
+@media (max-width:600px){.tabela th,.tabela td{padding:11px 12px;font-size:16px}}
+@media print{.topbar,.footer,.chamada,.continue,.nesta,.baixar{display:none}}

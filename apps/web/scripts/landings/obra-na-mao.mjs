@@ -144,8 +144,15 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <div class="faq">${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
       </div>
     </section>
+
+    <section class="section" aria-labelledby="guia-title">
+      <div class="wrap narrow">
+        <h2 id="guia-title">Guia gratuito para controlar a obra</h2>
+        <ul class="checks"><li><a href="/obras/modelo-de-rdo/">Modelo de RDO em Excel e PDF</a></li><li><a href="/obras/como-preencher-rdo/">Como preencher o RDO</a></li><li><a href="/obras/controle-de-material/">Controle de material e perda</a></li><li><a href="/obras/medicao-de-obra/">Medição com retenção</a></li><li><a href="/obras/lucro-da-obra/">Como saber se a obra dá lucro</a></li></ul>
+      </div>
+    </section>
   </main>
-  <footer class="footer"><div class="wrap footer-inner"><span>Obra na Mão · ArtiSys</span><a href="/outros-sistemas/">Todos os sistemas</a><a href="/">Página inicial</a></div></footer>
+  <footer class="footer"><div class="wrap footer-inner"><span>Obra na Mão · ArtiSys</span><a href="/obras/">Guia de obras</a><a href="/outros-sistemas/">Todos os sistemas</a><a href="/">Página inicial</a></div></footer>
 </body>
 </html>
 `;

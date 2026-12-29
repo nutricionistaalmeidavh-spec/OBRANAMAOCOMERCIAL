@@ -1,0 +1,17 @@
+/* PDV com rastreio: usa a base do Obra na Mão, com o amarelo do ramo Loja da página inicial. */
+.loja-rua .hero-grid{background:#ffedb8}
+.loja-rua .eyebrow{color:#805000}
+.loja-rua .day li{border-color:#ffc81e}
+.loja-rua .day time{font-size:20px;color:#805000}
+.loja-rua .price-card h2{max-width:18ch;font-size:clamp(34px,4.4vw,60px)}
+.loja-rua .show-shot{align-items:flex-start;overflow:hidden}
+.loja-rua .show-shot img{height:100%;max-height:460px;object-fit:cover;object-position:left top}
+.loja-rua .tela-tecnico{justify-content:center;align-items:flex-start;padding-top:32px;background:#ffedb8}
+.loja-rua .tela-tecnico img{width:min(300px,78%);height:auto;border-radius:22px 22px 0 0;box-shadow:0 18px 50px rgb(10 23 52/.22)}
+.loja-rua .tela-lucro{align-items:center}
+.loja-rua .tela-lucro img{height:auto;object-fit:contain}
+.ramos-rua{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 40px;margin:32px 0 0}
+.ramos-rua>div{padding:18px 0 20px;border-top:1px solid var(--linha)}
+.ramos-rua dt{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.ramos-rua dd{margin:6px 0 0;color:var(--apoio)}
+.so-caixa{padding:10px 0;text-align:center;text-underline-offset:4px}

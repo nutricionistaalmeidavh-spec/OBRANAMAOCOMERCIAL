@@ -5,8 +5,8 @@ import ArtiSysProductGrid from '../components/ArtiSysProductGrid.astro';
 import ArtiSysCTA from '../components/ArtiSysCTA.astro';
 import { listPrimaryLandingProducts, loadCanonicalCatalog, canonicalLandingUrl } from '../data/catalog.mjs';
 
-// Obra na Mão e NutriWay já aparecem na página inicial; o PDV Nexus saiu da lista por decisão comercial.
-const foraDaLista = new Set(['obra-na-mao', 'nutriway', 'pdv-nexus']);
+// Obra na Mão, NutriWay e PDV com rastreio já aparecem na página inicial; o PDV Nexus saiu da lista por decisão comercial.
+const foraDaLista = new Set(['obra-na-mao', 'nutriway', 'pdv-frota-rastreio', 'pdv-nexus']);
 const mainProducts = listPrimaryLandingProducts().filter(product => !foraDaLista.has(product.slug));
 const extraProducts = loadCanonicalCatalog().products
   .filter(product => product.slug === 'consultora-amamentacao')

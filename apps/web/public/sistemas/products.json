@@ -250,6 +250,51 @@
       }
     },
     {
+      "slug": "pdv-frota-rastreio",
+      "media": {
+        "hero": {
+          "src": "/images/home/loja-1440.webp",
+          "alt": "Mapa do sistema com a equipe ao vivo, dados de demonstração"
+        },
+        "cover": {
+          "src": "/images/home/loja-1440.webp",
+          "alt": "Mapa do sistema com a equipe ao vivo, dados de demonstração"
+        }
+      },
+      "name": "PDV com rastreio da equipe",
+      "category": "Comércio",
+      "type": "desktop",
+      "status": "available",
+      "pageMode": "individual",
+      "priceLabel": "Sob consulta",
+      "summary": "Caixa, estoque, ordem de serviço, celular do técnico e rastreio da equipe em um só sistema.",
+      "audience": "Lojas de câmeras, informática, elétrica, climatização, energia solar e fretes que vendem no balcão e atendem na rua.",
+      "features": [
+        "Caixa, estoque e ordem de serviço juntos",
+        "Posição da equipe no mapa durante o expediente",
+        "Atendimento no celular com fotos e assinatura, mesmo sem internet",
+        "Lucro e comissão de cada ordem de serviço"
+      ],
+      "benefits": [
+        "A loja sabe quem está mais perto do próximo cliente",
+        "O que foi feito na rua chega ao caixa sem digitar de novo",
+        "O dono aprova desconto e vê o resultado pelo celular"
+      ],
+      "steps": [
+        "Conte como a sua equipe trabalha hoje",
+        "Receba a proposta com os campos do seu ramo",
+        "Importe os clientes e comece pela primeira ordem"
+      ],
+      "faq": [],
+      "featured": true,
+      "ctaLabel": "Pedir proposta",
+      "ctaHref": "/?ramo=loja#contato",
+      "seo": {
+        "title": "PDV com ordem de serviço e rastreio da equipe | ArtiSys",
+        "description": "Sistema para loja com equipe na rua: caixa, estoque, ordem de serviço, app do técnico e rastreio pelo celular. Para câmeras, elétrica, climatização e mais."
+      }
+    },
+    {
       "slug": "obra-na-mao",
       "media": {
         "cover": {

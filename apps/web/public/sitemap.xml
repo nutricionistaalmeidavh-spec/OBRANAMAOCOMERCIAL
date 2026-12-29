@@ -31,6 +31,54 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://artisys.dev/obras/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/como-preencher-rdo/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/modelo-de-rdo/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/rdo-e-obrigatorio/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/controle-de-material/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/medicao-de-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/lucro-da-obra/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/obras/rdo-instalacao-hidraulica/</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
     <loc>https://artisys.dev/sistemas/agro/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.82</priority>
@@ -47,6 +95,11 @@
   </url>
   <url>
     <loc>https://artisys.dev/sistemas/pospdv/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://artisys.dev/sistemas/pdv-frota-rastreio/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
