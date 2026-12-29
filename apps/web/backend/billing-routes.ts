@@ -9,8 +9,12 @@ const rec=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isA
 const arr=(v:unknown)=>Array.isArray(v)?v.map(String):[]
 const owner=(email:string|undefined,env:RuntimeEnv)=>String(email||'').trim().toLowerCase()===String(env.OWNER_EMAIL||'').trim().toLowerCase()&&!!String(env.OWNER_EMAIL||'').trim()
 
+// Planos mensais fora de venda desde 29/12/2026. A cobrança já registrada e o painel do dono continuam funcionando.
+const PLANOS_A_VENDA:boolean=false
+
 export const BILLING_ROUTES:RouterRoutes={
   'GET /api/billing/plans':[...secured,async c=>{
+    if(!PLANOS_A_VENDA)return json({plans:[]})
     const rows=await listActivePlans(c.env as BillingRuntime)
     const plans=rows.map(row=>{
       const canonical=commercialPlan(String(row.plan_code||''))
@@ -20,6 +24,7 @@ export const BILLING_ROUTES:RouterRoutes={
   }],
   'GET /api/billing/status':[...secured,async c=>json(await billingStatus(c.env as BillingRuntime,c.user!.userId))],
   'POST /api/billing/checkout':[...secured,async c=>{
+    if(!PLANOS_A_VENDA)return error('Estes planos não estão à venda. A licença é comprada em artisys.dev/sistemas/obra-na-mao.',410)
     const body=rec(c.body),idempotencyKey=String(c.request.headers.get('idempotency-key')||body.idempotencyKey||'').trim(),callbackBaseUrl=new URL(c.request.url).origin,result=await checkoutForUser(c.env as BillingRuntime,c.user!,{planCode:String(body.planCode||''),companyName:String(body.companyName||''),idempotencyKey,callbackBaseUrl})
     if(!result.ok)return error(result.error,result.status)
     return json({order:result.order,reused:result.reused,state:result.state},result.state==='verifying'?202:result.reused?200:201)
