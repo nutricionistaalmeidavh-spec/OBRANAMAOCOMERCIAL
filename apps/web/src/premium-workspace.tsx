@@ -30,6 +30,7 @@ import '../../desktop/src/modules/command-center/artisys-operations.css';
 import '../../desktop/src/modules/command-center/artisys-utilities.css';
 import '../../desktop/src/modules/command-center/artisys-acabamento.css';
 import './premium-workspace.css';
+import {canOpenScreen} from './premium-access';
 const screens=[
  {path:'/rh/funcionarios',label:'Funcionários',page:React.lazy(()=>import('../../desktop/src/pages/EmployeesPage'))},
  {path:'/rh/admissoes',label:'Admissões',page:React.lazy(()=>import('../../desktop/src/pages/EmployeeRegistrationPage'))},
@@ -71,11 +72,11 @@ function ImportEntry({client}:{client:PremiumContractClient}){
  return Object.hasOwn(AREAS,area)?<PremiumUniversalImport client={client} initialArea={area} initialCompany={params.get('empresa')||''}/>:<PremiumRegistryImport client={client}/>;
 }
 // No celular o menu fica recolhido e mostra a tela atual; no computador continua na lateral.
-function ModulesNav({onClose}:{onClose:()=>void}){
+function ModulesNav({onClose,permissions}:{onClose:()=>void;permissions?:Record<string,string[]>}){
  const {pathname}=useLocation(),[open,setOpen]=React.useState(false),[search,setSearch]=React.useState(''),[closed,setClosed]=React.useState<string[]>([]),nav=React.useRef<HTMLElement>(null);
  React.useEffect(()=>{setOpen(false);setSearch('');window.scrollTo?.(0,0)},[pathname]);
  React.useEffect(()=>{nav.current?.querySelector('a.active')?.scrollIntoView?.({block:'nearest'})},[open]);
- const groups=menu.map(([group,paths])=>[group,paths.filter(path=>matchesNavigation(group+' '+labels[path],search))] as const).filter(([,paths])=>paths.length);
+ const groups=menu.map(([group,paths])=>[group,paths.filter(path=>canOpenScreen(path,permissions)&&matchesNavigation(group+' '+labels[path],search))] as const).filter(([,paths])=>paths.length);
  return <aside className={'premium-modules sidebar command-sidebar'+(open?' is-open':'')} onKeyDown={event=>{if(event.key==='Escape')setOpen(false)}}>
   <div className="brand artisys-brand"><img src={artisysLogo} alt="ArtiSys"/><span className="artisys-edition">WEB</span>
    <button type="button" className="premium-menu-toggle" aria-expanded={open} aria-controls="premium-modules-nav" onClick={()=>setOpen(value=>!value)}><span>Menu</span> <strong>{place(pathname).label||'Escolher tela'}</strong>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}</button></div>
@@ -171,5 +172,7 @@ export function PremiumWorkspace({client,onClose,scopeKey,initialPath=''}:{clien
  },[client,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status" className="premium-boot">Abrindo o sistema…</p>;
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={[Object.hasOwn(labels,initialPath)?initialPath:'/']}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav onClose={onClose}/><div className="premium-main"><Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. Para alterar dados por aqui, abra Configurações e libere a edição.</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal} onEditingOpened={()=>{if(current.current)current.current.writeEnabled=true;setWriteEnabled(true)}}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
+ const permissions=current.current?.permissions,wanted=Object.hasOwn(labels,initialPath)?initialPath:'/';
+ const start=canOpenScreen(wanted,permissions)?wanted:menu.flatMap(([,paths])=>paths).find(path=>canOpenScreen(path,permissions))||'/configuracoes';
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={[start]}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav onClose={onClose} permissions={permissions}/><div className="premium-main"><Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. {current.current?.principal===false?'O administrador principal da empresa pode liberar a edição.':'Para alterar dados por aqui, abra Configurações e libere a edição.'}</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal} onEditingOpened={()=>{if(current.current)current.current.writeEnabled=true;setWriteEnabled(true)}}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
 }

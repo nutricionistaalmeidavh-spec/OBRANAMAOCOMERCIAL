@@ -15,6 +15,12 @@ describe('P2 contrato de escrita',()=>{
   expect(()=>assertPremiumPermission(op,scope,false)).toThrow();
   expect(()=>assertPremiumPermission(op,{...scope,permissions:{core:['view']}},true)).toThrow();
   expect(()=>assertPremiumPermission(op,scope,true)).not.toThrow();
+  // Outro Admin da empresa entra pelas permissões dele; sem vínculo com a empresa inteira, não.
+  const other={...scope,principal:false,companyAdmin:true};
+  expect(()=>assertPremiumPermission(op,other,true)).not.toThrow();
+  expect(()=>assertPremiumPermission(op,{...other,permissions:{core:['view']}},true)).toThrow();
+  expect(()=>assertPremiumPermission(op,{...other,companyAdmin:false},true)).toThrow();
+  expect(()=>assertPremiumPermission(op,{...other,role:'foreman'},true)).toThrow();
  });
  it('rejeita métodos e rotas desconhecidos e IDs de criação fornecidos pelo cliente',()=>{
   for(const input of [{method:'POST',path:'/api/v1/empresas',body:{id:4},requestId:'qa-005'},{method:'POST',path:'/api/v1/admin/storage/restore',body:{},requestId:'qa-006'},{method:'POST',path:'https://evil.test',body:{},requestId:'qa-007'}])expect(()=>parsePremiumOperation(input)).toThrow();

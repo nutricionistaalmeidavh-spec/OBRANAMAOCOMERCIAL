@@ -31,3 +31,8 @@ it('mostra o motivo quando o servidor recusa e continua em consulta',async()=>{
  const view=await show({writeEnabled:false,canOpenEditing:true,edition:'construtora'},vi.fn(async()=>{throw Error('A cópia de segurança não foi concluída.')}));
  try{await settle(()=>button('Liberar edição na web')!.click());await settle(()=>button('Confirmar')!.click());expect(view.host.querySelector('[role=alert]')?.textContent).toContain('A cópia de segurança não foi concluída.');expect(view.host.textContent).toContain('Somente consulta');expect(view.onEditingOpened).not.toHaveBeenCalled()}finally{await view.close()}
 });
+
+it('outro Admin não vê cópias nem a liberação da edição, e a tela abre sem erro',async()=>{
+ const view=await show({writeEnabled:false,canOpenEditing:false,principal:false,edition:'construtora'});
+ try{expect(view.host.textContent).toContain('O administrador principal da empresa pode liberar a edição.');expect(button('Criar cópia agora')).toBeUndefined();expect(button('Restaurar dados')).toBeUndefined();expect(view.host.querySelector('[role=alert]')).toBeNull()}finally{await view.close()}
+});

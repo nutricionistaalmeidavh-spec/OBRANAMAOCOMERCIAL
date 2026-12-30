@@ -182,7 +182,7 @@ export function parsePremiumOperation(input){
   return {method,path,query,body,table,id,domain,action,requestId,revision,filters,options:{limit:smallInt(query.limit??100,1,200),offset:smallInt(query.offset??0,0,100000)}};
 }
 export function assertPremiumPermission(op,scope,allowWrites=false){
-  if(scope?.principal!==true||scope.role!=='admin'||!scope.permissions?.[op.domain]?.includes(op.action))fail('Acesso não autorizado',403,'forbidden');
+  if(scope?.role!=='admin'||(scope.principal!==true&&scope.companyAdmin!==true)||!scope.permissions?.[op.domain]?.includes(op.action))fail('Acesso não autorizado',403,'forbidden');
   if(op.method!=='GET'&&!allowWrites)fail('Escrita desativada até migração e sincronização',403,'premium_write_disabled');
   const extra=[...(op.service?.extra||[])];
   if(op.service?.financialLink&&op.body.conta)extra.push(['finance','edit']);

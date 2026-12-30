@@ -53,7 +53,7 @@ export function parsePremiumRead(input){
   return {table,id,special,domain:(special||route).domain,filters,options:{limit:integer(query.limit??100,1,200),offset:integer(query.offset??0,0,100000)}};
 }
 export function executePremiumRead(req,scope,repo,services){
-  if(scope?.role!=='admin'||scope.principal!==true||!scope.permissions?.[req.domain]?.includes('view'))throw new PremiumReadError('Acesso não autorizado',403);
+  if(scope?.role!=='admin'||(scope.principal!==true&&scope.companyAdmin!==true)||!scope.permissions?.[req.domain]?.includes('view'))throw new PremiumReadError('Acesso não autorizado',403);
   if(req.special){
     const method=services[req.special.service][req.special.method].bind(services[req.special.service]);
     return method(req.special.service==='planning'?req.filters.obra_id:req.filters);

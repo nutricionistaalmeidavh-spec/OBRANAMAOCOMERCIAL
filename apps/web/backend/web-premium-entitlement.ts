@@ -31,6 +31,12 @@ export function isCompanyPrincipal(company:CompanyLike,license:{email?:unknown}|
   if(norm(company.principalEmail))return norm(company.principalEmail)===email;
   return (!!company.createdBy&&String(company.createdBy)===user.userId)||(!!norm(license?.email)&&norm(license?.email)===email);
 }
+/** Administrador da empresa inteira: ativo como Admin em todas as obras. A web mostra a empresa toda, então Admin de uma obra só não basta. */
+export function isCompanyWideAdmin(projectIds:string[],members:Array<{projectId:string;companyId:string;role?:string;status?:string;userId?:string}>,companyId:string,userId:string):boolean{
+  if(!companyId||!userId||!projectIds.length)return false;
+  const active=new Set(members.filter(m=>m.companyId===companyId&&m.role==='admin'&&m.status!=='revoked'&&(!m.userId||m.userId===userId)).map(m=>m.projectId));
+  return projectIds.every(id=>active.has(id));
+}
 export function effectiveWebAccess(license:LicenseLike|null|undefined,companyId:string,now=Date.now()):boolean{
   if(!companyId||!license||license.companyId!==companyId||license.status!=='active')return false;
   if(license.expiresAt!==undefined&&license.expiresAt!==null&&license.expiresAt!==''){
