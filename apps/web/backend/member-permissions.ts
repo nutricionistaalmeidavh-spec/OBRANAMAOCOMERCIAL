@@ -92,6 +92,12 @@ export function effectivePermissions(input: {
   return matrix
 }
 
+/** Permissões na web contratada: ela não depende do canal Desktop. Documentos segue o módulo, como no servidor local. */
+export function webPermissions(input: { role: MemberRole; customPermissions?: unknown; modules: string[] }) {
+  const matrix = effectivePermissions({ ...input, companyModules: input.modules, channels: ['desktop'], companyChannels: ['desktop'] })
+  return { ...matrix, documents: input.role === 'admin' && input.modules.includes('documents') ? [...ALL_ACTIONS] : [] }
+}
+
 function fnv1a(value: string) {
   let hash = 2166136261
   for (let index = 0; index < value.length; index += 1) {

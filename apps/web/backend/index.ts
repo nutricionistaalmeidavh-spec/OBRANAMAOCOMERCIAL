@@ -1,5 +1,5 @@
 import { webPremiumCapability } from '../../../packages/contracts/src/web-premium';
-import { companyWebAccess, isCompanyPrincipal, isOwnCompany } from './web-premium-entitlement';
+import { companyWebAccess, isCompanyPrincipal, isCompanyWideAdmin, isOwnCompany } from './web-premium-entitlement';
 import { provisionPremiumTenant, premiumTenantOperation, premiumReadOperation, premiumSyncOperation } from '../cloudflare/premium-tenant';
 import { createCompanyRoutes } from './owner-companies';
 import { restrictForemanSnapshot } from './field-snapshot-rules';
@@ -16,7 +16,7 @@ import { getPhoneAccess } from './phone-access';
 import { EDUCATION_PRACTICE_ROUTES } from './education-practice';
 import { PLATFORM_ACCESS_ROUTES, configurePlatformEntitlementResolver, ensurePlatformAccessForMember, refreshPlatformGrants, getPlatformAccess, getPlatformAccessById, platformAccessView, platformSystemRole } from './platform-access';
 import { canUseFinanceAi } from './authorization-policy';
-import { effectivePermissions, normalizePermissions, permissionsRevision, roleTemplate, type PermissionMatrix } from './member-permissions';
+import { effectivePermissions, normalizePermissions, permissionsRevision, roleTemplate, webPermissions, type PermissionMatrix } from './member-permissions';
 import { assertAdministrativeTransition, permissionChangeSummary, validatePermissionAdministration } from './member-permission-admin';
 import { BILLING_ROUTES } from './billing-routes';
 import { LicenseConflictError, createLicense as createManagedLicense, getLicense as getManagedLicense, mutateLicense as mutateManagedLicense, chosenLicenseExpiry } from './license-service';
@@ -268,15 +268,22 @@ async function premiumBrowserContext(user:SessionUser,projectId:string){
   if(!(platform.companyIds||[]).includes(member.companyId)||!(platform.projectIds||[]).includes(member.projectId))return null;
   const licenseId=String(company.licenseId||'');
   const license=licenseId&&licenseId!=='owner'?await getManagedLicense(licenseId):null;
-  // Until P4 maps canonical work identifiers, only the principal administrator
-  // may read the company-wide tenant. Other admin/foreman roles cannot inherit this scope.
+  // The tenant is company-wide and has no per-work filter yet: only the principal and
+  // admins of every work may use it. Foreman/employee and single-work admins stay out.
   const principal=member.role==='admin'&&isCompanyPrincipal(company as any,license as any,user);
   const access=await memberEntitlements(member);
-  const permissions=effectivePermissions({role:member.role,customPermissions:member.permissions,modules:access.modules,companyModules:access.modules,channels:access.channels,companyChannels:access.channels});
-  return {member,enabled:companyWebAccess(company as any,license as any,member.companyId),principal,permissions};
+  const permissions=webPermissions({role:member.role,customPermissions:member.permissions,modules:access.modules});
+  const companyAdmin=principal||(member.role==='admin'&&await webChannelAllowed(member.companyId,access.channels)&&isCompanyWideAdmin(await companyProjectIds(member.companyId),await accessOf(user),member.companyId,user.userId));
+  return {member,enabled:companyWebAccess(company as any,license as any,member.companyId),principal,companyAdmin,permissions};
+}
+/** "Web / celular" desmarcado pelo administrador fecha a web; licença sem esse canal não tem o que desmarcar. */
+async function webChannelAllowed(companyId:string,channels:string[]){return channels.includes('mobile')||!(await companyEntitlements(companyId))?.channels.includes('mobile')}
+async function companyProjectIds(companyId:string){
+  const rows=await runtimeEnv().DB.prepare("SELECT id FROM kv_records WHERE collection='projects' AND json_extract(record_json,'$.companyId')=?").bind(companyId).all<{id:string}>();
+  return (rows.results||[]).map(row=>String(row.id));
 }
 /** A web contratada abre o portal mesmo quando a licença não inclui o canal de celular. */
-async function webOpensPortal(user:SessionUser,projectId:string){const scope=await premiumBrowserContext(user,projectId);return !!scope?.enabled&&scope.principal}
+async function webOpensPortal(user:SessionUser,projectId:string){const scope=await premiumBrowserContext(user,projectId);return !!scope?.enabled&&scope.companyAdmin}
 /** Telas de Configurações e equipe da web: canal de celular ou web contratada. */
 async function requirePortalAdmin(user:SessionUser,module?:string){
   const gate=await requireMember(user,['admin'],'mobile',module);
@@ -295,9 +302,9 @@ export const handler=router({
     if(!scope)return error('Vínculo autenticado não autorizado.',403);
     const pilot=(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS;
     let info:Record<string,any>={mode:'desktop'};
-    if(pilot&&scope.enabled&&scope.principal){const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');if(response.ok)info=asRecord(await response.json())}
+    if(pilot&&scope.enabled&&scope.companyAdmin){const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');if(response.ok)info=asRecord(await response.json())}
     const capability=webPremiumCapability(scope.enabled,pilot,info.mode);
-    return json({...capability,pilotReadAllowed:scope.enabled&&scope.principal,...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
+    return json({...capability,principal:scope.principal,permissions:scope.permissions,pilotReadAllowed:scope.enabled&&(scope.principal||(scope.companyAdmin&&capability.operationalReady)),...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:scope.principal&&info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
   }],
   'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
     const request=runtimeRequest();
@@ -334,8 +341,8 @@ export const handler=router({
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
-    if(!scope?.enabled||!scope.principal)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
+    if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
   }],
   'POST /api/desktop/web-premium/transport':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));

@@ -6,7 +6,7 @@ const h=vi.hoisted(()=>{
   const statement=(sql:string,args:any[]=[]):any=>({bind:(...next:any[])=>statement(sql,next),run:async()=>{const r=state.sql.prepare(sql).run(...args);return{success:true,meta:{changes:Number(r.changes)}}},first:async()=>state.sql.prepare(sql).get(...args)??null,all:async()=>({results:state.sql.prepare(sql).all(...args)})});
   const DB={prepare:(sql:string)=>statement(sql),batch:async(list:any[])=>{state.sql.exec('BEGIN');try{const out=[];for(const item of list)out.push(await item.run());state.sql.exec('COMMIT');return out}catch(e){state.sql.exec('ROLLBACK');throw e}}};
   // Só o modo de cada empresa: o banco dela é testado no workerd (qa:premium:runtime).
-  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/open-editing')state.tenants.set(name,{...state.tenants.get(name),mode:'bidirectional',canOpenEditing:false});if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
+  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/data')state.scope=body.scope;if(path==='/open-editing')state.tenants.set(name,{...state.tenants.get(name),mode:'bidirectional',canOpenEditing:false});if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
   const env:any={OWNER_EMAIL:'dono@artisys.test',OWNER_COMPANY:'Obra na Mão',OWNER_PROJECT:'Operação',OWNER_CUSTOMER:'Obra na Mão',WEB_PREMIUM_PILOT_ENABLED:'true',DB,PREMIUM_TENANTS};
   const row=(id:string,json:string)=>({...JSON.parse(json),id});
   const put=(c:string,id:string,record:any)=>{const clean={...record};delete clean.id;state.sql.prepare('INSERT INTO kv_records VALUES(?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET record_json=excluded.record_json').run(c,id,JSON.stringify(clean),'2026','2026')};
@@ -96,6 +96,35 @@ describe('web liberada pelo painel de licenças',()=>{
     expect((await status(a.user,a.project)).data).toMatchObject({writeEnabled:true,canOpenEditing:false});
     expect((await status(b.user,b.project)).data).toMatchObject({writeEnabled:false,canOpenEditing:true});
     expect(h.state.sql.prepare("SELECT COUNT(*) n FROM kv_records WHERE collection LIKE 'audit%' AND json_extract(record_json,'$.action')='web_editing_opened'").get().n).toBeGreaterThan(0);
+  });
+  it('segundo Admin: abre a web pronta com as permissões dele; cópias, edição e envio continuam com o principal',async()=>{
+    const made=await call('POST /api/owner/companies',owner,{...company,name:'S',modules:['finance','rh','obra360','documents'],adminEmail:'s@c.test',channels:['desktop','mobile'],webAccess:{enabled:true,expiresAt:null}}),id=made.data.company.id;
+    const principal={userId:'us',email:'s@c.test'},project=await claim(principal),admin={userId:'u-adm',email:'adm@c.test'};
+    const saved=await call('POST /api/members',principal,{email:admin.email,role:'admin',modules:['finance','obra360','documents'],channels:['mobile']},project);
+    expect(saved.status,JSON.stringify(saved.data)).toBeLessThan(300);
+    expect((await call('GET /api/bootstrap',admin,{},project)).status).toBe(200);
+    const transport=(user:any)=>call('POST /api/v1/web-premium/transport',user,{method:'GET',path:'/api/v1/obras'},project);
+    // Antes de os dados chegarem, só o principal vê o convite para começar.
+    expect((await status(admin,project)).data).toMatchObject({pilotReadAllowed:false,principal:false});expect((await status(admin,project)).data.startFrom).toBeUndefined();
+    h.state.tenants.set('company:'+id,{mode:'mirror',canOpenEditing:true,edition:'construtora'});
+    expect((await status(admin,project)).data).toMatchObject({pilotReadAllowed:true,operationalReady:true,canOpenEditing:false,principal:false});
+    expect((await status(principal,project)).data).toMatchObject({pilotReadAllowed:true,canOpenEditing:true,principal:true});
+    expect((await transport(admin)).status).toBe(200);
+    expect(h.state.scope).toMatchObject({role:'admin',principal:false,companyAdmin:true,actorId:'web:u-adm',actorName:'adm@c.test'});
+    expect(h.state.scope.permissions.finance).toContain('approve');expect(h.state.scope.permissions.rh).toEqual([]);expect(h.state.scope.permissions.documents).toContain('view');
+    for(const [route,body] of [['POST /api/v1/web-premium/open-editing',{}],['POST /api/v1/web-premium/start',{edition:'construtora'}],['POST /api/v1/web-premium/provision',{}],['GET /api/v1/web-premium/health',{}],['POST /api/v1/web-premium/backup',{}],['GET /api/v1/web-premium/backups',{}],['POST /api/v1/web-premium/restore',{backupId:'x'.repeat(24)}],['POST /api/v1/web-premium/restore-check',{backupId:'x'.repeat(24)}]] as const)expect((await call(route,admin,body,project)).status,route).toBe(403);
+    // Uma obra em que ele não é Admin fecha a web: ela mostra a empresa inteira.
+    h.put('projects','p-2',{companyId:id,name:'Obra 2'});
+    expect((await transport(admin)).status).toBe(403);expect((await status(admin,project)).data.pilotReadAllowed).toBe(false);expect((await transport(principal)).status).toBe(200);
+    h.put(accessTable(admin.email),'m-2',{companyId:id,projectId:'p-2',email:admin.email,role:'employee',status:'active'});expect((await transport(admin)).status).toBe(403);
+    h.put(accessTable(admin.email),'m-2',{companyId:id,projectId:'p-2',email:admin.email,role:'admin',status:'active'});expect((await transport(admin)).status).toBe(200);
+    // "Web / celular" desmarcado, acesso revogado e web desligada fecham na hora.
+    const own=(await h.db.list(accessTable(admin.email))).items.find((m:any)=>m.projectId===project)!;
+    h.put(accessTable(admin.email),own.id,{...own,channels:['desktop']});expect((await transport(admin)).status).toBe(403);
+    h.put(accessTable(admin.email),own.id,{...own,role:'foreman'});expect((await transport(admin)).status).toBe(403);
+    h.put(accessTable(admin.email),own.id,{...own,status:'revoked'});expect((await transport(admin)).status).toBe(403);
+    h.put(accessTable(admin.email),own.id,own);expect((await transport(admin)).status).toBe(200);
+    await grant(id,{enabled:false});expect((await transport(admin)).status).toBe(403);
   });
   it('sem liberar, a empresa nova fica sem web; outra pessoa não consegue liberar',async()=>{
     const made=await call('POST /api/owner/companies',owner,{...company,name:'B',adminEmail:'b@c.test',channels:['desktop','mobile']});
