@@ -190,6 +190,10 @@ async function changeMemberWorks({companyId,works,email,requested,profile,status
   if(!profile&&!base)throw Error('Colaborador não encontrado nesta empresa.');
   const all=works.map(work=>work.id);
   const wanted=new Set(requested??(active.length?active.map(m=>m.projectId):[source||'']));
+  // Sem seleção explícita, o celular mantém os demais vínculos sem regravá-los.
+  const localEdit=profile!==undefined&&requested===undefined&&profile.role!=='admin';
+  const demoting=localEdit&&current.get(source||'')?.role==='admin';
+  if(localEdit)wanted.add(source||'');
   if(status==='revoked')wanted.clear();
   if(status==='active'&&base)for(const m of entries)if(m===base||base.revokedAt&&m.revokedAt===base.revokedAt)wanted.add(m.projectId);
   if([...wanted].some(id=>!groups.has(id)))throw Error('Obra não autorizada.');
@@ -201,10 +205,14 @@ async function changeMemberWorks({companyId,works,email,requested,profile,status
   }
   if(!wanted.size&&status!=='revoked')throw Error('Marque ao menos uma obra. Para tirar todo o acesso, use Revogar acesso.');
   const accesses=await snapshot(accessTable(email)),identity=entries.find(m=>m.userId);
+  if(demoting&&accesses.some(m=>m.companyId===companyId&&norm(m.email)===email&&m.status!=='revoked'&&m.role==='admin'&&!groups.has(m.projectId))){
+    throw Error('Para mudar este perfil, é preciso administrar todas as obras em que a pessoa é Admin.');
+  }
   if(identity&&entries.some(m=>m.userId&&m.userId!==identity.userId))throw Error('Os vínculos pertencem a contas diferentes.');
   const result=new Map<string,Member&{id:string}>();
   for(const [id,rows] of groups){
     const old=current.get(id),keep=wanted.has(id);
+    if(localEdit&&id!==source&&!(demoting&&old?.role==='admin'&&keep))continue;
     if(!keep&&(!old||old.status==='revoked'))continue;
     if(status==='active'&&old?.status==='active')continue;
     if(actor&&keep&&profile?.role==='employee'&&old?.employeeId!==profile.employeeId&&id!==source){
@@ -957,7 +965,7 @@ export const handler=router({
       member=(await changeMemberWorks({actor:ctx.user!,companyId:gate.member!.companyId,email,works,requested,source:gate.member!.projectId,
         profile:{role,employeeId,modules:validated.modules,channels:validated.channels,permissions,desktopStorage:desktopStorage??undefined}})).member;
     }catch(e){return error((e as Error).message,409)}
-    const effective=effectivePermissions({role:member.role,customPermissions:member.permissions,modules:member.modules||defaultModules(member.role),channels:member.channels||defaultChannels(member.role),companyModules:gate.access!.modules,companyChannels:gate.access!.channels}),revision=permissionsRevision(effective),diff=permissionChangeSummary(before||{role:member.role,modules:[],channels:[],permissions:undefined},member);await audit(gate.member!,ctx.user!,'member_permissions_updated',{targetMemberId:member.id,targetEmail:email,diff,storageTopology:topology,desktopStorage});return json({member:{id:member.id,email:member.email,role:member.role,employeeId:member.employeeId,userId:member.userId,joinCode:member.joinCode,status:member.status||'active',modules:member.modules,channels:member.channels,desktopStorage:member.desktopStorage??null,permissions:member.permissions??null,effectivePermissions:effective,permissionsRevision:revision},storageTopology:topology})}],
+    const effective=effectivePermissions({role:member.role,customPermissions:member.permissions,modules:member.modules||defaultModules(member.role),channels:member.channels||defaultChannels(member.role),companyModules:gate.access!.modules,companyChannels:gate.access!.channels}),revision=permissionsRevision(effective),diff=permissionChangeSummary(before||{role:member.role,modules:[],channels:[],permissions:undefined},member);await audit(gate.member!,ctx.user!,'member_permissions_updated',{targetMemberId:member.id,targetEmail:email,diff,storageTopology:topology,desktopStorage});return json({member:{id:member.id,projectId:member.projectId,email:member.email,role:member.role,employeeId:member.employeeId,userId:member.userId,joinCode:member.joinCode,status:member.status||'active',modules:member.modules,channels:member.channels,desktopStorage:member.desktopStorage??null,permissions:member.permissions??null,effectivePermissions:effective,permissionsRevision:revision},storageTopology:topology})}],
   'PUT /api/members/:id/status':[...secured,async(ctx)=>{
     const gate=await requirePortalAdmin(ctx.user!,'obra360');if(gate.response)return gate.response;
     const status=asRecord(ctx.body).status;

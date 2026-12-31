@@ -1,6 +1,6 @@
 import {ADMISSION_DOCUMENTS} from '../../desktop/electron/services/admission-documents.mjs';
 
-const categories=[...ADMISSION_DOCUMENTS.map(item=>item.key),'dossie_admissao','admissao','admissão','admissional','rh','funcionario','funcionário','documento_funcionario','rg','cpf','cnh','foto 3x4','comprovante de residência','esocial','nr06','nr12','nr18','nr35','holerite','folha','folha_ponto','folha_pagamento','ponto','contracheque','atestado','aso','recursos humanos'];
+const categories=[...ADMISSION_DOCUMENTS.map(item=>item.key),'dossie_admissao','admissao','admissão','admissional','rh','funcionario','funcionário','documento_funcionario','rg','cpf','cnh','foto 3x4','comprovante de residência','esocial','nr06','nr12','nr18','nr35','holerite','recibo_beneficios','recibo','recibos','folha','folha_ponto','folha_pagamento','ponto','contracheque','atestado','aso','recursos humanos'];
 const keys=categories.map(key=>"'"+key.replaceAll("'","''")+"'").join(',');
 const sensitive=(employee,category)=>{
   const value='lower(trim(coalesce('+category+",'')))";

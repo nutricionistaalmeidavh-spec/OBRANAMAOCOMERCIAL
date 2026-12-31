@@ -49,3 +49,13 @@ it('autoriza por ação e por empresa, inclusive antes do recibo',async()=>{
   expect(()=>crud('documentos_editaveis/1',{},'PUT',{expectedRevision:1,data:{documento_id:2}})).toThrow(/não encontrado/);
   db.close();
 });
+it.each(['recibo_beneficios','recibo','recibos'])('trata %s como documento de RH mesmo sem funcionário',categoria=>{
+  const {db,crud,scope}=fixture();
+  db.prepare('INSERT INTO documentos VALUES(6,1,NULL,?,6,NULL)').run(categoria);
+  expect(crud('documentos',{categoria})).toEqual([]);
+  expect(()=>crud('documentos/6')).toThrow(/não encontrado/);
+  expect(()=>crud('arquivos/1')).toThrow(/não encontrado/);
+  scope.permissions.rh=['view'];
+  expect(crud('documentos/6')).toMatchObject({categoria});
+  db.close();
+});
