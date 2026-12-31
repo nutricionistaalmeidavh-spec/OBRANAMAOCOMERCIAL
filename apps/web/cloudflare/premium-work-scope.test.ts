@@ -1,5 +1,5 @@
 import {PremiumTenant} from './premium-tenant';
-import {effectivePermissions} from '../backend/member-permissions';
+import {webPermissions} from '../backend/member-permissions';
 import {TABLE_FIELDS} from '../../lan-server/src/repository-core.mjs';
 import {workGroups} from '../backend/premium-work-access';
 import {expect,it,vi} from 'vitest';
@@ -133,8 +133,8 @@ it('adia a conferência de vínculos se o D1 falhar e recupera na leitura',async
 });
 it('usa o e-mail conferido para convite pendente e só agrupa permissões efetivas',()=>{
   const actor={userId:'u',email:'qa@a.test',companyId:'a',principal:false,companyAdmin:false};
-  const modules=['obra360','rh'];
-  const matrix=effectivePermissions({role:'admin',modules,companyModules:['obra360'],channels:['desktop'],companyChannels:['desktop']});
+  const modules=['obra360'];
+  const matrix=webPermissions({role:'admin',modules});
   const base={...actor,role:'admin',modules,effectivePermissions:matrix,projectId:'n'};
   const grants=[base,{...base,projectId:'s',userId:undefined,email:'QA@a.test'},{...base,projectId:'c',userId:'outro'}];
   const links=['n','s','c'].map((projectId,i)=>({projectId,workId:i+1,active:true}));
@@ -153,4 +153,28 @@ it('cadastros comuns são de leitura e as alterações ficam com a empresa',()=>
     expect(operationClass({path,method:'POST'})).toBe('company-only');
     if(!name.includes('/'))for(const method of ['PUT','DELETE'])expect(operationClass({path:path+'/1',method})).toBe('company-only');
   }
+});
+it('responde 409 para mapa antigo e registra falha interna sem dados da empresa',async()=>{
+  const {db,port}=fixture();
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  try{
+    db.exec(`CREATE TABLE premium_tenant(singleton,company_id); INSERT INTO premium_tenant VALUES(1,'a');
+      UPDATE tenant_sync_meta SET info=json_set(info,'$.mode','bidirectional')`);
+    let failed=false;
+    const DB={prepare:()=>({bind:()=>({
+      first:async()=>({record_json:JSON.stringify({webAccess:{enabled:true,expiresAt:null,workRead:true}})}),
+      all:async()=>{if(failed)throw Error('dado privado');return {results:[]}}
+    })})};
+    const tenant=new PremiumTenant({storage:{}},{DB,WEB_PREMIUM_PILOT_ENABLED:'true'} as any);
+    Object.assign(tenant,{schemaReady:true,port:()=>port});
+    const send=()=>tenant.fetch(new Request('https://premium.internal/data',{method:'POST',body:JSON.stringify({
+      companyId:'a',scope:{workScope:{mode:'works',workIds:[5]},map:{}},input:{method:'GET',path:'/api/v1/obras'}
+    })}));
+    expect((await send()).status).toBe(409);
+    failed=true;
+    const response=await send();
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('dado privado');
+    expect(log.mock.calls).toEqual([['[premium] Falha interna na leitura por obra.']]);
+  }finally{log.mockRestore();db.close()}
 });

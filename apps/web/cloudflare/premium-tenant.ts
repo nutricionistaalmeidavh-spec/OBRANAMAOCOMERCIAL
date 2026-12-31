@@ -1,3 +1,4 @@
+import {scopedRead} from './premium-scoped-read.mjs';
 import {companyAccess,dispatchClass} from './premium-work-scope.mjs';
 import {onlineProjects,reconcileWorks,refreshVerifiedLinks} from './premium-work-links.mjs';
 import { durableSqlitePort, initializeTenant } from '../../../packages/domain-core/sqlite-port.mjs';
@@ -14,13 +15,14 @@ type Env={WEB_PREMIUM_PILOT_ENABLED?:unknown;PREMIUM_TENANTS?:Namespace;DB?:D1Da
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const validCompany=(id:unknown):id is string=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
 const day=86400000, retry=3600000;
-async function currentlyAuthorized(env:Env,companyId:string){
+async function currentlyAuthorized(env:Env,companyId:string,restricted=false){
   if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.DB)return false;
   const row=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='companies' AND id=?").bind(companyId).first<{record_json:string}>();
   const company=row?JSON.parse(row.record_json):null;
   if(!company)return false;
-  if(isOwnCompany(company))return companyWebAccess(company,null,companyId);
+  if(isOwnCompany(company))return (!restricted||company.webAccess?.workRead===true)&&companyWebAccess(company,null,companyId);
   const record=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(company.licenseId).first<{record_json:string}>();
+  if(restricted&&(!record||JSON.parse(record.record_json).webAccess?.workRead!==true))return false;
   return companyWebAccess(company,record?{...JSON.parse(record.record_json),id:company.licenseId}:null,companyId);
 }
 /** Internal-only namespace. Only the authenticated Worker may obtain a stub. */
@@ -68,7 +70,7 @@ export class PremiumTenant {
   }
   async fetch(request:Request){
     const path=new URL(request.url).pathname;
-    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/work-links','/data','/sync','/info','/backups','/restore','/start-web','/open-editing'].includes(path))return json({error:'not_found'},404);
+    if(request.method!=='POST'||!['/initialize','/backup','/health','/restore-check','/work-links','/work-map','/data','/sync','/info','/backups','/restore','/start-web','/open-editing'].includes(path))return json({error:'not_found'},404);
     const body=await request.json().catch(()=>null) as {companyId?:unknown;backupId?:unknown;input?:unknown;scope?:unknown;deviceId?:string}|null;
     if(!validCompany(body?.companyId))return json({error:'invalid_company'},400);
     const companyId=body.companyId;
@@ -79,7 +81,7 @@ export class PremiumTenant {
         if(this.env.FILES&&await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+day);
         return json({provisioned:true,...tenant,operational});
       }
-      if(this.env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!await currentlyAuthorized(this.env,companyId))return json({error:'premium_pilot_disabled_or_unauthorized'},403);
+      if(this.env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!await currentlyAuthorized(this.env,companyId,path==="/work-map"||(body.scope as any)?.workScope?.mode==="works"))return json({error:'premium_pilot_disabled_or_unauthorized'},403);
       if(path==='/restore-check'){
         if(!this.env.FILES||typeof body.backupId!=='string')return json({error:'invalid_backup'},400);
         // This path must use a fresh, disposable object. Never delete a provisioned tenant.
@@ -121,6 +123,23 @@ export class PremiumTenant {
           return json(result);
         }
         catch(error){if(error instanceof PremiumSyncError)return json({error:error.message,code:error.code},error.status);throw error}
+      }
+      if(path==='/work-map'||(path==='/data'&&(body.scope as any)?.workScope?.mode==='works')){
+        const scope=body.scope as any;
+        try{
+          if(!this.env.DB||premiumSyncInfo(this.port()).mode==='desktop')return json({error:'Indisponível.'},403);
+          const map=reconcileWorks(this.port(),await onlineProjects(this.env.DB,companyId),null,false);
+          if(path==='/work-map')return json(map);
+          if(JSON.stringify(scope.map)!==JSON.stringify(map))return json({error:'Atualize as obras.'},409);
+          return json(await scopedRead(this.state.storage,this.env.FILES,body.input,scope,companyId));
+        }catch(e){
+          if(e instanceof PremiumOperationError){
+            const status=[400,403,404].includes(e.status)?e.status:403;
+            return json({error:status===404?'Registro não encontrado.':status===400?'Consulta inválida.':'Acesso não autorizado.'},status);
+          }
+          console.error('[premium] Falha interna na leitura por obra.');
+          return json({error:'Não foi possível concluir a consulta.'},500);
+        }
       }
       if(path==='/data'||path==='/work-links'){
         if(!companyAccess(body.scope))return json({error:'Acesso não autorizado.'},403);
@@ -175,7 +194,7 @@ export async function premiumSyncOperation(env:Env,companyId:string,input:unknow
   return stub.fetch(new Request('https://premium.internal/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({companyId,input,deviceId})}));
 }
 /** No arbitrary upstream URLs or methods. Only internal DO data dispatcher. */
-export async function premiumReadOperation(env:Env,companyId:string,input:unknown,scope:unknown,route:'data'|'work-links'='data'){
+export async function premiumReadOperation(env:Env,companyId:string,input:unknown,scope:unknown,route:'data'|'work-map'|'work-links'='data'){
   if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.PREMIUM_TENANTS)return json({error:'premium_pilot_disabled'},503);
   if(!validCompany(companyId))return json({error:'invalid_company'},400);
   const stub=env.PREMIUM_TENANTS.get(env.PREMIUM_TENANTS.idFromName('company:'+companyId));

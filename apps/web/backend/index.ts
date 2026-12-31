@@ -1,4 +1,4 @@
-import {companyWorkScope} from './premium-work-access';
+import {companyWorkScope,workGroups} from './premium-work-access';
 import { webPremiumCapability } from '../../../packages/contracts/src/web-premium';
 import { companyWebAccess, isCompanyPrincipal, isCompanyWideAdmin, isOwnCompany } from './web-premium-entitlement';
 import { provisionPremiumTenant, premiumTenantOperation, premiumReadOperation, premiumSyncOperation } from '../cloudflare/premium-tenant';
@@ -403,13 +403,34 @@ async function premiumBrowserContext(user:SessionUser,projectId:string){
   if(!(platform.companyIds||[]).includes(member.companyId)||!(platform.projectIds||[]).includes(member.projectId))return null;
   const licenseId=String(company.licenseId||'');
   const license=licenseId&&licenseId!=='owner'?await getManagedLicense(licenseId):null;
-  // The tenant is company-wide and has no per-work filter yet: only the principal and
-  // admins of every work may use it. Foreman/employee and single-work admins stay out.
   const principal=member.role==='admin'&&isCompanyPrincipal(company as any,license as any,user);
   const access=await memberEntitlements(member);
   const permissions=webPermissions({role:member.role,customPermissions:member.permissions,modules:access.modules});
   const companyAdmin=principal||(member.role==='admin'&&await webChannelAllowed(member.companyId,access.channels)&&isCompanyWideAdmin(await companyProjectIds(member.companyId),await accessOf(user),member.companyId,user.userId));
-  return {member,enabled:companyWebAccess(company as any,license as any,member.companyId),principal,companyAdmin,permissions};
+  const enabled=companyWebAccess(company as any,license as any,member.companyId);
+  const restricted=enabled&&!companyAdmin&&asRecord((isOwnCompany(company as any)?company:license)?.webAccess).workRead===true;
+  return {member,enabled,principal,companyAdmin,permissions,restricted,platform};
+}
+async function readGroups(user:SessionUser,scope:NonNullable<Awaited<ReturnType<typeof premiumBrowserContext>>>){
+  if(!scope.restricted)return null;
+  const {companyId}=scope.member;
+  const response=await premiumReadOperation(runtimeEnv() as any,companyId,null,{},'work-map');
+  if(!response.ok)return null;
+  const map=asRecord(await response.json());
+  const active=new Set(map.works.filter((w:any)=>w.active===true).map((w:any)=>w.id));
+  const grants=[];
+  const license=await companyEntitlements(companyId);
+  if(!license||license.status!=='active')return null;
+  for(const m of await accessOf(user)){
+    if(m.companyId!==companyId||m.status==='revoked'||!scope.platform.projectIds?.includes(m.projectId))continue;
+    const channels=intersect(license.channels,m.channels?.length?m.channels:defaultChannels(m.role));
+    if(license.channels.includes('mobile')&&!channels.includes('mobile'))continue;
+    const modules=intersect(license.modules,m.modules?.length?m.modules:defaultModules(m.role));
+    grants.push({...m,modules,effectivePermissions:webPermissions({role:m.role,modules,customPermissions:m.permissions})});
+  }
+  const groups=workGroups({...user,companyId,principal:false,companyAdmin:false},grants,map.projects.map((p:any)=>({projectId:p.id,workId:p.workId,active:active.has(p.workId)})));
+  const workIds=groups.flatMap(g=>g.workScope.workIds);
+  return workIds.length?{groups,workScope:{mode:'works',workIds},map}:null;
 }
 /** "Web / celular" desmarcado pelo administrador fecha a web; licença sem esse canal não tem o que desmarcar. */
 async function webChannelAllowed(companyId:string,channels:string[]){return channels.includes('mobile')||!(await companyEntitlements(companyId))?.channels.includes('mobile')}
@@ -437,9 +458,10 @@ export const handler=router({
     if(!scope)return error('Vínculo autenticado não autorizado.',403);
     const pilot=(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS;
     let info:Record<string,any>={mode:'desktop'};
-    if(pilot&&scope.enabled&&scope.companyAdmin){const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');if(response.ok)info=asRecord(await response.json())}
+    const restricted=pilot&&!!await readGroups(ctx.user!,scope);
+    if(pilot&&scope.enabled&&(scope.companyAdmin||restricted)){const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');if(response.ok)info=asRecord(await response.json())}
     const capability=webPremiumCapability(scope.enabled,pilot,info.mode);
-    return json({...capability,principal:scope.principal,permissions:scope.permissions,pilotReadAllowed:scope.enabled&&(scope.principal||(scope.companyAdmin&&capability.operationalReady)),...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:scope.principal&&info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
+    return json({...capability,...(restricted?{restricted:true,writeEnabled:false}:{}),principal:scope.principal,permissions:scope.permissions,pilotReadAllowed:scope.enabled&&(scope.principal||((scope.companyAdmin||restricted)&&capability.operationalReady)),...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:scope.principal&&info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
   }],
   'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
     const request=runtimeRequest();
@@ -494,6 +516,14 @@ export const handler=router({
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(scope?.restricted&&asRecord(ctx.body).method==='GET'){
+      for(let attempt=0;attempt<2;attempt++){
+        const access=await readGroups(ctx.user!,scope);
+        if(!access)break;
+        const response=await premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{...access,role:scope.member.role,principal:false,companyAdmin:false,actorId:'web:'+ctx.user!.userId,actorName:ctx.user!.email});
+        if(response.status!==409||attempt===1)return response;
+      }
+    }
     if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);
     return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
   }],
@@ -514,6 +544,7 @@ export const handler=router({
   }],
   'GET /api/v1/web-premium/settings':[...secured,async(ctx)=>{
     const gate=await requirePortalAdmin(ctx.user!);if(gate.response)return gate.response;
+    if((await premiumBrowserContext(ctx.user!,gate.member!.projectId))?.restricted)return error('Acesso não autorizado.',403);
     const member=gate.member!,[company,project,meta,{items}]=await Promise.all([getCompany(member.companyId),getProject(member.projectId),getMeta(member.projectId),db.list<Device>('devices',{limit:100})]);
     return json({role:member.role,email:norm(ctx.user!.email),company:{name:String(company?.name||'')},project:{id:member.projectId,name:String(project?.name||'')},
       employees:asArray(meta?.state?.employees).map(asRecord).filter(row=>row.id).map(row=>({id:String(row.id),name:String(row.name||row.id)})),
@@ -523,6 +554,7 @@ export const handler=router({
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const gate=await requirePortalAdmin(ctx.user!);if(gate.response)return gate.response;
+    if((await premiumBrowserContext(ctx.user!,gate.member!.projectId))?.restricted)return error('Acesso não autorizado.',403);
     const id=String(asRecord(ctx.body).deviceId||''),[device]=await db.get<Device>('devices',[id]);
     if(!device||device.companyId!==gate.member!.companyId)return error('Computador não encontrado nesta empresa.',404);
     await db.update('devices',[{id,record:{...device,status:'revoked',updatedAt:now()} as unknown as Record<string,unknown>}]);

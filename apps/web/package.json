@@ -48,7 +48,7 @@
     "prebuild": "npm run schema:premium && npm run ocr:stage",
     "postinstall": "npm run schema:premium && npm run ocr:stage",
     "qa:premium:schema": "npm run schema:premium && node --test scripts/premium-schema-check.mjs scripts/premium-sheet-check.mjs scripts/premium-upgrade-check.mjs",
-    "qa:premium:parity": "node --test scripts/premium-parity-check.mjs",
+    "qa:premium:parity": "node --test scripts/premium-parity-check.mjs scripts/premium-scoped-check.mjs",
     "qa:premium:runtime": "npm run schema:premium && node scripts/qa-premium-runtime.mjs && node scripts/qa-premium-worker.mjs"
   },
   "dependencies": {

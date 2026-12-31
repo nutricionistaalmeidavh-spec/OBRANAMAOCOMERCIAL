@@ -93,16 +93,24 @@ export async function setManagedDeviceStatus(deviceId:string,status:unknown){
   return{ok:true,status:nextStatus,companyId:String(device.companyId||'')};
 }
 
+function ownerAccess(value:unknown,actor:ManagedActor){
+  const access=normalizeWebAccess(value);
+  if((value as any)?.workRead===true){
+    if(!norm(actor.email)||norm(actor.email)!==norm(runtimeEnv().OWNER_EMAIL))throw new Error('Somente o dono pode liberar a leitura por obra.');
+    access.workRead=true;
+  }
+  return access;
+}
 export async function updateManagedWebAccess(companyId:string,value:unknown,actor:ManagedActor){
   const inventory=await managedCompanyInventory();
   if(norm(actor.email)===norm(runtimeEnv().OWNER_EMAIL)&&inventory.ownCompanies.some(item=>item.id===companyId)){
-    let webAccess;try{webAccess=normalizeWebAccess(value)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
+    let webAccess;try{webAccess=ownerAccess(value,actor)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
     try{await mutateOwnCompanyWebAccess(companyId,webAccess,{source:'manual',userId:actor.userId,email:actor.email})}catch(error){if(error instanceof LicenseConflictError)throw new ManagedAdminError('Empresa alterada; atualize o painel e tente novamente.',409);throw error}
     return {company:(await managedCompanyInventory()).ownCompanies.find(item=>item.id===companyId)};
   }
   const company=inventory.companies.find(item=>item.id===companyId);
   if(!company?.license||company.reserved)throw new ManagedAdminError('Empresa vinculada não encontrada.',404);
-  let webAccess;try{webAccess=normalizeWebAccess(value)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
+  let webAccess;try{webAccess=ownerAccess(value,actor)}catch(cause){throw new ManagedAdminError((cause as Error).message,400)}
   let license;try{license=await mutateWebAccess(company.license.id,companyId,webAccess,{source:'manual',userId:actor.userId,email:actor.email})}catch(error){if(error instanceof LicenseConflictError)throw new ManagedAdminError('Licença ou vínculo alterado; atualize o painel e tente novamente.',409);throw error}
   return {company:(await managedCompanyInventory()).companies.find(item=>item.id===companyId),license};
 }
