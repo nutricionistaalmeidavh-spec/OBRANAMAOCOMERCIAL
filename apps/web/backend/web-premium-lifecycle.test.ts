@@ -33,6 +33,108 @@ const company={plan:'manual',lifetime:true,modules:['finance','rh','obra360'],ma
 async function claim(user:any){const done=await call('POST /api/bootstrap/claim',user,{companyName:'Cliente',projectName:'Obra 1'});expect(done.status,JSON.stringify(done.data)).toBeLessThan(300);const boot=await call('GET /api/bootstrap',user);expect(boot.status,JSON.stringify(boot.data)).toBe(200);return boot.data.project.id as string}
 describe('web liberada pelo painel de licenças',()=>{
   beforeEach(()=>h.open());
+  async function team(){
+    h.state.sql.exec('CREATE TABLE auth_sessions(email TEXT)');
+    const principal={userId:'pa',email:'principal@a.test'},admin={userId:'aa',email:'admin@a.test'};
+    const made=await call('POST /api/owner/companies',owner,{...company,name:'Empresa A',adminEmail:principal.email,channels:['desktop','mobile'],webAccess:{enabled:true,expiresAt:null}});
+    const companyId=made.data.company.id,north=await claim(principal);
+    const [grant]=(await h.db.list(accessTable(principal.email))).items;
+    const platform=(await h.db.list('platform_accesses')).items.find((m:any)=>m.email===principal.email);
+    const ids=[north,'sul','centro'];
+    h.put('platform_accesses',platform.id,{...platform,projectIds:ids});
+    for(const [index,id] of ids.entries()){
+      h.put('projects',id,{companyId,name:['Norte','Sul','Centro'][index],workSource:{sourceDeviceId:'ficticio',localWorkId:71+index}});
+      if(index){
+        h.put(accessTable(principal.email),id,{...grant,projectId:id,projectMemberId:id});
+        h.put('members_'+id,id,{...grant,projectId:id});
+      }
+    }
+    h.put('projects','outra',{companyId:'b',name:'Norte'});
+    const read=async(project:string)=>{
+      const member=(await h.db.list('members_'+safe(project))).items.find((m:any)=>m.email===admin.email);
+      const access=(await h.db.list(accessTable(admin.email))).items.find((m:any)=>m.projectId===project);
+      return {member,access};
+    };
+    const mobile=async(project:string,role='foreman',modules=['obra360'],employeeId?:string)=>{
+      const response=await call('POST /api/members',principal,{email:admin.email,role,modules,channels:['mobile'],employeeId},project);
+      expect(response.status,JSON.stringify(response.data)).toBe(200);
+      const {member,access}=await read(project);
+      expect(member).toMatchObject({projectId:project,role,modules,status:'active'});
+      expect(access).toMatchObject({projectMemberId:member.id,role,modules,status:'active'});
+      expect(response.data.member).toMatchObject({id:member.id,projectId:project,joinCode:member.joinCode});
+      expect(member.joinCode).toBeTruthy();
+      return member;
+    };
+    return {north,principal,admin,ids,mobile,read};
+  }
+  it('celular inclui o encarregado na Sul e devolve o convite dessa obra',async()=>{
+    const {north,mobile,read}=await team();
+    await mobile(north);
+    const before=await read(north);
+    const south=await mobile('sul','foreman',['obra360','finance']);
+    expect(south.joinCode).not.toBe(before.member.joinCode);
+    expect(await read(north)).toEqual(before);
+  });
+  it('celular edita só a obra aberta quando há dois vínculos ativos',async()=>{
+    const {north,mobile,read,principal,admin}=await team();
+    await call('POST /api/members',principal,{email:admin.email,role:'foreman',projectIds:[north,'sul'],modules:['obra360'],channels:['mobile']},north);
+    const before=await read(north);
+    expect(before.member.status).toBe('active');
+    await mobile('sul','foreman',['obra360','finance']);
+    expect(await read(north)).toEqual(before);
+  });
+  it('celular mantém o cadastro de funcionário próprio de cada obra',async()=>{
+    const {north,mobile,read}=await team();
+    for(const project of [north,'sul'])h.put('project_meta_'+safe(project),'meta',{state:{employees:[{id:'p-'+project}]}});
+    await mobile(north,'employee',['obra360'],'p-'+north);
+    const before=await read(north);
+    expect((await mobile('sul','employee',['obra360'],'p-sul')).employeeId).toBe('p-sul');
+    expect(await read(north)).toEqual(before);
+  });
+  it('celular aplica a mudança de Admin nas obras administradas',async()=>{
+    const {ids,mobile,read}=await team();
+    await mobile('sul','admin');
+    for(const id of ids)expect((await read(id)).member.role).toBe('admin');
+    await mobile('sul');
+    for(const id of ids)expect((await read(id)).access.role).toBe('foreman');
+  });
+  it('mantém o perfil anterior se quem edita não administra uma das obras do Admin',async()=>{
+    const {north,principal,admin,mobile,read}=await team();
+    await mobile(north,'admin');
+    const before=await read(north);
+    await h.db.delete(accessTable(principal.email),['centro']);
+    const saved=await call('POST /api/members',principal,{email:admin.email,role:'foreman',modules:['obra360'],channels:['mobile']},north);
+    expect(saved.status).toBe(409);
+    expect(await read(north)).toEqual(before);
+    expect((await read('centro')).access.role).toBe('admin');
+  });
+  it('celular reativa a Sul sem editar a Norte',async()=>{
+    const {north,mobile,read,principal,admin}=await team();
+    const previous=await mobile('sul');
+    const saved=await call('POST /api/members',principal,{email:admin.email,role:'foreman',projectIds:[north],modules:['obra360'],channels:['mobile']},north);
+    expect(saved.status).toBe(200);
+    expect((await read('sul')).access.status).toBe('revoked');
+    const before=await read(north);
+    expect((await mobile('sul','foreman',['obra360','finance'])).id).toBe(previous.id);
+    expect(await read(north)).toEqual(before);
+  });
+  it('equipe web em Norte, Sul e Centro com alteração e revogação em lote',async()=>{
+    const {principal,admin,north,ids}=await team();
+    const save=(role:string,projectIds:string[])=>call('POST /api/members',principal,{email:admin.email,role,projectIds,modules:['obra360'],channels:['mobile']},north);
+    const links=async()=> (await h.db.list(accessTable(admin.email))).items.filter((m:any)=>m.status==='active');
+    expect((await save('admin',['outra'])).status).toBe(409);
+    h.state.sql.exec("CREATE TRIGGER interromper BEFORE INSERT ON kv_records WHEN new.collection='members_centro' BEGIN SELECT RAISE(ABORT,'teste'); END");
+    expect((await save('admin',[north])).status).toBe(409);
+    expect(await links()).toEqual([]);
+    h.state.sql.exec('DROP TRIGGER interromper');
+    const saved=await save('admin',[north]);
+    expect(saved.status,JSON.stringify(saved.data)).toBe(200);
+    expect((await links()).map((m:any)=>m.projectId).sort()).toEqual(ids.slice().sort());
+    expect((await save('foreman',[north,'sul'])).status).toBe(200);
+    expect((await links()).map((m:any)=>m.role)).toEqual(['foreman','foreman']);
+    expect((await call('PUT /api/members/:id/status',principal,{status:'revoked'},north,{id:saved.data.member.id})).status).toBe(200);
+    expect(await links()).toEqual([]);
+  });
   it('cliente novo: nasce com a web, ativa sem canal de celular e começa pela web',async()=>{
     const made=await call('POST /api/owner/companies',owner,{...company,name:'Nova',adminEmail:'nova@c.test',channels:['desktop'],webAccess:{enabled:true,expiresAt:null}});
     expect(made.status,JSON.stringify(made.data)).toBe(201);expect(made.data.company.license.webAccessEffective).toBe(true);

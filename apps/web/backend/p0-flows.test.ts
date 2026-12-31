@@ -47,7 +47,7 @@ const memory = vi.hoisted(() => {
   };
   return {
     db,
-    reset() { sequence = 0; collections.clear(); },
+    collections, reset() { sequence = 0; collections.clear(); },
     env: {
       OWNER_EMAIL: 'owner@example.com',
       OWNER_COMPANY: 'Obra na Mão',
@@ -541,3 +541,6 @@ describe('Commercial portal overview API boundaries', () => {
     expect((await call('GET /api/portal/overview',user)).status).toBe(403);
   });
 });
+
+import {memberSqlFixture} from './member-sql-fixture';
+memberSqlFixture(memory.env,memory.collections);

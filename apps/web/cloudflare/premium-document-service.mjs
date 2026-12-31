@@ -1,3 +1,4 @@
+import {authorizeDocument,filePredicate} from './premium-document-access.mjs';
 import {ADMISSION_DOCUMENTS} from '../../desktop/electron/services/admission-documents.mjs';
 import {validateAdmissionDocuments} from '../../desktop/electron/services/admission-policy.mjs';
 import {ConcurrencyService} from '../../lan-server/src/concurrency-service.mjs';
@@ -47,7 +48,8 @@ export function isPremiumDocumentOperation(input){
 export async function executePremiumDocumentOperation(storage,bucket,companyId,input,scope,{allowWrites=false}={}){
   const op=parsePremiumDocumentOperation(input);assertPremiumPermission(op,scope,allowWrites);tenant(storage,companyId);
   const repo=new LanRepositoryCore(durableRepositoryConnection(storage));
-  if(op.kind==='pending')return repo.connection().prepare("SELECT id,nome_original,tamanho,hash FROM arquivos WHERE caminho LIKE 'missing://file/%' ORDER BY id LIMIT 200").all();
+  authorizeDocument(repo.connection(),op,scope,fail);
+  if(op.kind==='pending')return repo.connection().prepare("SELECT id,nome_original,tamanho,hash FROM arquivos WHERE caminho LIKE 'missing://file/%' AND "+filePredicate(scope,op.action)+" ORDER BY id LIMIT 200").all();
   if(op.kind==='read'){
     const file=repo.get('arquivos',op.id);
     if(!file||!premiumFileKeyMatches(companyId,file.hash,file.caminho))fail('Arquivo indisponível',404);
@@ -60,7 +62,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   const existing=readIdempotentReceipt(repo.connection(),op,scope);
   if(existing.found)return existing.result;
   if(op.kind==='admission'){
-    if(!scope.permissions?.rh?.includes('view'))fail('Permissão RH necessária',403);
+
     const employeeId=idOf(op.body.funcionario_id),documents=op.body.documents;
     if(!Array.isArray(documents)||documents.length<2||documents.length>7)fail('Lote admissional inválido');
     const keys=documents.map(row=>row?.category),allowed=new Set(ADMISSION_DOCUMENTS.map(row=>row.key));
@@ -144,6 +146,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   if(!file||!String(file.caminho).startsWith('missing://file/')||hash(data)!==String(file.hash||'').toLowerCase())fail('Arquivo histórico não corresponde ao checksum',409);
   const metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
   return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
+    authorizeDocument(db,op,scope,fail);
     const current=new LanRepositoryCore(db),latest=current.get('arquivos',op.id);
     if(!latest||!String(latest.caminho).startsWith('missing://file/')||String(latest.hash).toLowerCase()!==metadata.hash)fail('Arquivo histórico mudou',409);
     return current.save('arquivos',{...latest,...metadata,id:op.id});

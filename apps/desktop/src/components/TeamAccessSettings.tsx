@@ -82,7 +82,6 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
       if(session?.role!=='admin'){setTeam(null);setDevices([]);return}
       const online=window.fluxoDre.online as any
       const [teamData,localEmployees,deviceData]=await Promise.all([
-        // Desktop: a equipe da empresa inteira. Na web, a equipe da obra aberta.
         (online.membersCompany?online.membersCompany():online.membersList()) as Promise<TeamData&{projects?:Work[]}>,
         // Na web, o vínculo usa os funcionários da obra no portal.
         (window.fluxoDre.online as any).memberEmployees?.() ?? window.fluxoDre.funcionarios.list(),
@@ -158,11 +157,13 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     const home=visible.includes(editing?.projectId||'')?editing!.projectId:visible[0]
     setBusy(true)
     try{
-      const result=await window.fluxoDre.online.memberSave({
+      const online=window.fluxoDre.online as any
+      const payload={
         projectId:projects.length?home:undefined,email:email.trim(),role,employeeId:employeeId||undefined,modules,channels,
         permissions:cleanPermissions(permissions,modules)
-      })
-      if(projects.length)await (window.fluxoDre.online as any).memberWorks({email:email.trim(),projectIds:visible,fromProjectId:home})
+      }
+      const result=online.memberSaveWithWorks?await online.memberSaveWithWorks({...payload,projectIds:visible}):await window.fluxoDre.online.memberSave(payload)
+      if(projects.length&&!online.memberSaveWithWorks)await online.memberWorks({email:email.trim(),projectIds:visible,fromProjectId:home})
       const code=result?.member?.joinCode
       onMessage(code?`Acesso salvo. Código de convite: ${code}`:'Acesso e permissões atualizados.')
       closeEditor();await load()
@@ -190,7 +191,7 @@ export default function TeamAccessSettings({onMessage}:{onMessage:(message:strin
     setBusy(true)
     try{
       // Revogar vale para todas as obras da pessoa.
-      const targets=next==='revoked'&&member.links?.length?member.links:[{id:member.id,projectId:member.projectId}]
+      const targets=!(window.fluxoDre.online as any).memberSaveWithWorks&&next==='revoked'&&member.links?.length?member.links:[{id:member.id,projectId:member.projectId}]
       for(const target of targets)await window.fluxoDre.online.memberStatus(target.id,next,target.projectId)
       onMessage(next==='revoked'?'Acesso do colaborador revogado. Os computadores dele também foram bloqueados.':'Acesso do colaborador reativado. Computadores revogados continuam bloqueados até nova autorização.')
       await load()

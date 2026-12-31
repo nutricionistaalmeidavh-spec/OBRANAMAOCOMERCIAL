@@ -19,7 +19,8 @@ export function premiumPortal(projectId:string,fetchImpl:typeof fetch=(...args)=
    session:settings,
    memberEmployees:async()=>(await settings()).employees,
    companyDevices:async()=>({devices:(await settings()).devices}),
-   membersList:(project?:string)=>call('GET','/api/members',undefined,project||projectId),
+   membersList:(project?:string)=>call('GET','/api/members?company=1',undefined,project||projectId),
+   memberSaveWithWorks:({projectId:project,...body}:any)=>call('POST','/api/members',body,project||projectId),
    memberSave:({projectId:project,...body}:any)=>call('POST','/api/members',body,project||projectId),
    memberStatus:(id:string,status:string,project?:string)=>call('PUT','/api/members/'+encodeURIComponent(id)+'/status',{status},project||projectId),
    revokeCompanyDevice:(deviceId:string)=>call('POST','/api/v1/web-premium/devices/revoke',{deviceId})
