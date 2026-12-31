@@ -44,6 +44,13 @@ function authorize(storage,scope,op){
  function existing(table,key,action){
    const r=row(table,key),work=owner(table,r),domain=domainForTable(table);
    group(work,domain,action);
+   if(table==='notas_recebidas'||table==='contas'){
+     const notes=table==='notas_recebidas'?[{nota_id:r.id}]:raw.prepare('SELECT nota_id FROM nota_recebida_contas WHERE conta_id=? UNION SELECT nota_id FROM nota_recebida_rateios WHERE conta_id=?').all(r.id,r.id);
+     for(const {nota_id} of notes){
+       const works=raw.prepare('SELECT obra_id FROM notas_recebidas WHERE id=? UNION SELECT obra_id FROM nota_recebida_rateios WHERE nota_id=? UNION SELECT obra_id FROM nota_recebida_itens WHERE nota_id=? AND obra_id IS NOT NULL').all(nota_id,nota_id,nota_id);
+       for(const link of works)group(id(link.obra_id),'finance',action);
+     }
+   }
    const read={domain,query:{}};
    const visible=readConnection(storage,read,accessFor(scope,read));
    if(!visible.prepare('SELECT id FROM '+table+' WHERE id=?').get(r.id))deny();
@@ -97,17 +104,40 @@ function authorize(storage,scope,op){
  }
  const b=op.body;
  if(op.table){
+   if(op.table==='documentos_editaveis'){
+     const data=op.method==='PUT'?b.data:b;
+     const previous=op.id?row(op.table,op.id).documento_id:null;
+     const doc=previous??data.documento_id;
+     if(previous&&Object.hasOwn(data,'documento_id')&&id(data.documento_id)!==previous)deny();
+     const work=existing('documentos',doc,op.action);
+     if(raw.prepare('SELECT 1 FROM documentos d WHERE d.id=? AND '+protectedRow).get(doc))group(work,'rh',op.action);
+     return;
+   }
    if(!editable.has(op.table))deny();
    const data=op.method==='PUT'?b.data:b;
    change(op.table,op.id,data,null,op.action);
  }else if(op.kind){
+   if(op.kind==='recover'){
+     const docs=raw.prepare('SELECT id FROM documentos WHERE arquivo_id=?').all(op.id);
+     if(!docs.length)deny();
+     let permissions;
+     for(const doc of docs){
+       const work=existing('documentos',doc.id,op.action);
+       permissions=group(work,'documents',op.action).permissions;
+       if(raw.prepare('SELECT 1 FROM documentos d WHERE d.id=? AND '+protectedRow).get(doc.id))group(work,'rh',op.action);
+     }
+     return permissions;
+   }
    if(!['upload','delete','signed'].includes(op.kind))deny();
    const doc=op.id?row('documentos',op.id):b.document;
    if(!doc||/^(recibos?|recibo_beneficios|folha|folha_pagamento|contracheque|holerite)$/i.test(String(doc.categoria).trim()))deny();
    const work=op.id?existing('documentos',op.id,op.action):id(doc.obra_id);
    const g=group(work,'documents',op.action);
    if(raw.prepare('SELECT 1 FROM (SELECT ? funcionario_id,? categoria) d WHERE '+protectedRow).get(doc.funcionario_id??null,doc.categoria??null))group(work,'rh',op.action);
-   if(!op.id)validate(doc,work,op.action);
+   if(!op.id){
+     validate(doc,work,op.action);
+     for(const key of ['rdo_id','medicao_id','contrato_id','pedido_compra_id'])if(doc[key])existing(refs[key],doc[key],'edit');
+   }
    else{
      for(const [table,fk] of [['rdo_anexos','rdo_id'],['medicao_anexos','medicao_id'],['contrato_anexos','contrato_id'],['pedido_compra_anexos','pedido_compra_id']])
        for(const link of raw.prepare('SELECT '+fk+' parent FROM '+table+' WHERE documento_id=?').all(op.id))
@@ -130,6 +160,26 @@ function authorize(storage,scope,op){
      const work=existing('pedido_compra_itens',item.pedido_item_id,'edit');
      validate(item,work,'edit');
    }
+ }else if(op.service?.fn==='nfeRecognize'){
+   group(id(b.obra_id),'finance','view');
+ }else if(op.service?.fn==='nfeCommit'){
+   if(!Array.isArray(b.destinos)||!b.destinos.length||b.destinos.length>5000)deny();
+   const first=b.destinos[0],work=id(first.obra_id);
+   group(work,'finance','create');
+   validate({empresa_id:b.empresa_id,fornecedor_id:b.fornecedor_id,categoria_id:b.categoria_id},work,'create');
+   for(const item of b.destinos){
+     // Different cost centers produce company-level obligations in the shared service.
+     if(id(item.obra_id)!==work||Number(item.frente_id||0)!==Number(first.frente_id||0))deny();
+     validate({frente_id:item.frente_id,subfrente_id:item.subfrente_id,categoria_id:item.categoria_id,material_id:item.material_id,
+       pedido_item_id:item.pedido_item_id,recebimento_material_id:item.recebimento_existente_id},work,'create');
+     if(item.pedido_item_id||item.recebimento_existente_id)group(work,'finance','edit');
+   }
+   for(const installment of b.parcelas??[])if(installment.conta_id&&existing('contas',installment.conta_id,'edit')!==work)deny();
+ }else if(['nfeReceive','nfeReverse','nfeDetails'].includes(op.service?.fn)){
+   existing('notas_recebidas',b.nota_id,op.action);
+   for(const account of raw.prepare('SELECT conta_id FROM nota_recebida_contas WHERE nota_id=?').all(b.nota_id))
+     existing('contas',account.conta_id,op.action);
+   if(op.service.fn==='nfeReceive'&&row('nota_recebida_itens',b.nota_item_id).nota_id!==id(b.nota_id))deny();
  }else if(op.service?.fn==='moveStock'){
    if(b.id)deny();
    const work=id(b.obra_id);
@@ -175,6 +225,15 @@ function authorize(storage,scope,op){
    group(work,'finance','edit');
    if(b.applyPending||!Array.isArray(b.items))deny();
    for(const item of b.items)validate({frente_id:item.frente_id},work,'edit');
+ }else if(['inboxApply','inboxDismiss'].includes(op.service?.fn)){
+   const entry=raw.prepare("SELECT work_id,payload_json FROM field_inbox WHERE id=? AND kind IN ('attendance','compensation') AND status='pending'").get(id(b.id));
+   if(!entry)deny();
+   const employee=id(JSON.parse(entry.payload_json).funcionarioId);
+   group(id(entry.work_id),'rh','edit');
+   validate({funcionario_id:employee},entry.work_id,'edit');
+   if(b.funcionarioId&&id(b.funcionarioId)!==employee)deny();
+   for(const link of raw.prepare("SELECT obra_id FROM funcionario_obras WHERE funcionario_id=? AND inicio<=date('now') AND (fim IS NULL OR fim>=date('now'))").all(employee))
+     group(id(link.obra_id),'rh','edit');
  }else if(op.service?.fn==='timeCommit'||op.service?.service==='time'){
    if(!['get','save','timeCommit'].includes(op.service.fn))deny();
    const rows=op.service.fn==='timeCommit'?b.rows:[b];
@@ -192,16 +251,28 @@ function authorize(storage,scope,op){
    const work=existing('contas',op.id,'approve');
    validate(b,work,'approve');
  }else if(op.path==='/api/v1/field/rdo'){
-   const work=change('rdos',b.id,b,null,op.action);
+   const data={...b};
+   for(const key of ['equipe','equipamentos','ocorrencias','anexos']){
+     if(!Object.hasOwn(b,key))continue;
+     if(!Array.isArray(b[key]))deny();
+     data[key]=b[key].map(({id:child,rdo_id:parent,...item})=>{
+       if(child&&(!b.id||row('rdo_'+key,child).rdo_id!==id(b.id)))deny();
+       if(parent&&id(parent)!==id(b.id))deny();
+       if(item.custo_centavos===0)delete item.custo_centavos;
+       return item;
+     });
+   }
+   const work=change('rdos',b.id,data,null,op.action);
    if(b.id){
      for(const task of raw.prepare('SELECT id FROM tarefas_obra WHERE deleted_at IS NULL AND rdo_ocorrencia_id IN (SELECT id FROM rdo_ocorrencias WHERE rdo_id=?)').all(b.id))
        if(existing('tarefas_obra',task.id,'edit')!==work)deny();
      if(b.anexos)for(const doc of raw.prepare('SELECT documento_id FROM rdo_anexos WHERE rdo_id=?').all(b.id))
        if(existing('documentos',doc.documento_id,'edit')!==work)deny();
    }
-   if(b.id||b.equipe?.some(r=>r.custo_centavos!=null)){
-     group(work,'rh','view');group(work,'finance','view');
+   if(data.equipe?.some(r=>r.custo_centavos!=null)||b.id&&raw.prepare('SELECT 1 FROM rdo_equipe WHERE rdo_id=? AND coalesce(custo_centavos,0)<>0').get(b.id)){
+     group(work,'rh',op.action);group(work,'finance',op.action);
    }
+   if(b.id&&raw.prepare('SELECT 1 FROM rdo_equipamentos WHERE rdo_id=? AND coalesce(custo_centavos,0)<>0').get(b.id))group(work,'finance','edit');
  }else if(op.path==='/api/v1/measurements/save'){
    const work=change('medicoes',b.id,b,null,op.action);
    if(b.conta)group(work,'finance','edit');
@@ -236,10 +307,15 @@ export function scopedWrite(storage,bucket,input,scope,companyId){
  return withDurableRepositoryTransaction(storage,db=>{
    authorize(storage,scope,op);
    const repo=new LanRepositoryCore(db);
+   if(op.service?.fn==='nfeRecognize'||op.service?.fn==='nfeDetails'){
+     const scoped=readConnection(storage,op,accessFor(scope,op));
+     return executeService(op,actor,new LanRepositoryCore(scoped),scoped);
+   }
    const receipt=readIdempotentReceipt(db,op,actor);
    if(receipt.found){
      // Recheck created records too, since the request only contains the original work.
      const table=op.table??({'field/rdo':'rdos','measurements/save':'medicoes','contracts/create':'contratos_obra','procurement/order':'pedidos_compra','received-notes':'notas_recebidas','procurement/stock':'movimentacoes_estoque'})[op.path.slice(8)];
+     if(op.service?.fn==='nfeCommit')authorize(storage,scope,{...op,service:{fn:'nfeDetails'},body:{nota_id:receipt.result.nota_id}});
      if(table&&receipt.result?.id){
        const current=readConnection(storage,op,accessFor(scope,op)).prepare('SELECT * FROM '+table+' WHERE id=?').get(receipt.result.id);
        if(!current||current.deleted_at||current.obra_id!==receipt.result.obra_id)deny();
@@ -253,9 +329,15 @@ export function scopedWrite(storage,bucket,input,scope,companyId){
    return executeIdempotentReceipt(db,op,actor,()=>{
      const key=digest([actor.actorId,op.requestId]);
      const command={...op,requestId:key,body:{...op.body,requestId:key}};
+     if(['nfeReceive','nfeReverse'].includes(op.service?.fn))command.body.request_id=key;
+     if(op.path==='/api/v1/field/rdo'){
+       for(const name of ['equipe','equipamentos','ocorrencias','anexos'])
+         if(Array.isArray(command.body[name]))command.body[name]=command.body[name].map(({id,rdo_id,...fields})=>fields);
+     }
      if(op.receiveMany)return receiveMany(repo,command);
      if(op.service){
        const result=executeService(command,actor,repo,db);
+       if(op.service.fn==='nfeCommit')authorize(storage,scope,{...op,service:{fn:'nfeDetails'},body:{nota_id:result.nota_id}});
        if(op.service.service==='time'){
          const {id,nome,empresa_id,admissao}=result.employee;
          return {employee:{id,nome,empresa_id,admissao},point:result.point,marks:result.marks};

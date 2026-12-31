@@ -142,6 +142,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   if(!file||!String(file.caminho).startsWith('missing://file/')||hash(data)!==String(file.hash||'').toLowerCase())fail('Arquivo histórico não corresponde ao checksum',409);
   const metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
   return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
+    check?.();
     authorizeDocument(db,op,scope,fail);
     const current=new LanRepositoryCore(db),latest=current.get('arquivos',op.id);
     if(!latest||!String(latest.caminho).startsWith('missing://file/')||String(latest.hash).toLowerCase()!==metadata.hash)fail('Arquivo histórico mudou',409);

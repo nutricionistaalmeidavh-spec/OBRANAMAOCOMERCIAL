@@ -165,6 +165,11 @@ test('gravação por obra, referências, lote e repetição',async()=>{
  const send=(path,body,method='POST',requestId='teste-'+(++seq),query={})=>scopedWrite(tx,null,{path:'/api/v1/'+path,method,body,requestId,query},actor,'a');
  const forbidden=fn=>assert.throws(fn,e=>e.status===403||e.status===404);
  const item={obra_id:11,titulo:'Tarefa Norte'};
+ const daily={obra_id:11,data:'2026-02-03',equipe:[{nome:'Equipe QA',horas:2,custo_centavos:0}]};
+ const report=send('field/rdo',daily);
+ assert.equal(report.obra_id,11);
+ forbidden(()=>send('field/rdo',{...daily,obra_id:22}));
+ forbidden(()=>send('field/rdo',{...daily,equipe:[{nome:'Equipe QA',custo_centavos:10}]}));
  const first=send('tarefas_obra',item,'POST','tarefa-1');
  assert.equal(first.obra_id,11);
  assert.equal(send('tarefas_obra',item,'POST','tarefa-1').id,first.id);
@@ -190,6 +195,20 @@ test('gravação por obra, referências, lote e repetição',async()=>{
  forbidden(()=>send('finance/accounts/settle',{contas:[{id:1},{id:2}],data:'2026-01-15'}));
  forbidden(()=>send('procurement/stock',{obra_id:11,obra_destino_id:22,tipo:'transferencia'}));
  forbidden(()=>send('received-notes/3',{obra_id:11},'PUT'));
+ actor.groups.push({workScope:{mode:'works',workIds:[22]},role:'admin',permissions:{finance:['view']}});
+ actor.workScope={mode:'works',workIds:[11,22]};
+ forbidden(()=>send('received-notes/3',{obra_id:11},'PUT'));
+ actor.groups.pop();actor.workScope=workScope;
+ db.exec("INSERT INTO categorias_financeiras(id,nome,natureza) VALUES(901,'Materiais QA','despesa')");
+ const manual={obra_id:11,empresa_id:1,fornecedor_id:1,categoria_id:901,manual:{numero:'420',emissao:'2026-02-01',itens:[
+   {numero:'1',descricao:'Areia',material_id:1,unidade:'kg',quantidade:'1',valor_unitario:'25.00',valor_produto:'25.00'}]},
+   destinos:[{nfe_item_numero:'1',obra_id:11,quantidade:'1',valor_alocado:'25.00'}],
+   parcelas:[{valor:'25.00',vencimento:'2026-02-28'}]};
+ forbidden(()=>send('procurement/nfe-commit',{...manual,destinos:[{...manual.destinos[0],obra_id:22}]}));
+ assert.equal(send('procurement/nfe-recognize',manual).elegivel_compra,true);
+ const fiscal=send('procurement/nfe-commit',manual);
+ assert.ok(fiscal.nota_id);
+ assert.equal(send('procurement/nfe-details',{empresa_id:1,nota_id:fiscal.nota_id}).numero,'420');
  forbidden(()=>send('finance/accounts/101/payment',{payment:{valor_centavos:10}}));
  forbidden(()=>send('field/rdo',{obra_id:11,equipe:[{funcionario_id:2}]}));
  forbidden(()=>send('documents/upload',{document:{obra_id:22}}));

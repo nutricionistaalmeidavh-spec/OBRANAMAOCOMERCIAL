@@ -65,6 +65,10 @@ export function readConnection(storage,op,ids){
       define(name,'SELECT '+projection(name,ids)+' FROM main.'+name+' WHERE obra_id'+inWorks(domainForTable(name)??op.domain));
   }
   for(const [name,columns] of Object.entries(shared))define(name,'SELECT '+columns+' FROM main.'+name);
+  if(op.service?.fn==='nfeRecognize'){
+    define('empresas','SELECT id,cnpj,status,deleted_at FROM main.empresas');
+    define('fornecedores','SELECT id,empresa_id,nome,documento,deleted_at FROM main.fornecedores');
+  }
   define('empresas',relations.get('empresas')+' WHERE deleted_at IS NULL AND id IN (SELECT empresa_id FROM obras)');
   for(const [name,[parent,fk]] of Object.entries(parents))
     define(name,'SELECT '+projection(name,ids,[parent,fk])+' FROM main.'+name+' WHERE '+fk+' IN (SELECT id FROM '+parent+')');
