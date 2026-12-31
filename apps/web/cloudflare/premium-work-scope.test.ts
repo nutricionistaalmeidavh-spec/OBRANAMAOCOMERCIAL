@@ -154,3 +154,27 @@ it('cadastros comuns são de leitura e as alterações ficam com a empresa',()=>
     if(!name.includes('/'))for(const method of ['PUT','DELETE'])expect(operationClass({path:path+'/1',method})).toBe('company-only');
   }
 });
+it('responde 409 para mapa antigo e registra falha interna sem dados da empresa',async()=>{
+  const {db,port}=fixture();
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  try{
+    db.exec(`CREATE TABLE premium_tenant(singleton,company_id); INSERT INTO premium_tenant VALUES(1,'a');
+      UPDATE tenant_sync_meta SET info=json_set(info,'$.mode','bidirectional')`);
+    let failed=false;
+    const DB={prepare:()=>({bind:()=>({
+      first:async()=>({record_json:JSON.stringify({webAccess:{enabled:true,expiresAt:null,workRead:true}})}),
+      all:async()=>{if(failed)throw Error('dado privado');return {results:[]}}
+    })})};
+    const tenant=new PremiumTenant({storage:{}},{DB,WEB_PREMIUM_PILOT_ENABLED:'true'} as any);
+    Object.assign(tenant,{schemaReady:true,port:()=>port});
+    const send=()=>tenant.fetch(new Request('https://premium.internal/data',{method:'POST',body:JSON.stringify({
+      companyId:'a',scope:{workScope:{mode:'works',workIds:[5]},map:{}},input:{method:'GET',path:'/api/v1/obras'}
+    })}));
+    expect((await send()).status).toBe(409);
+    failed=true;
+    const response=await send();
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('dado privado');
+    expect(log.mock.calls).toEqual([['[premium] Falha interna na leitura por obra.']]);
+  }finally{log.mockRestore();db.close()}
+});

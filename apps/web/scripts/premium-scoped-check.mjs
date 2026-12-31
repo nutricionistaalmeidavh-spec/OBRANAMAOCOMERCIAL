@@ -87,3 +87,67 @@ test('totais antes dos limites, exportação e escopos grandes',async()=>{
  assert.equal((await read('received-notes/3')).numero,'Mista');
  assert.equal((await read('obras')).length,2);
 });
+import {moneyPolicy} from '../cloudflare/premium-money.mjs';
+test('política monetária cobre o esquema e as views',()=>{
+ const columns=db.prepare("SELECT m.name||'.'||p.name field FROM sqlite_master m JOIN pragma_table_info(m.name) p WHERE m.type IN ('table','view') AND p.name GLOB '*_centavos'").all();
+ assert.deepEqual(columns.map(c=>c.field).sort(),Object.keys(moneyPolicy).sort());
+});
+test('folha não compõe contas, pagamentos, resumos ou totais',async()=>{
+ const paths=['contas','finance/dashboard','finance/dre','received-notes/unclassified','received-notes/costs','received-notes/report','pagamentos_conta'];
+ const snapshot=()=>Promise.all(paths.map(p=>call(p,p.includes('/')?query:{})));
+ const before=await snapshot();
+ db.exec("INSERT INTO categorias_financeiras(id,nome,natureza) VALUES(900,'Folha de Pagamento','despesa')");
+ for(const [i,origin] of ['folha_pagamento','payroll_import_line','folha','manual'].entries()){
+   db.prepare("INSERT INTO contas(id,tipo,empresa_id,obra_id,descricao,competencia,vencimento,valor_centavos,origem_tipo,categoria_id) VALUES(?,'pagar',1,11,'Teste','2026-01','2026-01-31',?,?,?)").run(101+i,800001+i,origin,i===3?900:null);
+   db.prepare("INSERT INTO pagamentos_conta(conta_id,data,valor_centavos) VALUES(?,'2026-01-01',?)").run(101+i,700001+i);
+   await assert.rejects(call('finance/accounts/'+(101+i)+'/payments'),{status:404});
+ }
+ assert.deepEqual(await snapshot(),before);
+});
+test('matriz de leitura por perfil e obra com marcadores monetários distintos',async()=>{
+ // Cópia sem gatilhos para que os valores de teste não sejam recalculados.
+ const copy=new DatabaseSync(':memory:');
+ const source={sql:{exec:(sql,...args)=>({toArray:()=>copy.prepare(sql).all(...args)})}};
+ const markers=new Map();
+ for(const {name} of db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%'").all()){
+   const fields=db.prepare('pragma table_info('+name+')').all().map(c=>c.name);
+   copy.exec('CREATE TABLE '+name+' ('+fields.map(c=>'"'+c+'"').join(',')+')');
+   const money=fields.filter(c=>c.endsWith('_centavos'));
+   if(!money.length&&!['rdos','empresas','funcionario_obras','materiais_estoque','fornecedores'].includes(name))continue;
+   const row={id:1,empresa_id:1,obra_id:11,funcionario_id:1,rdo_id:1,conta_id:1,medicao_id:1,nota_id:1,material_id:1,fornecedor_id:1,contrato_id:1,pedido_compra_id:1,solicitacao_id:1,inicio:'2020-01-01',status:'ativo',nome:'Teste',competencia:'2026-01',tipo:'pagar',quantidade:1,emissao:'2026-01-01',data:'2026-01-01'};
+   if(name==='obras')Object.assign(row,{id:11,status:'ativa'});
+   for(const column of money){
+     const value=910001+markers.size;
+     row[column]=value;
+     markers.set(value,moneyPolicy[name+'.'+column]);
+   }
+   copy.prepare('INSERT INTO '+name+' VALUES('+fields.map(()=>'?').join(',')+')').run(...fields.map(c=>row[c]??null));
+ }
+ copy.exec("INSERT INTO obras(id,empresa_id,nome,status,valor_contratado_centavos) VALUES(22,1,'Sul','ativa',990001);INSERT INTO empresas(id,razao_social) VALUES(2,'Outra')");
+ const group=(role,finance,rh,id=11)=>({role,workScope:{mode:'works',workIds:[id]},permissions:{...permissions,finance:finance?['view']:[],rh:rh?['view']:[]}});
+ const read=(path,groups,q={})=>scopedRead(source,null,{method:'GET',path:'/api/v1/'+path,query:q},{...scope,groups,workScope:{mode:'works',workIds:groups.flatMap(g=>g.workScope.workIds)}},'a');
+ const routes=[...premiumCrudCatalog(),...premiumOperationCatalog().filter(x=>x.startsWith('GET')).map(x=>x.slice(12)),'documents/pending-files','files/1/content','finance/accounts/1/payments','received-notes/1','received-notes/1/history'];
+ for(const [role,finance,rh] of [['foreman',false,false],['employee',false,false],['admin',true,false],['admin',false,true]]){
+   const groups=[group(role,finance,rh)];
+   for(const route of [...routes,...premiumCrudCatalog().map(name=>name+(name==='obras'?'/11':'/1'))]){
+     let result;
+     try{result=await read(route,groups,routes.includes(route)&&(route.includes('/')||route==='received-notes')?query:{})}
+     catch(e){if([403,404].includes(e.status))continue;throw e}
+     const text=JSON.stringify(result);
+     for(const [value,rule] of markers)if(rule==='never'||!finance||(rule==='finance+rh'&&!rh))assert.ok(!text.includes(String(value)),role+' '+route+' '+value);
+   }
+   assert.equal((await read('rdo_equipe/1',groups)).custo_centavos,null);
+   assert.deepEqual(Object.keys(await read('empresas/1',groups)),['id','razao_social','nome_fantasia']);
+   await assert.rejects(read('empresas/2',groups),{status:404});
+ }
+ const mixed=[group('admin',true,false),group('admin',false,true,22)];
+ assert.ok((await read('obras/11',mixed)).valor_contratado_centavos>0);
+ assert.equal((await read('obras/22',mixed)).valor_contratado_centavos,null);
+ copy.close();
+});
+test('recibos ficam reservados mesmo com RH e documentos',async()=>{
+ for(const category of ['recibo','recibos','recibo_beneficios']){
+   const {lastInsertRowid}=db.prepare("INSERT INTO documentos(obra_id,categoria,titulo) VALUES(11,?,'Teste')").run(category);
+   await assert.rejects(call('documentos/'+lastInsertRowid),{status:404});
+ }
+});

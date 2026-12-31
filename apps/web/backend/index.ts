@@ -517,8 +517,12 @@ export const handler=router({
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
     if(scope?.restricted&&asRecord(ctx.body).method==='GET'){
-      const access=await readGroups(ctx.user!,scope);
-      if(access)return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{...access,role:scope.member.role,principal:false,companyAdmin:false,actorId:'web:'+ctx.user!.userId,actorName:ctx.user!.email});
+      for(let attempt=0;attempt<2;attempt++){
+        const access=await readGroups(ctx.user!,scope);
+        if(!access)break;
+        const response=await premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{...access,role:scope.member.role,principal:false,companyAdmin:false,actorId:'web:'+ctx.user!.userId,actorName:ctx.user!.email});
+        if(response.status!==409||attempt===1)return response;
+      }
     }
     if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);
     return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});

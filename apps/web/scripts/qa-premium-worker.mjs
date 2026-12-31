@@ -108,7 +108,7 @@ async function exercise(key,accounts){
       assert.equal(res.status,200,await res.clone().text());
       assert.deepEqual((await res.json()).map(w=>w.id),[work.id]);
       assert.equal((await read('POST','obras')).status,403);
-      assert.equal((await read('GET','empresas')).status,403);
+      assert.deepEqual((await (await read('GET','empresas')).json()).map(e=>e.id),[company.id]);
     }
     const choice={projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch};
     await links({...choice,action:'unlink'});

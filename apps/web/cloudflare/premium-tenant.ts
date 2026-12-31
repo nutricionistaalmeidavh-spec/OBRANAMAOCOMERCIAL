@@ -126,15 +126,20 @@ export class PremiumTenant {
       }
       if(path==='/work-map'||(path==='/data'&&(body.scope as any)?.workScope?.mode==='works')){
         const scope=body.scope as any;
-        if(!this.env.DB||premiumSyncInfo(this.port()).mode==='desktop')return json({error:'Indisponível.'},403);
         try{
+          if(!this.env.DB||premiumSyncInfo(this.port()).mode==='desktop')return json({error:'Indisponível.'},403);
           const map=reconcileWorks(this.port(),await onlineProjects(this.env.DB,companyId),null,false);
           if(path==='/work-map')return json(map);
-          if(JSON.stringify(scope.map)===JSON.stringify(map))return json(await scopedRead(this.state.storage,this.env.FILES,body.input,scope,companyId));
+          if(JSON.stringify(scope.map)!==JSON.stringify(map))return json({error:'Atualize as obras.'},409);
+          return json(await scopedRead(this.state.storage,this.env.FILES,body.input,scope,companyId));
         }catch(e){
-          if(e instanceof PremiumOperationError&&e.status===404)return json({error:'Registro não encontrado.'},404);
+          if(e instanceof PremiumOperationError){
+            const status=[400,403,404].includes(e.status)?e.status:403;
+            return json({error:status===404?'Registro não encontrado.':status===400?'Consulta inválida.':'Acesso não autorizado.'},status);
+          }
+          console.error('[premium] Falha interna na leitura por obra.');
+          return json({error:'Não foi possível concluir a consulta.'},500);
         }
-        return json({error:'Acesso não autorizado.'},403);
       }
       if(path==='/data'||path==='/work-links'){
         if(!companyAccess(body.scope))return json({error:'Acesso não autorizado.'},403);

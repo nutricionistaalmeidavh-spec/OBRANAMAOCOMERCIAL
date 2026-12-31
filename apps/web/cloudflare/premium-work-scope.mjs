@@ -3,8 +3,8 @@ const tables={
   work:'obras locais_obra frentes_obra subfrentes_obra checklist_frente_itens medicao_mapa_itens tarefas_obra etapas_obra cronograma_etapas itens_orcamentarios contas solicitacoes_compra rdos medicoes pedidos_compra recebimentos_materiais movimentacoes_estoque contratos_obra documentos notas_recebidas funcionario_obras',
   'via-parent':'nota_recebida_xml nota_recebida_contas nota_recebida_recebimentos nota_recebida_rateios nota_recebida_estornos nota_recebida_estorno_movimentos pagamento_conta_estornos cotacoes_compra rdo_equipe rdo_equipamentos rdo_ocorrencias rdo_anexos medicao_itens pedido_compra_itens contrato_aditivos pagamentos_conta arquivos medicao_anexos contrato_anexos pedido_compra_anexos nota_recebida_itens documentos_editaveis',
   employee:'funcionarios funcionario_beneficios funcionario_epis',
-  'shared-read':'clientes fornecedores categorias_financeiras materiais_estoque material_fornecedor_equivalencias',
-  'company-only':'material_reclassificacoes importacoes importacao_linhas empresas cargos beneficios epis cargo_epi_kits fontes_documentais modelos_documento_rh empresa_documentos_admissionais folhas_pagamento folha_lancamentos pagamentos_funcionario pontos_mensais ponto_marcacoes cargo_beneficios'
+  'shared-read':'empresas clientes fornecedores categorias_financeiras materiais_estoque material_fornecedor_equivalencias',
+  'company-only':'material_reclassificacoes importacoes importacao_linhas cargos beneficios epis cargo_epi_kits fontes_documentais modelos_documento_rh empresa_documentos_admissionais folhas_pagamento folha_lancamentos pagamentos_funcionario pontos_mensais ponto_marcacoes cargo_beneficios'
 };
 const classes=new Map();
 for(const [kind,names] of Object.entries(tables))for(const table of names.split(' '))classes.set(table,kind);

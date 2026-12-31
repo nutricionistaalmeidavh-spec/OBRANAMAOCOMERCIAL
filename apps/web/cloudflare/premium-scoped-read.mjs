@@ -1,3 +1,4 @@
+import {projection} from './premium-money.mjs';
 import {LanRepositoryCore} from '../../lan-server/src/repository-core.mjs';
 import {domainForTable} from '../../lan-server/src/business-permissions.mjs';
 import {operationClass,validScope} from './premium-work-scope.mjs';
@@ -58,23 +59,27 @@ function readConnection(storage,op,ids){
   const inWorks=domain=>' IN (SELECT id FROM obras WHERE id IN ('+ids(domain)+'))';
   const financialWorks=" IN (SELECT id FROM main.obras WHERE deleted_at IS NULL AND status='ativa' AND id IN ("+ids('finance',true)+'))';
   const direct=['dashboard','dre'].includes(op.service?.fn);
-  define('obras',"SELECT * FROM main.obras WHERE deleted_at IS NULL AND status='ativa' AND id IN ("+ids(op.domain)+')');
+  define('obras',"SELECT "+projection("obras",ids)+" FROM main.obras WHERE deleted_at IS NULL AND status='ativa' AND id IN ("+ids(op.domain)+')');
   for(const name of physical){
     if(operationClass({method:'GET',path:'/api/v1/'+name})==='work'&&name!=='obras')
-      define(name,'SELECT * FROM main.'+name+' WHERE obra_id'+inWorks(domainForTable(name)??op.domain));
+      define(name,'SELECT '+projection(name,ids)+' FROM main.'+name+' WHERE obra_id'+inWorks(domainForTable(name)??op.domain));
   }
   for(const [name,columns] of Object.entries(shared))define(name,'SELECT '+columns+' FROM main.'+name);
+  define('empresas',relations.get('empresas')+' WHERE deleted_at IS NULL AND id IN (SELECT empresa_id FROM obras)');
   for(const [name,[parent,fk]] of Object.entries(parents))
-    define(name,'SELECT * FROM main.'+name+' WHERE '+fk+' IN (SELECT id FROM '+parent+')');
+    define(name,'SELECT '+projection(name,ids,[parent,fk])+' FROM main.'+name+' WHERE '+fk+' IN (SELECT id FROM '+parent+')');
   for(const name of ['obra360_andamento','obra360_historico'])
     define(name,'SELECT * FROM main.'+name+' WHERE obra_id'+inWorks('operation'));
+  // Keep structured field data only when it contains no monetary keys.
+  const cleanJson=column=>`NOT EXISTS (SELECT 1 FROM json_tree(${column}) j WHERE lower(j.key) GLOB '*_centavos' OR lower(j.key) IN ('valor','custo','salario','preco'))`;
+  define('obra360_andamento',relations.get('obra360_andamento')+' AND '+cleanJson('checklist_json'));
   define('field_inbox',`SELECT i.* FROM main.field_inbox i WHERE i.work_id${inWorks('rh')}
-    AND i.kind IN ('attendance','compensation') AND EXISTS (SELECT 1 FROM funcionario_obras f
+    AND ${cleanJson('i.payload_json')} AND i.kind IN ('attendance','compensation') AND EXISTS (SELECT 1 FROM funcionario_obras f
       WHERE f.obra_id=i.work_id AND f.funcionario_id=json_extract(i.payload_json,'$.funcionarioId'))`);
   define('funcionario_obras',relations.get('funcionario_obras')+" AND date(inicio)<=date('now') AND (fim IS NULL OR date(fim)>=date('now'))");
   define('funcionarios','SELECT id,empresa_id,nome,matricula,status,cargo_id,admissao,(SELECT min(obra_id) FROM funcionario_obras WHERE funcionario_id=funcionarios.id) obra_atual_id,deleted_at FROM main.funcionarios WHERE deleted_at IS NULL AND id IN (SELECT funcionario_id FROM funcionario_obras)');
   define('documentos',`SELECT d.* FROM main.documentos d WHERE d.deleted_at IS NULL
-    AND lower(trim(coalesce(d.categoria,''))) NOT IN ('folha','folha_pagamento','contracheque','holerite') AND d.obra_id${inWorks('documents')}
+    AND lower(trim(coalesce(d.categoria,''))) NOT IN ('folha','folha_pagamento','contracheque','holerite','recibo','recibos','recibo_beneficios') AND d.obra_id${inWorks('documents')}
     AND (NOT ${protectedRow} OR (d.obra_id${inWorks('rh')} AND (d.funcionario_id IS NULL OR EXISTS
       (SELECT 1 FROM funcionario_obras f WHERE f.funcionario_id=d.funcionario_id AND f.obra_id=d.obra_id))))`);
   define('arquivos',`SELECT a.* FROM main.arquivos a WHERE EXISTS (SELECT 1 FROM documentos d WHERE d.arquivo_id=a.id)
@@ -89,13 +94,14 @@ function readConnection(storage,op,ids){
   define('reconciliacao_alocacoes','SELECT NULL pagamento_id,NULL lote_id WHERE 0');
   define('reconciliacao_lotes','SELECT NULL id,NULL status WHERE 0');
   define('pagamento_conta_estornos','SELECT id,conta_id,valor_centavos,data,forma_pagamento,observacoes,motivo,operador,created_at FROM main.pagamento_conta_estornos WHERE conta_id IN (SELECT id FROM contas)');
-  define('contas',relations.get('contas')+` AND coalesce(origem_tipo,'')<>'folha_pagamento'
+  define('contas',relations.get('contas')+` AND lower(coalesce(origem_tipo,'')) NOT IN ('folha_pagamento','payroll_import_line','folha')
+    AND NOT EXISTS (SELECT 1 FROM main.categorias_financeiras cat WHERE cat.id=contas.categoria_id AND lower(cat.nome)='folha de pagamento')
     AND NOT EXISTS (SELECT 1 FROM main.nota_recebida_rateios r WHERE r.conta_id=contas.id AND r.nota_id NOT IN (SELECT id FROM notas_recebidas))
     AND NOT EXISTS (SELECT 1 FROM main.nota_recebida_contas nc WHERE nc.conta_id=contas.id AND nc.nota_id NOT IN (SELECT id FROM notas_recebidas))`+
     (direct?' AND id NOT IN (SELECT conta_id FROM main.nota_recebida_rateios WHERE conta_id IS NOT NULL)':''));
   define('v_financeiro_apropriacoes','SELECT c.*,coalesce((SELECT sum(p.valor_centavos) FROM pagamentos_conta p WHERE p.conta_id=c.id),0) paid_cents FROM contas c');
   define('material_reclassificacoes','SELECT origem_id,destino_id FROM main.material_reclassificacoes');
-  define('field_rdo_pendencias','SELECT * FROM main.field_rdo_pendencias WHERE rdo_id IN (SELECT id FROM rdos)');
+  define('field_rdo_pendencias','SELECT * FROM main.field_rdo_pendencias WHERE rdo_id IN (SELECT id FROM rdos) AND '+cleanJson('payload_json'));
   define('nota_recebida_estornos','SELECT * FROM main.nota_recebida_estornos WHERE nota_id IN (SELECT id FROM notas_recebidas)');
   define('nota_recebida_estorno_movimentos','SELECT * FROM main.nota_recebida_estorno_movimentos WHERE estorno_id IN (SELECT id FROM nota_recebida_estornos)');
   define('v_financeiro_pagamentos_apropriados','SELECT * FROM main.v_financeiro_pagamentos_apropriados WHERE obra_id IN (SELECT id FROM obras) AND conta_id IN (SELECT id FROM contas)');
@@ -128,6 +134,12 @@ export async function scopedRead(storage,bucket,input,scope,companyId){
   const op=isPremiumDocumentOperation(input)?parsePremiumDocumentOperation(input):parsePremiumOperation(input);
   const ids=accessFor(scope,op);
   const db=readConnection(storage,op,ids),repo=new LanRepositoryCore(db);
+  if(op.table==='empresas'){
+    const sql='SELECT id,razao_social,nome_fantasia FROM empresas';
+    if(op.id)return db.prepare(sql+' WHERE id=?').get(op.id)??missing();
+    if(Object.keys(op.filters).length)deny();
+    return db.prepare(sql+' ORDER BY id LIMIT ? OFFSET ?').all(op.options.limit,op.options.offset);
+  }
   if(op.kind==='pending')return db.prepare("SELECT id,nome_original,tamanho,hash FROM arquivos WHERE caminho LIKE 'missing://file/%' ORDER BY id LIMIT 200").all();
   if(op.kind==='read')return readPremiumFile(repo,bucket,companyId,op);
   if(op.service){
@@ -137,7 +149,13 @@ export async function scopedRead(storage,bucket,input,scope,companyId){
       const rows=db.prepare('SELECT obra_id,count(*) total,max(id) last FROM movimentacoes_estoque GROUP BY obra_id ORDER BY obra_id').all();
       return {revision:JSON.stringify(rows)};
     }
-    return executeService(op,scope,repo,db);
+    const result=executeService(op,scope,repo,db);
+    // Single-work planning services coerce empty sums to zero in the shared core.
+    if(op.domain==='planning'&&ids('finance')==='NULL'){
+      for(const row of [result,...(result.curve??[]),...(result.fronts??[]),...(result.items??[]),...(result.contracts??[])])
+        for(const key of Object.keys(row))if(key.endsWith('_centavos'))row[key]=null;
+    }
+    return result;
   }
   if(op.id===null&&['notas_recebidas','nota_recebida_itens'].includes(op.table)){
     const filters=Object.keys(op.filters).map(key=>key+'=?');
