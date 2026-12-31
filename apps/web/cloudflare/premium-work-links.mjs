@@ -17,7 +17,7 @@ export async function onlineProjects(db,companyId){
 }
 
 // Synchronous read/validate/write inside the company DO. No names participate in matching.
-export function reconcileWorks(port,projects,change){
+export function reconcileWorks(port,projects,change,persist=true){
   const meta=core.syncMeta(port);
   if(!meta)conflict();
   const {info}=meta,device=info.workDevice;
@@ -66,7 +66,7 @@ export function reconcileWorks(port,projects,change){
     }else conflict();
   }
   const next={epoch,manualOnly:[...manualOnly],rows:[...links.values()]};
-  if(JSON.stringify(info.workLinks)!==JSON.stringify(next))core.setInfo(port,{workLinks:next});
+  if(persist&&JSON.stringify(info.workLinks)!==JSON.stringify(next))core.setInfo(port,{workLinks:next});
   return {epoch,projects:projects.map(p=>({id:p.id,name:p.name,source:sourceOf(p),workId:links.get(p.id)?.workId??null})),
     works:works.map(w=>({id:w.id,name:w.nome,created:w.created_at,active:w.status==='ativa'}))};
 }

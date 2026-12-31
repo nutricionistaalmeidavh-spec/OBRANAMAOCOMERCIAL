@@ -1,5 +1,5 @@
 import {PremiumTenant} from './premium-tenant';
-import {effectivePermissions} from '../backend/member-permissions';
+import {webPermissions} from '../backend/member-permissions';
 import {TABLE_FIELDS} from '../../lan-server/src/repository-core.mjs';
 import {workGroups} from '../backend/premium-work-access';
 import {expect,it,vi} from 'vitest';
@@ -133,8 +133,8 @@ it('adia a conferência de vínculos se o D1 falhar e recupera na leitura',async
 });
 it('usa o e-mail conferido para convite pendente e só agrupa permissões efetivas',()=>{
   const actor={userId:'u',email:'qa@a.test',companyId:'a',principal:false,companyAdmin:false};
-  const modules=['obra360','rh'];
-  const matrix=effectivePermissions({role:'admin',modules,companyModules:['obra360'],channels:['desktop'],companyChannels:['desktop']});
+  const modules=['obra360'];
+  const matrix=webPermissions({role:'admin',modules});
   const base={...actor,role:'admin',modules,effectivePermissions:matrix,projectId:'n'};
   const grants=[base,{...base,projectId:'s',userId:undefined,email:'QA@a.test'},{...base,projectId:'c',userId:'outro'}];
   const links=['n','s','c'].map((projectId,i)=>({projectId,workId:i+1,active:true}));

@@ -41,7 +41,7 @@ const web={enabled:true,expiresAt:null};
 // Mesmo formato da empresa do dono: sem licença e sem e-mail principal.
 seed('dono',OWNER,{name:'Obra na Mão',principalEmail:undefined,webAccess:web});
 seed('cliente',CLIENT,{licenseId:'l-cliente'});
-record('licenses','l-cliente',{email:CLIENT,code:'X',status:'active',companyId:'c-cliente',claimedBy:'user-cliente',plan:'manual',version:1,modules:['finance','operation','rh','obra360'],channels:['desktop','mobile'],webAccess:web});
+record('licenses','l-cliente',{email:CLIENT,code:'X',status:'active',companyId:'c-cliente',claimedBy:'user-cliente',plan:'manual',version:1,modules:['finance','operation','rh','obra360'],channels:['desktop','mobile'],webAccess:{...web,workRead:true}});
 seed('obras','obras@qa.test',{licenseId:'l-obras'});
 record('licenses','l-obras',{email:'obras@qa.test',code:'Y',status:'active',companyId:'c-obras',claimedBy:'user-obras',plan:'manual',version:1,modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile'],maxProjects:5,maxUsers:10});
 record('members_p-obras','m-obras',{companyId:'c-obras',projectId:'p-obras',email:'obras@qa.test',role:'admin',userId:'user-obras',status:'active',modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile']});
@@ -68,6 +68,10 @@ record(accessTable('gerente@qa.test'),'m-gerente',{companyId:'c-cliente',project
 record('platform_accesses','pa-gerente',{email:'gerente@qa.test',platformRole:'customer',status:'active',companyIds:['c-cliente'],projectIds:['p-cliente'],systems:{obra360:{enabled:true}}});
 record('platform_access_email_'+hashKey('gerente@qa.test'),'ref-gerente',{accessId:'pa-gerente'});
 put.push(`INSERT INTO auth_sessions(id,user_id,email,name,expires_at,created_at) VALUES('session-gerente','user-gerente','gerente@qa.test','QA','2099-01-01T00:00:00.000Z','2026');`);
+record(accessTable('leitura@qa.test'),'m-leitura',{companyId:'c-cliente',projectId:'p-cliente',email:'leitura@qa.test',role:'foreman',userId:'user-leitura',status:'active',modules:['finance','operation','rh','obra360'],channels:['mobile']});
+record('platform_accesses','pa-leitura',{email:'leitura@qa.test',platformRole:'customer',status:'active',companyIds:['c-cliente'],projectIds:['p-cliente'],systems:{obra360:{enabled:true}}});
+record('platform_access_email_'+hashKey('leitura@qa.test'),'ref-leitura',{accessId:'pa-leitura'});
+put.push(`INSERT INTO auth_sessions(id,user_id,email,name,expires_at,created_at) VALUES('session-leitura','user-leitura','leitura@qa.test','QA','2099-01-01T00:00:00.000Z','2026');`);
 await writeFile(join(folder,'seed.sql'),put.join('\n'));
 run(['d1','migrations','apply','obra-na-mao-comercial','--local','--persist-to',state,...config]);
 run(['d1','execute','obra-na-mao-comercial','--local','--persist-to',state,'--file',join(folder,'seed.sql'),'--yes',...config]);
@@ -81,7 +85,7 @@ async function exercise(key,accounts){
   const browser=async(path,body)=>{const res=await fetch(base+path,{method:body?'POST':'GET',headers:{cookie:'obn_session=session-'+key,origin:base,'x-obn-project':'p-'+key,'content-type':'application/json'},body:body&&JSON.stringify(body)}),data=await res.json();assert.equal(res.status,200,path+' '+JSON.stringify(data));assert.equal(res.headers.get('x-content-type-options'),'nosniff');return data};
   const transport=(method,path,body)=>browser('/api/v1/web-premium/transport',{method,path,body,...(method==='GET'?{}:{requestId:'qa-'+Math.random().toString(36).slice(2)})});
   try{
-    const company=db.save('empresas',{razao_social:'Construtora '+key}),work=db.save('obras',{empresa_id:company.id,nome:'Obra '+key});
+    const company=db.save('empresas',{razao_social:'Construtora '+key}),work=db.save('obras',{empresa_id:company.id,nome:'Obra '+key,status:'ativa'});
     db.db.transaction(()=>{for(let i=0;i<accounts;i++)db.db.prepare("INSERT INTO contas(tipo,empresa_id,obra_id,descricao,competencia,vencimento,valor_centavos) VALUES('pagar',?,?,?,'2026-12','2026-12-20',?)").run(company.id,work.id,'Conta '+i,1000+i)})();
     assert.equal((await browser('/api/v1/web-premium/status')).startFrom,'desktop');
     const session=await online.session();assert.equal(session.webPremium?.authorized,true,JSON.stringify(session.webPremium));
@@ -96,6 +100,15 @@ async function exercise(key,accounts){
     if(key==='cliente'){
       await links({action:'confirm',projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch});
       assert.equal((await links({action:'list'})).projects[0].workId,works[0].id);
+      const read=async(method,path)=>fetch(base+'/api/v1/web-premium/transport',{method:'POST',headers:{cookie:'obn_session=session-leitura',origin:base,'x-obn-project':'p-cliente','content-type':'application/json'},body:JSON.stringify({method,path:'/api/v1/'+path})});
+      const other=await transport('POST','/api/v1/obras',{empresa_id:company.id,nome:'Centro',status:'ativa'});
+      assert.ok(other.id);
+      assert.equal((await read('GET','obras/'+other.id)).status,404);
+      const res=await read('GET','obras');
+      assert.equal(res.status,200,await res.clone().text());
+      assert.deepEqual((await res.json()).map(w=>w.id),[work.id]);
+      assert.equal((await read('POST','obras')).status,403);
+      assert.equal((await read('GET','empresas')).status,403);
     }
     const choice={projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch};
     await links({...choice,action:'unlink'});

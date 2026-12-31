@@ -140,7 +140,7 @@ export function companyAccess(scope){
   return scope?.role==='admin'&&(scope.principal===true||scope.companyAdmin===true)&&validScope(scope.workScope)&&scope.workScope.mode==='company';
 }
 
-// B1 keeps all work-scoped traffic closed, including recognized operations.
+// The full-access dispatcher never handles restricted reads.
 export function dispatchClass(scope,input){
   if(!companyAccess(scope)||!input||typeof input!=='object')return null;
   return operationClass(input);

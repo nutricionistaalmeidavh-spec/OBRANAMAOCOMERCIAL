@@ -6,7 +6,7 @@ export function companyWorkScope(actor:Pick<Actor,'principal'|'companyAdmin'>){
   return actor.principal===true||actor.companyAdmin===true?{mode:'company' as const}:null;
 }
 
-// B1 only dispatches companyWorkScope. Both identity fields come from authenticated server data.
+// Both identity fields come from authenticated server data.
 export function workGroups(actor:Actor,grants:Grant[],links:Link[]){
   const email=actor.email?.trim().toLowerCase();
   if(!actor.userId||!actor.companyId)return [];

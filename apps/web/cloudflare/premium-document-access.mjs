@@ -6,7 +6,7 @@ const sensitive=(employee,category)=>{
   const value='lower(trim(coalesce('+category+",'')))";
   return '('+employee+' IS NOT NULL OR '+value+' IN ('+keys+') OR '+value+" GLOB 'rh[_ -]*' OR "+value+" LIKE '%admiss%' OR "+value+" GLOB '*[_ -]rh')";
 };
-const protectedRow=sensitive('d.funcionario_id','d.categoria');
+export const protectedRow=sensitive('d.funcionario_id','d.categoria');
 const hrTables=new Set(['empresa_documentos_admissionais','modelos_documento_rh']);
 const linked=new Set(['documentos_editaveis','medicao_anexos','contrato_anexos','pedido_compra_anexos','rdo_anexos']);
 const hasRh=(scope,action)=>scope.principal===true||scope.permissions?.rh?.includes(action)===true;

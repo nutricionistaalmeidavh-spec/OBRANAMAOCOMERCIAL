@@ -51,13 +51,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   authorizeDocument(repo.connection(),op,scope,fail);
   if(op.kind==='pending')return repo.connection().prepare("SELECT id,nome_original,tamanho,hash FROM arquivos WHERE caminho LIKE 'missing://file/%' AND "+filePredicate(scope,op.action)+" ORDER BY id LIMIT 200").all();
   if(op.kind==='read'){
-    const file=repo.get('arquivos',op.id);
-    if(!file||!premiumFileKeyMatches(companyId,file.hash,file.caminho))fail('Arquivo indisponível',404);
-    const object=await bucket.get(file.caminho);
-    if(!object||object.size!==file.tamanho||object.size>maxFile)fail('Arquivo ausente ou divergente',404);
-    const data=Buffer.from(await object.arrayBuffer());
-    if(hash(data)!==file.hash)fail('Checksum do arquivo divergente',409);
-    return {file,contentBase64:data.toString('base64')};
+    return readPremiumFile(repo,bucket,companyId,op);
   }
   const existing=readIdempotentReceipt(repo.connection(),op,scope);
   if(existing.found)return existing.result;
@@ -151,4 +145,14 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     if(!latest||!String(latest.caminho).startsWith('missing://file/')||String(latest.hash).toLowerCase()!==metadata.hash)fail('Arquivo histórico mudou',409);
     return current.save('arquivos',{...latest,...metadata,id:op.id});
   }));
+}
+
+export async function readPremiumFile(repo,bucket,companyId,op){
+    const file=repo.get('arquivos',op.id);
+    if(!file||!premiumFileKeyMatches(companyId,file.hash,file.caminho))fail('Arquivo indisponível',404);
+    const object=await bucket.get(file.caminho);
+    if(!object||object.size!==file.tamanho||object.size>maxFile)fail('Arquivo ausente ou divergente',404);
+    const data=Buffer.from(await object.arrayBuffer());
+    if(hash(data)!==file.hash)fail('Checksum do arquivo divergente',409);
+    return {file,contentBase64:data.toString('base64')};
 }

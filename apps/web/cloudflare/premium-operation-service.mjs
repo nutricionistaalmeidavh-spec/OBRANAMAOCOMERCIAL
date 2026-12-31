@@ -212,7 +212,7 @@ function services(repo,db){
     batch:input=>input.dryRun!==false?locationBatch.batchLocations({db,save:(t,d)=>repo.save(t,d)},pos(input.obra_id),input.spec,{dryRun:true}):locationBatch.applyLocationBatch({db,save:(t,d)=>repo.save(t,d)},pos(input.obra_id),input.spec)
   }};
 }
-function executeService(op,scope,repo,db){
+export function executeService(op,scope,repo,db){
   const s=op.service,instance=services(repo,db)[s.service],method=instance[s.fn].bind(instance);
   const actor=String(scope.actorId||'');
   const body={...op.body,...(op.method!=='GET'&&op.body.requestId===undefined?{requestId:op.requestId}:{})};
