@@ -68,10 +68,10 @@ const services={
   'POST measurements/save':'work',
   'POST operation/sheet':'work',
   'POST planning/sheet':'work',
-  'POST procurement/material-aliases':'work',
+  'POST procurement/material-aliases':'company-only',
   'POST procurement/material-reclassification/confirm':'company-only',
   'POST procurement/material-reclassification/preview':'company-only',
-  'POST procurement/materials':'work',
+  'POST procurement/materials':'company-only',
   'POST procurement/nfe-commit':'work',
   'POST procurement/nfe-details':'work',
   'POST procurement/nfe-receive':'via-parent',
@@ -127,7 +127,8 @@ export function operationClass({method,path}={}){
   if(Object.hasOwn(services,key))return services[key];
   const match=/^([a-z_]+)(\/:id)?$/.exec(route);
   if(!match||!['GET',...(match[2]?['PUT','DELETE']:['POST'])].includes(method))return null;
-  return classes.get(match[1])??null;
+  const kind=classes.get(match[1]);
+  return kind==='shared-read'&&method!=='GET'?'company-only':kind??null;
 }
 export function validScope(value){
   if(!value||typeof value!=='object'||Array.isArray(value))return false;

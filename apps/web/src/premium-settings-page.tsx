@@ -24,10 +24,16 @@ function WorkLinks({portal}:{portal:PremiumPortal}){
     const linked=data.works.find((w:Row)=>w.id===p.workId);
     return <div key={p.id} style={{marginTop:16}}>
      <strong>{p.name} · {p.id}</strong>
-     {linked?<p>Vinculada a {linked.name} (nº {linked.id})</p>:<form onSubmit={event=>{
+     {linked?<><p>Vinculada a {linked.name} (nº {linked.id})</p>
+      <Button type="button" disabled={busy} onClick={()=>{
+       if(window.confirm('Desfazer o vínculo de '+p.name+' com '+linked.name+' (nº '+linked.id+')? Para vincular de novo, você precisará confirmar a obra.')){
+        void load({action:'unlink',projectId:p.id,workId:linked.id,source:p.source,created:linked.created,epoch:data.epoch});
+       }
+      }}>Desfazer vínculo</Button>
+     </>:<form onSubmit={event=>{
        event.preventDefault();
        const work=free.find(w=>w.id===Number(new FormData(event.currentTarget).get('obra')));
-       if(work&&window.confirm('Vincular '+p.name+' a '+work.name+' (nº '+work.id+')?'))void load({projectId:p.id,workId:work.id,source:p.source,created:work.created,epoch:data.epoch});
+       if(work&&window.confirm('Vincular '+p.name+' a '+work.name+' (nº '+work.id+')?'))void load({action:'confirm',projectId:p.id,workId:work.id,source:p.source,created:work.created,epoch:data.epoch});
      }}>
       <p>Não vinculada</p>
       {free.length>0&&<><select required name="obra" aria-label={'Obra do sistema para '+p.name} defaultValue="">

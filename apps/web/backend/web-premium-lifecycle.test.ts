@@ -208,6 +208,15 @@ describe('web liberada pelo painel de licenças',()=>{
     const transport=(user:any)=>call('POST /api/v1/web-premium/transport',user,{method:'GET',path:'/api/v1/obras',workScope:{mode:'works',workIds:[999]}},project);
     const links=()=>call('POST /api/v1/web-premium/work-links',admin,{action:'list'},project);
     expect((await links()).status).toBe(200);
+    for(const action of ['confirm','unlink']){
+      const saved=await call('POST /api/v1/web-premium/work-links',admin,{action,projectId:project,workId:57,source:'qa',created:'a',epoch:'b'},project);
+      expect(saved.status).toBe(200);
+    }
+    const audit=(await h.db.list('audit_'+safe(project))).items.filter((row:any)=>row.action.startsWith('work_link_'));
+    expect(audit).toEqual(expect.arrayContaining([
+      expect.objectContaining({action:'work_link_confirmed',actorUserId:admin.userId,projectId:project,details:{projectId:project,previousWorkId:null,newWorkId:57}}),
+      expect.objectContaining({action:'work_link_removed',actorUserId:admin.userId,projectId:project,details:{projectId:project,previousWorkId:57,newWorkId:null}})
+    ]));
     // Antes de os dados chegarem, só o principal vê o convite para começar.
     expect((await status(admin,project)).data).toMatchObject({pilotReadAllowed:false,principal:false});expect((await status(admin,project)).data.startFrom).toBeUndefined();
     h.state.tenants.set('company:'+id,{mode:'mirror',canOpenEditing:true,edition:'construtora'});

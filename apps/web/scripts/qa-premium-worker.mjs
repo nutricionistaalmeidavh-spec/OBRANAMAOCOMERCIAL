@@ -97,10 +97,16 @@ async function exercise(key,accounts){
       await links({action:'confirm',projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch});
       assert.equal((await links({action:'list'})).projects[0].workId,works[0].id);
     }
+    const choice={projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch};
+    await links({...choice,action:'unlink'});
+    assert.equal((await links({action:'list'})).projects[0].workId,null);
     assert.equal((await transport('GET','/api/v1/contas')).length>0,true);
     await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Criado na web'});
     await service.run();
     assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Criado na web'").get().n,1);
+    assert.equal((await links({action:'list'})).projects[0].workId,null);
+    await links({...choice,action:'confirm'});
+    assert.equal((await links({action:'list'})).projects[0].workId,works[0].id);
     // Empresa parada em consulta: só o administrador principal dela libera, pelo navegador.
     await service.setMode('mirror');
     const status=()=>browser('/api/v1/web-premium/status'),open=async(session,project='p-'+key,origin=base)=>(await fetch(base+'/api/v1/web-premium/open-editing',{method:'POST',headers:{...(session?{cookie:'obn_session=session-'+session}:{}),origin,'x-obn-project':project,'content-type':'application/json'},body:'{}'})).status;

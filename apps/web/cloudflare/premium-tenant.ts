@@ -1,5 +1,5 @@
 import {companyAccess,dispatchClass} from './premium-work-scope.mjs';
-import {onlineProjects,reconcileWorks,recordSyncDevice} from './premium-work-links.mjs';
+import {onlineProjects,reconcileWorks,refreshVerifiedLinks} from './premium-work-links.mjs';
 import { durableSqlitePort, initializeTenant } from '../../../packages/domain-core/sqlite-port.mjs';
 import { initializeOperationalSchema ,ensureOperationalSchema} from './premium-operational-schema.mjs';
 import { writePremiumBackup, restorePremiumBackupToEmpty ,listPremiumBackups,restorePremiumBackupOver} from './premium-backup.mjs';
@@ -116,12 +116,8 @@ export class PremiumTenant {
         if(!this.env.FILES)return json({error:'premium_storage_unavailable'},503);
         try{
           const input=body.input as {op?:string;client?:string};
-          const projects=input?.op==='verified'&&this.env.DB?await onlineProjects(this.env.DB,companyId):null;
           const result=await executePremiumSync(this.port(),this.env.FILES,companyId,input);
-          if(projects){
-            recordSyncDevice(this.port(),body.deviceId,input.client);
-            reconcileWorks(this.port(),projects);
-          }
+          if(input.op==='verified')await refreshVerifiedLinks(this.port(),this.env.DB,companyId,body.deviceId,input.client);
           return json(result);
         }
         catch(error){if(error instanceof PremiumSyncError)return json({error:error.message,code:error.code},error.status);throw error}

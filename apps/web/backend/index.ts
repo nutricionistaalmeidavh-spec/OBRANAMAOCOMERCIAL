@@ -478,9 +478,17 @@ export const handler=router({
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
     if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);
     const data=asRecord(ctx.body);
-    if(!['list','confirm'].includes(String(data.action)))return error('Ação inválida.',400);
-    const change=data.action==='confirm'?{projectId:data.projectId,workId:data.workId,epoch:data.epoch,source:data.source,created:data.created}:null;
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,change,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email},'work-links');
+    if(!['list','confirm','unlink'].includes(data.action as string))return error('Ação inválida.',400);
+    const change=data.action==='list'?null:{action:data.action,projectId:data.projectId,workId:data.workId,epoch:data.epoch,source:data.source,created:data.created};
+    if(change&&(typeof change.projectId!=='string'||!Number.isSafeInteger(change.workId)))return error('Vínculo inválido.',400);
+    const response=await premiumReadOperation(runtimeEnv() as any,scope.member.companyId,change,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email},'work-links');
+    if(response.ok&&change){
+      const removing=change.action==='unlink',projectId=String(change.projectId);
+      await audit({...scope.member,projectId},ctx.user!,removing?'work_link_removed':'work_link_confirmed',{
+        projectId,previousWorkId:removing?change.workId:null,newWorkId:removing?null:change.workId
+      });
+    }
+    return response;
   }],
   'POST /api/v1/web-premium/transport':[...secured,async(ctx)=>{
     const request=runtimeRequest();

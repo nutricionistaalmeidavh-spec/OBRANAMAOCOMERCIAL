@@ -1,10 +1,12 @@
+import {PremiumTenant} from './premium-tenant';
+import {effectivePermissions} from '../backend/member-permissions';
 import {TABLE_FIELDS} from '../../lan-server/src/repository-core.mjs';
 import {workGroups} from '../backend/premium-work-access';
-import {expect,it} from 'vitest';
+import {expect,it,vi} from 'vitest';
 const {DatabaseSync}=(process as any).getBuiltinModule('node:sqlite');
 import {nodeSqlitePort} from '../../../packages/domain-core/sqlite-port.mjs';
 import {companyAccess,dispatchClass,operationClass,validScope} from './premium-work-scope.mjs';
-import {reconcileWorks,recordSyncDevice} from './premium-work-links.mjs';
+import {reconcileWorks,recordSyncDevice,refreshVerifiedLinks} from './premium-work-links.mjs';
 import {premiumOperationCatalog,premiumCrudCatalog} from './premium-operation-service.mjs';
 import {premiumReadCatalog} from './premium-read-service.mjs';
 import {sheetTables} from './premium-sheet-service.mjs';
@@ -49,7 +51,7 @@ function fixture(){
   const ids=()=>read().projects.map((p:any)=>p.workId);
   return {db,port,projects,read,ids};
 }
-it('identifica pela origem e não por nome, preserva renomeação e invalida exclusão e troca de dispositivo',()=>{
+it('identifica pela origem e não por nome, preserva renomeação e preserva troca de dispositivo e invalida exclusão',()=>{
   const {db,port,ids}=fixture();
   expect(ids()).toEqual([null,null,null]);
   recordSyncDevice(port,'device-a','client-b');
@@ -59,13 +61,16 @@ it('identifica pela origem e não por nome, preserva renomeação e invalida exc
   db.exec("UPDATE obras SET nome='Sul' WHERE id=5; UPDATE obras SET deleted_at=1 WHERE id=7");
   expect(ids()).toEqual([5,null,null]);
   recordSyncDevice(port,'device-b','client-a');
+  db.exec("UPDATE obras SET deleted_at=NULL WHERE id=7");
+  expect(ids()).toEqual([5,null,null]);
+  db.exec("UPDATE tenant_sync_meta SET info=json_set(info,'$.restoredAt','agora')");
   expect(ids()).toEqual([null,null,null]);
   db.close();
 });
 it('confirma uma única vez por projeto e obra e invalida o vínculo após restauração',()=>{
   const {db,read,ids,port}=fixture();
   const {projects,epoch}=read();
-  const change={projectId:'p2',workId:9,epoch,created:'c',source:projects[2].source};
+  const change={action:'confirm',projectId:'p2',workId:9,epoch,created:'c',source:projects[2].source};
   read(change);
   expect(ids()).toEqual([null,null,9]);
   expect(()=>read({...change,projectId:'p1',source:projects[1].source})).toThrow();
@@ -79,13 +84,73 @@ it('confirma uma única vez por projeto e obra e invalida o vínculo após resta
 });
 it('separa perfis por obra e descarta vínculos revogados, inativos e de outra empresa',()=>{
   const actor={userId:'u',companyId:'a',principal:false,companyAdmin:false};
-  const grant={...actor,role:'foreman',projectId:'n',modules:['obra360'],permissions:{operation:['view']},status:'active'};
+  const grant={...actor,role:'foreman',projectId:'n',modules:['obra360'],effectivePermissions:{operation:['view']},status:'active'};
   const links=['n','s','c','outra'].map((projectId,i)=>({projectId,workId:i+10,active:i!==2}));
   const grants=[grant,{...grant,projectId:'s'},{...grant,projectId:'c'},{...grant,projectId:'outra',companyId:'b'}];
   expect(workGroups(actor,grants,links).map(g=>g.workScope.workIds)).toEqual([[10,11]]);
-  grants[1].permissions={operation:['edit']};
+  grants[1].effectivePermissions={operation:['edit']};
   expect(workGroups(actor,grants,links).map(g=>g.workScope.workIds)).toEqual([[10],[11]]);
   grants[0].status='revoked';
   expect(workGroups(actor,grants,links).map(g=>g.workScope.workIds)).toEqual([[11]]);
   expect(workGroups(actor,grants,[])).toEqual([]);
+});
+it.each([true,false])('desfaz e troca vínculo sem retorno automático (origem comprovada %s)',async automatic=>{
+  const {db,port,read,ids,projects}=fixture();
+  if(automatic)recordSyncDevice(port,'device-a','client-a');
+  const view=read(),change={action:'confirm',projectId:'p0',workId:5,source:view.projects[0].source,created:'a',epoch:view.epoch};
+  if(!automatic)read(change);
+  const unlink={...change,action:'unlink'};
+  for(const key of ['source','created','epoch'])expect(()=>read({...unlink,[key]:'antigo'})).toThrow();
+  expect(()=>read({...unlink,workId:9,created:'c'})).toThrow();
+  read(unlink);
+  expect(ids()[0]).toBeNull();
+  const dbOnline={prepare:()=>({bind:()=>({all:async()=>({results:projects.map(p=>({id:p.id,record_json:JSON.stringify(p)}))})})})};
+  await refreshVerifiedLinks(port,dbOnline,'a','device-a','client-a');
+  expect(ids()[0]).toBeNull();
+  read({...change,workId:9,created:'c'});
+  expect(ids()[0]).toBe(9);
+  db.close();
+});
+it('adia a conferência de vínculos se o D1 falhar e recupera na leitura',async()=>{
+  const {db,port,ids}=fixture();
+  const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+  try{
+    db.exec("CREATE TABLE premium_tenant(singleton,company_id); INSERT INTO premium_tenant VALUES(1,'a')");
+    const DB={prepare(query:string){
+      if(query.includes("collection='projects'"))throw Error('D1');
+      return {bind:()=>({first:async()=>({record_json:JSON.stringify({webAccess:{enabled:true,expiresAt:null}})})})};
+    }};
+    const tenant=new PremiumTenant({storage:{getAlarm:async()=>1}},{DB,FILES:{},WEB_PREMIUM_PILOT_ENABLED:'true'} as any);
+    Object.assign(tenant,{schemaReady:true,port:()=>port});
+    const response=await tenant.fetch(new Request('https://premium.internal/sync',{method:'POST',body:JSON.stringify({
+      companyId:'a',deviceId:'device-a',input:{op:'verified',client:'client-a',seq:1}
+    })}));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({seq:1,verifiedAt:expect.any(String)});
+    expect(warn).toHaveBeenCalledWith(expect.any(String),{stage:'projects'});
+    expect(ids()).toEqual([5,7,null]);
+  }finally{warn.mockRestore();db.close()}
+});
+it('usa o e-mail conferido para convite pendente e só agrupa permissões efetivas',()=>{
+  const actor={userId:'u',email:'qa@a.test',companyId:'a',principal:false,companyAdmin:false};
+  const modules=['obra360','rh'];
+  const matrix=effectivePermissions({role:'admin',modules,companyModules:['obra360'],channels:['desktop'],companyChannels:['desktop']});
+  const base={...actor,role:'admin',modules,effectivePermissions:matrix,projectId:'n'};
+  const grants=[base,{...base,projectId:'s',userId:undefined,email:'QA@a.test'},{...base,projectId:'c',userId:'outro'}];
+  const links=['n','s','c'].map((projectId,i)=>({projectId,workId:i+1,active:true}));
+  const groups=workGroups(actor,grants,links);
+  expect(groups[0].workScope.workIds).toEqual([1,2]);
+  expect(groups[0].permissions.rh).toEqual([]);
+  expect(groups[0].permissions.core).toContain('view');
+  expect(workGroups(actor,grants,[...links,{...links[0],workId:0}])[0].workScope.workIds).toEqual([1,2]);
+  expect(workGroups(actor,grants,[...links,{...links[2],workId:1}])[0].workScope.workIds).toEqual([2]);
+  expect(workGroups(actor,[base,{...grants[1],email:'x@a.test'}],links)[0].workScope.workIds).toEqual([1]);
+});
+it('cadastros comuns são de leitura e as alterações ficam com a empresa',()=>{
+  for(const name of ['clientes','fornecedores','categorias_financeiras','materiais_estoque','material_fornecedor_equivalencias','procurement/materials','procurement/material-aliases']){
+    const path='/api/v1/'+name;
+    expect(operationClass({path,method:'GET'})).toBe('shared-read');
+    expect(operationClass({path,method:'POST'})).toBe('company-only');
+    if(!name.includes('/'))for(const method of ['PUT','DELETE'])expect(operationClass({path:path+'/1',method})).toBe('company-only');
+  }
 });
