@@ -1,3 +1,4 @@
+import {scopedWrite} from './premium-scoped-write.mjs';
 import {scopedRead} from './premium-scoped-read.mjs';
 import {companyAccess,dispatchClass} from './premium-work-scope.mjs';
 import {onlineProjects,reconcileWorks,refreshVerifiedLinks} from './premium-work-links.mjs';
@@ -131,8 +132,13 @@ export class PremiumTenant {
           const map=reconcileWorks(this.port(),await onlineProjects(this.env.DB,companyId),null,false);
           if(path==='/work-map')return json(map);
           if(JSON.stringify(scope.map)!==JSON.stringify(map))return json({error:'Atualize as obras.'},409);
+          if((body.input as any)?.method!=='GET'){
+            if(premiumSyncInfo(this.port()).mode!=='bidirectional')return json({error:'Somente leitura.'},403);
+            return json(await scopedWrite(this.state.storage,this.env.FILES,body.input,scope,companyId));
+          }
           return json(await scopedRead(this.state.storage,this.env.FILES,body.input,scope,companyId));
         }catch(e){
+          if((e as any)?.code==='revision_conflict')return json({error:'Registro alterado. Atualize a tela.',code:'revision_conflict'},409);
           if(e instanceof PremiumOperationError){
             const status=[400,403,404].includes(e.status)?e.status:403;
             return json({error:status===404?'Registro não encontrado.':status===400?'Consulta inválida.':'Acesso não autorizado.'},status);

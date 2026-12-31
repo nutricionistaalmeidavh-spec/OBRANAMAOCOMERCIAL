@@ -87,8 +87,8 @@ describe('web liberada pelo painel de licenças',()=>{
     expect(h.state.conflicts).toBe(0);
     expect(h.state.scope.workScope.workIds.sort()).toEqual([11,22]);
     expect(h.state.scope.groups[0].permissions.core).toContain('view');
-    expect((await status(admin,north)).data).toMatchObject({writeEnabled:false,pilotReadAllowed:true});
-    expect((await request('POST')).status).toBe(403);
+    expect((await status(admin,north)).data).toMatchObject({writeEnabled:true,pilotReadAllowed:true});
+    expect((await request('POST')).status).toBe(200); // A autorização da operação ocorre no banco da empresa.
     h.put(accessTable(admin.email),south.id,{...south,status:'revoked'});
     for(const role of ['admin','employee']){
       h.put(accessTable(admin.email),access.id,{...access,role});

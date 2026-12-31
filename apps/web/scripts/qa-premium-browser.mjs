@@ -203,6 +203,26 @@ try{
  await page.getByLabel('Cópia de segurança',{exact:true}).selectOption('qa-copia-1');assert.equal(await page.getByRole('button',{name:'Restaurar dados'}).isDisabled(),true);await page.getByLabel('Digite RESTAURAR para confirmar').fill('RESTAURAR');await shot('restaurar');await page.getByRole('button',{name:'Restaurar dados'}).click();await page.getByText(/Dados restaurados: 3/).waitFor();
  await page.getByRole('button',{name:'Adicionar colaborador'}).click();await page.getByRole('option',{name:'Maria Silva QA'}).waitFor({state:'attached'});await page.keyboard.press('Escape');const cancel=page.getByRole('button',{name:'Cancelar'});if(await cancel.count())await cancel.first().click();await shot('configuracoes');
  // Empresa em consulta: o aviso aponta para Configurações e a liberação some com ele, sem recarregar.
+ const team=await browser.newPage();
+ let works=[{id:1,name:'Norte'},{id:2,name:'Sul'}];
+ await team.route('**/api/v1/web-premium/status',async route=>{
+   const response=await route.fetch(),permissions={operation:['view'],core:['view']};
+   await route.fulfill({response,json:{...await response.json(),restricted:true,permissions,scopeKey:JSON.stringify(works),works:works.map(w=>({...w,permissions}))}});
+ });
+ await team.goto(base+'/premium.html?project=qa-project&tela=/tarefas');
+ const teamSelector=team.getByLabel('Obra da equipe');
+ await teamSelector.waitFor();
+ assert.equal(await teamSelector.locator('option').count(),3);
+ assert.equal(await team.locator('nav[aria-label="Módulos Web"]').getByText('Configurações').count(),0);
+ await teamSelector.selectOption('1');
+ await team.waitForURL(/obra=1/);
+ await teamSelector.waitFor();
+ works=works.slice(1);
+ await team.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await teamSelector.locator('option[value="1"]').waitFor({state:'detached'});
+ await teamSelector.waitFor();
+ assert.equal(await teamSelector.inputValue(),'2');
+ await team.close();
  const closed=await browser.newPage({viewport:{width:390,height:844}});let released=false;
  await closed.route('**/api/v1/web-premium/status',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),writeEnabled:released,canOpenEditing:!released}})});
  await closed.route('**/api/v1/web-premium/open-editing',async route=>{released=true;await route.continue()});

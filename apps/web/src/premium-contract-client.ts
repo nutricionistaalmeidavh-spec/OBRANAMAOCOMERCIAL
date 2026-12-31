@@ -6,6 +6,8 @@ import {premiumTransport,type PremiumOperationInput} from './premium-transport';
 export class PremiumContractClient extends LanContractClient {
   private transport:ReturnType<typeof premiumTransport>;
   constructor(projectId:string,fetchImpl=fetch,private readonly newId=()=>crypto.randomUUID()){super();this.transport=premiumTransport(projectId,fetchImpl)}
+  scoped=false;
+  selectWork(id:number){this.scoped=true;this.transport.selectWork(id)}
   status(signal?:AbortSignal){return this.transport.status(signal)}
   override async request(method:string,path:string,{query,body,requestId}:ContractRequest={}){
     const bodyId=body&&typeof body==='object'&&'requestId' in body&&typeof body.requestId==='string'?body.requestId:undefined;

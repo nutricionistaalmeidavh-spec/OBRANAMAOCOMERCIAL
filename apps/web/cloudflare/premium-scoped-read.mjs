@@ -10,7 +10,7 @@ import {protectedRow} from './premium-document-access.mjs';
 const deny=()=>{throw new PremiumOperationError('Acesso não autorizado.',403)};
 const missing=()=>{throw new PremiumOperationError('Registro não encontrado.',404)};
 const works=s=>validScope(s)&&s.mode==='works';
-function accessFor(scope,op){
+export function accessFor(scope,op){
   if(scope?.companyAdmin!==false||scope.principal!==false||!works(scope.workScope)||!Array.isArray(scope.groups))deny();
   const seen=new Set(),allowed=[];
   for(const g of scope.groups){
@@ -50,7 +50,7 @@ const shared={
 
 // Only application SQL reaches prepare. Shadow physical tables with scoped relations
 // so existing service joins, aggregates, subqueries and LIMIT see the same rows.
-function readConnection(storage,op,ids){
+export function readConnection(storage,op,ids){
   const raw=durableRepositoryConnection(storage);
   const physical=new Set(raw.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all().map(r=>r.name.toLowerCase()));
   if(!physical.has('obras'))deny();
@@ -162,8 +162,14 @@ export async function scopedRead(storage,bucket,input,scope,companyId){
     const where=filters.length?' WHERE '+filters.join(' AND '):'';
     return db.prepare('SELECT * FROM '+op.table+where+' ORDER BY id DESC LIMIT ? OFFSET ?').all(...Object.values(op.filters),op.options.limit,op.options.offset);
   }
-  if(op.id===null)return repo.list(op.table,op.filters,op.options);
-  const row=repo.get(op.table,op.id);
-  if(!row||row.deleted_at)missing();
-  return row;
+  const rows=op.id===null?repo.list(op.table,op.filters,op.options):[repo.get(op.table,op.id)];
+  if(op.id!==null&&(!rows[0]||rows[0].deleted_at))missing();
+  const revisions=new Map();
+  for(let i=0;i<rows.length;i+=99){
+    const ids=rows.slice(i,i+99).map(r=>String(r.id));
+    const statement='SELECT resource_id,revision FROM record_revisions WHERE resource_type=? AND resource_id IN ('+ids.map(()=>'?').join(',')+')';
+    for(const r of durableRepositoryConnection(storage).prepare(statement).all(op.table,...ids))revisions.set(String(r.resource_id),r.revision);
+  }
+  const result=rows.map(row=>({...row,revision:revisions.get(String(row.id))??1}));
+  return op.id===null?result:result[0];
 }

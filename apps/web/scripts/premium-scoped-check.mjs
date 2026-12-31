@@ -151,3 +151,53 @@ test('recibos ficam reservados mesmo com RH e documentos',async()=>{
    await assert.rejects(call('documentos/'+lastInsertRowid),{status:404});
  }
 });
+
+import {scopedWrite} from '../cloudflare/premium-scoped-write.mjs';
+test('gravação por obra, referências, lote e repetição',async()=>{
+ const tx={...storage,transactionSync(fn){
+   db.exec('SAVEPOINT scoped');
+   try{const result=fn();db.exec('RELEASE scoped');return result}
+   catch(error){db.exec('ROLLBACK TO scoped; RELEASE scoped');throw error}
+ }};
+ const group={role:'foreman',workScope,permissions:{operation:['view','create','edit','delete'],core:['view']}};
+ const actor={...scope,groups:[group],actorId:'qa',map:{epoch:'qa'}};
+ let seq=0;
+ const send=(path,body,method='POST',requestId='teste-'+(++seq),query={})=>scopedWrite(tx,null,{path:'/api/v1/'+path,method,body,requestId,query},actor,'a');
+ const forbidden=fn=>assert.throws(fn,e=>e.status===403||e.status===404);
+ const item={obra_id:11,titulo:'Tarefa Norte'};
+ const first=send('tarefas_obra',item,'POST','tarefa-1');
+ assert.equal(first.obra_id,11);
+ assert.equal(send('tarefas_obra',item,'POST','tarefa-1').id,first.id);
+ db.prepare('UPDATE tarefas_obra SET obra_id=22 WHERE id=?').run(first.id);
+ forbidden(()=>send('tarefas_obra',item,'POST','tarefa-1'));
+ db.prepare('UPDATE tarefas_obra SET obra_id=11 WHERE id=?').run(first.id);
+ const path='tarefas_obra/'+first.id;
+ const revision=(await call(path)).revision;
+ const update=data=>send(path,{expectedRevision:revision,data},'PUT');
+ forbidden(()=>update({obra_id:22}));
+ forbidden(()=>update({obra_id:null}));
+ forbidden(()=>send('tarefas_obra',{...item,obra_id:22}));
+ forbidden(()=>send('tarefas_obra',{titulo:'Empresa'}));
+ forbidden(()=>send('empresas',{razao_social:'Outra'}));
+ forbidden(()=>send('finance/accounts/2/payment',{payment:{valor_centavos:10}}));
+ db.exec("INSERT INTO frentes_obra(id,obra_id,nome) VALUES(500,22,'Sul')");
+ forbidden(()=>update({frente_id:500}));
+ forbidden(()=>send('operation/sheet',{area:'etapas',obraId:11,rows:[{nome:'Cancelar'},{id:500,nome:'Teste'}]}));
+ assert.equal(db.prepare("SELECT count(*) n FROM frentes_obra WHERE nome='Cancelar'").get().n,0);
+ assert.equal(send('operation/sheet',{area:'etapas',obraId:11,rows:[{nome:'Permitida'}]}).updated,1);
+ assert.equal(update({titulo:'Editada'}).titulo,'Editada');
+ group.permissions.finance=['view','create','edit','approve'];
+ forbidden(()=>send('finance/accounts/settle',{contas:[{id:1},{id:2}],data:'2026-01-15'}));
+ forbidden(()=>send('procurement/stock',{obra_id:11,obra_destino_id:22,tipo:'transferencia'}));
+ forbidden(()=>send('received-notes/3',{obra_id:11},'PUT'));
+ forbidden(()=>send('finance/accounts/101/payment',{payment:{valor_centavos:10}}));
+ forbidden(()=>send('field/rdo',{obra_id:11,equipe:[{funcionario_id:2}]}));
+ forbidden(()=>send('documents/upload',{document:{obra_id:22}}));
+ forbidden(()=>send('rh/time/matrix',{rows:[{funcionario_id:2}]}));
+ assert.equal(db.prepare('SELECT count(*) n FROM pagamentos_conta WHERE conta_id=1').get().n,0);
+ group.permissions.operation=['view'];
+ forbidden(()=>send('tarefas_obra',item,'POST','tarefa-1'));
+ forbidden(()=>send(path,{},'DELETE','delete-1',{expectedRevision:2}));
+ group.permissions.operation.push('delete');
+ assert.equal(send(path,{},'DELETE','delete-2',{expectedRevision:2}).ok,true);
+});

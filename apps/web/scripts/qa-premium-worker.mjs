@@ -100,10 +100,13 @@ async function exercise(key,accounts){
     if(key==='cliente'){
       await links({action:'confirm',projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch});
       assert.equal((await links({action:'list'})).projects[0].workId,works[0].id);
-      const read=async(method,path)=>fetch(base+'/api/v1/web-premium/transport',{method:'POST',headers:{cookie:'obn_session=session-leitura',origin:base,'x-obn-project':'p-cliente','content-type':'application/json'},body:JSON.stringify({method,path:'/api/v1/'+path})});
+      const read=async(method,path,body)=>fetch(base+'/api/v1/web-premium/transport',{method:'POST',headers:{cookie:'obn_session=session-leitura',origin:base,'x-obn-project':'p-cliente','content-type':'application/json'},body:JSON.stringify({method,path:'/api/v1/'+path,body,requestId:'qa-'+Math.random().toString(36).slice(2)})});
       const other=await transport('POST','/api/v1/obras',{empresa_id:company.id,nome:'Centro',status:'ativa'});
       assert.ok(other.id);
       assert.equal((await read('GET','obras/'+other.id)).status,404);
+      const saved=await read('POST','tarefas_obra',{obra_id:work.id,titulo:'Registro de teste'});
+      assert.equal(saved.status,200,await saved.clone().text());
+      assert.equal((await read('POST','tarefas_obra',{obra_id:other.id,titulo:'Teste'})).status,403);
       const res=await read('GET','obras');
       assert.equal(res.status,200,await res.clone().text());
       assert.deepEqual((await res.json()).map(w=>w.id),[work.id]);
