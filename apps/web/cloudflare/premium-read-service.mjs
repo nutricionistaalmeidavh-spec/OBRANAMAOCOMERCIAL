@@ -33,6 +33,7 @@ function filterValue(key,value){
   if(key==='ano'&&!/^\d{4}$/.test(value))invalid('Ano inválido');
   return value;
 }
+export function premiumReadCatalog(){return [...Object.keys(routes).map(name=>"/api/v1/"+name),...Object.keys(specialized)]}
 export function parsePremiumRead(input){
   if(!input||input.method!=='GET'||typeof input.path!=='string')invalid('Piloto somente leitura');
   const path=input.path,query=input.query??{};

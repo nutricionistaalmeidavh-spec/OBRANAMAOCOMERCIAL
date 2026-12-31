@@ -29,7 +29,7 @@ const record=(collection,id,value)=>put.push(`INSERT INTO kv_records(collection,
 function seed(key,email,company){
   const token=tokenOf(key),userId='user-'+key,member={companyId:'c-'+key,projectId:'p-'+key,email,role:'admin',userId,status:'active',modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile']};
   record('companies','c-'+key,{name:'Empresa '+key,principalEmail:email,createdBy:userId,...company});
-  record('projects','p-'+key,{companyId:'c-'+key,name:'Obra '+key});
+  record('projects','p-'+key,{companyId:'c-'+key,name:'Obra '+key,...(key==='dono'?{workSource:{sourceDeviceId:'d-'+key,localWorkId:1}}:{})});
   record('platform_accesses','pa-'+key,{email,platformRole:email===OWNER?'superadmin':'customer',status:'active',companyIds:['c-'+key],projectIds:['p-'+key],systems:{obra360:{enabled:true}}});
   record('platform_access_email_'+hashKey(email),'ref-'+key,{accessId:'pa-'+key});
   record(accessTable(email),'m-'+key,member);
@@ -88,6 +88,15 @@ async function exercise(key,accounts){
     const result=await service.start();
     assert.equal(result.mode,'bidirectional');assert.equal(result.verification.ok,true,JSON.stringify(result.verification.tables));assert.ok(result.verification.records>=accounts);
     assert.equal((await browser('/api/v1/web-premium/status')).operationalReady,true);
+    const links=body=>browser('/api/v1/web-premium/work-links',body);
+    const {projects,works,epoch}=await links({action:'list'});
+    assert.equal(projects.length,1);
+    assert.equal(works.length,1);
+    assert.equal(projects[0].workId,key==='dono'?works[0].id:null);
+    if(key==='cliente'){
+      await links({action:'confirm',projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch});
+      assert.equal((await links({action:'list'})).projects[0].workId,works[0].id);
+    }
     assert.equal((await transport('GET','/api/v1/contas')).length>0,true);
     await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Criado na web'});
     await service.run();

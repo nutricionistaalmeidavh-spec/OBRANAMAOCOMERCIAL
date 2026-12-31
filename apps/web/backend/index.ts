@@ -1,3 +1,4 @@
+import {companyWorkScope} from './premium-work-access';
 import { webPremiumCapability } from '../../../packages/contracts/src/web-premium';
 import { companyWebAccess, isCompanyPrincipal, isCompanyWideAdmin, isOwnCompany } from './web-premium-entitlement';
 import { provisionPremiumTenant, premiumTenantOperation, premiumReadOperation, premiumSyncOperation } from '../cloudflare/premium-tenant';
@@ -471,19 +472,29 @@ export const handler=router({
     if(response.ok)await audit(scope.member,ctx.user!,'web_editing_opened');
     return response;
   }],
+  'POST /api/v1/web-premium/work-links':[...secured,async(ctx)=>{
+    const request=runtimeRequest();
+    if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
+    const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
+    if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);
+    const data=asRecord(ctx.body);
+    if(!['list','confirm'].includes(String(data.action)))return error('Ação inválida.',400);
+    const change=data.action==='confirm'?{projectId:data.projectId,workId:data.workId,epoch:data.epoch,source:data.source,created:data.created}:null;
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,change,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email},'work-links');
+  }],
   'POST /api/v1/web-premium/transport':[...secured,async(ctx)=>{
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
     if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'web:'+String(ctx.user!.userId),actorName:ctx.user!.email});
   }],
   'POST /api/desktop/web-premium/transport':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
     if(!session?.member||!session.device.projectId||session.member.status==='revoked')return error('Dispositivo não autorizado.',403);
     const scope=await premiumBrowserContext({userId:String(session.device.userId||''),email:session.device.email},session.device.projectId);
     if(!scope?.enabled||!scope.principal||scope.member.companyId!==session.device.companyId)return error('Web premium não autorizada.',403);
-    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,permissions:scope.permissions,actorId:'desktop:'+String(session.device.userId||session.device.id),actorName:session.device.email});
+    return premiumReadOperation(runtimeEnv() as any,scope.member.companyId,body.input,{role:scope.member.role,principal:scope.principal,companyAdmin:scope.companyAdmin,workScope:companyWorkScope(scope),permissions:scope.permissions,actorId:'desktop:'+String(session.device.userId||session.device.id),actorName:session.device.email});
   }],
   'POST /api/desktop/web-premium/sync':[async(ctx)=>{
     const body=asRecord(ctx.body),session=await deviceContext(String(body.deviceToken||''));
@@ -491,7 +502,7 @@ export const handler=router({
     const scope=await premiumBrowserContext({userId:String(session.device.userId||''),email:session.device.email},session.device.projectId);
     if(!scope?.enabled||!scope.principal||scope.member.companyId!==session.device.companyId)return error(scope?.enabled&&!scope.principal?'Só o administrador principal da empresa pode sincronizar com a web.':'A versão web não está liberada na licença desta empresa.',403);
     if(asRecord(body.input).op==='hello'){const ready=await provisionPremiumTenant(runtimeEnv() as any,scope.member.companyId);if(!ready.ok)return ready}
-    return premiumSyncOperation(runtimeEnv() as any,scope.member.companyId,body.input);
+    return premiumSyncOperation(runtimeEnv() as any,scope.member.companyId,body.input,session.device.id);
   }],
   'GET /api/v1/web-premium/settings':[...secured,async(ctx)=>{
     const gate=await requirePortalAdmin(ctx.user!);if(gate.response)return gate.response;

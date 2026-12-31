@@ -205,14 +205,16 @@ describe('web liberada pelo painel de licenças',()=>{
     const saved=await call('POST /api/members',principal,{email:admin.email,role:'admin',modules:['finance','obra360','documents'],channels:['mobile']},project);
     expect(saved.status,JSON.stringify(saved.data)).toBeLessThan(300);
     expect((await call('GET /api/bootstrap',admin,{},project)).status).toBe(200);
-    const transport=(user:any)=>call('POST /api/v1/web-premium/transport',user,{method:'GET',path:'/api/v1/obras'},project);
+    const transport=(user:any)=>call('POST /api/v1/web-premium/transport',user,{method:'GET',path:'/api/v1/obras',workScope:{mode:'works',workIds:[999]}},project);
+    const links=()=>call('POST /api/v1/web-premium/work-links',admin,{action:'list'},project);
+    expect((await links()).status).toBe(200);
     // Antes de os dados chegarem, só o principal vê o convite para começar.
     expect((await status(admin,project)).data).toMatchObject({pilotReadAllowed:false,principal:false});expect((await status(admin,project)).data.startFrom).toBeUndefined();
     h.state.tenants.set('company:'+id,{mode:'mirror',canOpenEditing:true,edition:'construtora'});
     expect((await status(admin,project)).data).toMatchObject({pilotReadAllowed:true,operationalReady:true,canOpenEditing:false,principal:false});
     expect((await status(principal,project)).data).toMatchObject({pilotReadAllowed:true,canOpenEditing:true,principal:true});
     expect((await transport(admin)).status).toBe(200);
-    expect(h.state.scope).toMatchObject({role:'admin',principal:false,companyAdmin:true,actorId:'web:u-adm',actorName:'adm@c.test'});
+    expect(h.state.scope).toMatchObject({role:'admin',principal:false,companyAdmin:true,actorId:'web:u-adm',actorName:'adm@c.test',workScope:{mode:'company'}});
     expect(h.state.scope.permissions.finance).toContain('approve');expect(h.state.scope.permissions.rh).toEqual([]);expect(h.state.scope.permissions.documents).toContain('view');
     for(const [route,body] of [['POST /api/v1/web-premium/open-editing',{}],['POST /api/v1/web-premium/start',{edition:'construtora'}],['POST /api/v1/web-premium/provision',{}],['GET /api/v1/web-premium/health',{}],['POST /api/v1/web-premium/backup',{}],['GET /api/v1/web-premium/backups',{}],['POST /api/v1/web-premium/restore',{backupId:'x'.repeat(24)}],['POST /api/v1/web-premium/restore-check',{backupId:'x'.repeat(24)}]] as const)expect((await call(route,admin,body,project)).status,route).toBe(403);
     // Uma obra em que ele não é Admin fecha a web: ela mostra a empresa inteira.
@@ -224,7 +226,7 @@ describe('web liberada pelo painel de licenças',()=>{
     const own=(await h.db.list(accessTable(admin.email))).items.find((m:any)=>m.projectId===project)!;
     h.put(accessTable(admin.email),own.id,{...own,channels:['desktop']});expect((await transport(admin)).status).toBe(403);
     h.put(accessTable(admin.email),own.id,{...own,role:'foreman'});expect((await transport(admin)).status).toBe(403);
-    h.put(accessTable(admin.email),own.id,{...own,status:'revoked'});expect((await transport(admin)).status).toBe(403);
+    h.put(accessTable(admin.email),own.id,{...own,status:'revoked'});expect((await transport(admin)).status).toBe(403);expect((await links()).status).toBe(403);
     h.put(accessTable(admin.email),own.id,own);expect((await transport(admin)).status).toBe(200);
     await grant(id,{enabled:false});expect((await transport(admin)).status).toBe(403);
   });

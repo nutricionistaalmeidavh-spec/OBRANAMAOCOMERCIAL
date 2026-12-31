@@ -2,6 +2,7 @@ import {ConcurrencyService} from '../../lan-server/src/concurrency-service.mjs';
 import {parseDecimal} from '../../desktop/electron/services/note-items-core.mjs';
 /** Edição em planilha com as mesmas regras do Desktop: tudo ou nada, até 500 linhas. */
 const TABLE={orcamento:'itens_orcamentarios',financeiro:'contas',cronograma:'cronograma_etapas',etapas:'frentes_obra',subetapas:'subfrentes_obra'};
+export const sheetTables=Object.freeze({...TABLE});
 const STATUSES={cronograma:['pendente','em_andamento','concluida','atrasada'],etapas:['ativa','pausada','concluida'],subetapas:['ativa','pausada','concluida']};
 const fail=message=>{throw Object.assign(new Error(message),{sheet:true})};
 const has=(row,key)=>row[key]!==undefined;

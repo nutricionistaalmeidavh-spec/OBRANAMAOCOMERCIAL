@@ -7,6 +7,40 @@ import type {PremiumPortal} from './premium-portal';
 type Row=Record<string,any>;
 const moment=(value?:string|null)=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'ainda não ocorreu';
 function Group({title,description,children}:{title:string;description:string;children:React.ReactNode}){return <section className="settings-group"><div className="settings-group-heading"><div><h2>{title}</h2><p>{description}</p></div></div><div className="settings-group-grid">{children}</div></section>}
+function WorkLinks({portal}:{portal:PremiumPortal}){
+ const [data,setData]=React.useState<Row|null>(null),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
+ async function load(selection?:Row){
+  setBusy(true);setError('');
+  try{setData(await portal.workLinks(selection))}
+  catch(e){setError((e as Error).message);setData(null)}
+  finally{setBusy(false)}
+ }
+ const free:Row[]=data?.works.filter((work:Row)=>!data.projects.some((p:Row)=>p.workId===work.id))||[];
+ return <Group title="Vínculos das obras" description="Confira qual obra do sistema corresponde a cada obra do cadastro online.">
+  <Card className="setting-card setting-card-full"><div className="setting-card-copy">
+   <Button disabled={busy} onClick={()=>void load()}>{busy?'Aguarde…':data?'Atualizar obras':'Conferir obras'}</Button>
+   {error&&<p role="alert">{error}</p>}
+   {data?.projects.map((p:Row)=>{
+    const linked=data.works.find((w:Row)=>w.id===p.workId);
+    return <div key={p.id} style={{marginTop:16}}>
+     <strong>{p.name} · {p.id}</strong>
+     {linked?<p>Vinculada a {linked.name} (nº {linked.id})</p>:<form onSubmit={event=>{
+       event.preventDefault();
+       const work=free.find(w=>w.id===Number(new FormData(event.currentTarget).get('obra')));
+       if(work&&window.confirm('Vincular '+p.name+' a '+work.name+' (nº '+work.id+')?'))void load({projectId:p.id,workId:work.id,source:p.source,created:work.created,epoch:data.epoch});
+     }}>
+      <p>Não vinculada</p>
+      {free.length>0&&<><select required name="obra" aria-label={'Obra do sistema para '+p.name} defaultValue="">
+       <option value="">Escolha a obra correspondente</option>
+       {free.map(w=><option key={w.id} value={w.id}>{w.name} (nº {w.id})</option>)}
+      </select> <Button type="submit" disabled={busy}>Confirmar vínculo</Button></>}
+     </form>}
+    </div>
+   })}
+   {data&&free.length>0&&<p>Sem vínculo no cadastro online: {free.map(w=>w.name+' (nº '+w.id+')').join(', ')}</p>}
+  </div></Card>
+ </Group>
+}
 export function PremiumSettingsPage({client,portal,onEditingOpened}:{client:PremiumContractClient;portal:PremiumPortal;onEditingOpened?:()=>void}){
  const [status,setStatus]=React.useState<Row|null>(null),[info,setInfo]=React.useState<Row|null>(null),[backup,setBackup]=React.useState<Row|null>(null),[copies,setCopies]=React.useState<Row[]>([]),[copy,setCopy]=React.useState(''),[typed,setTyped]=React.useState(''),[message,setMessage]=React.useState(''),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[opening,setOpening]=React.useState(false);
  const load=React.useCallback(async()=>{
@@ -27,6 +61,7 @@ export function PremiumSettingsPage({client,portal,onEditingOpened}:{client:Prem
    <Card className="setting-card setting-card-wide"><Cloud size={21}/><div className="setting-card-copy"><h3>{info?.company?.name||'Empresa'}{info?.project?.name?' · '+info.project.name:''}</h3><p>{!status?'Consultando…':editing?'A web e o Desktop recebem e enviam alterações.':!principal?'A web está em consulta. O administrador principal da empresa pode liberar a edição.':status.canOpenEditing?'A web está em consulta. Libere a edição para alterar os dados por aqui também.':'A web está em consulta. Falta conferir os dados: no computador, abra Configurações e use "Conferir os dados".'}</p><p>Última sincronização: {moment(status?.lastSyncAt)}. Última conferência completa: {moment(status?.verifiedAt)}.</p></div><span className={'status '+(editing?'status-success':'')}>{editing?'Edição liberada':'Somente consulta'}</span><div className="setting-actions">{!editing&&status?.canOpenEditing===true&&<Button disabled={busy} onClick={()=>setOpening(true)}>Liberar edição na web</Button>}<Button variant="secondary" onClick={()=>void load()}>Atualizar</Button></div></Card>
   </Group>
   <Group title="Equipe e acessos" description="O mesmo cadastro de colaboradores, permissões e computadores usado no Desktop."><TeamAccessSettings onMessage={text=>{setMessage(text)}}/></Group>
+  <WorkLinks portal={portal}/>
   <Group title="Arquivos e proteção" description="Onde ficam os documentos e as cópias de segurança.">
    {!principal&&<Card className="setting-card setting-card-compact"><DatabaseBackup size={21}/><div className="setting-card-copy"><h3>Cópias de segurança</h3><p>Automáticas, uma vez por dia. Só o administrador principal da empresa cria ou restaura cópias.</p></div></Card>}
    {principal&&<><Card className="setting-card setting-card-compact"><DatabaseBackup size={21}/><div className="setting-card-copy"><h3>Cópia de segurança</h3><p>Automática, uma vez por dia. Última: {moment(backup?.lastSuccessAt)}.</p>{backup?.lastFailureAt&&(!backup.lastSuccessAt||backup.lastFailureAt>backup.lastSuccessAt)&&<p role="alert">A última tentativa falhou em {moment(backup.lastFailureAt)}. O sistema tenta de novo sozinho.</p>}</div><Button disabled={busy} onClick={()=>void createBackup()}>Criar cópia agora</Button></Card>

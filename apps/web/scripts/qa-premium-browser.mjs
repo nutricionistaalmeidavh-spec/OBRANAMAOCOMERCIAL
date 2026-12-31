@@ -23,6 +23,13 @@ const server=createServer(async(req,res)=>{try{
   const response=await fetch(upstream+'/browser/'+suffix,{method:req.method,...(req.method==='GET'?{}:{body:Buffer.concat(chunks),headers:{'content-type':'application/json'}})});
   res.writeHead(response.status,{'content-type':'application/json','cache-control':'no-store'});res.end(Buffer.from(await response.arrayBuffer()));return;
  }
+ if(path==='/api/v1/web-premium/work-links'&&req.method==='POST'){
+  const chunks=[];for await(const chunk of req)chunks.push(chunk);
+  const change=JSON.parse(Buffer.concat(chunks).toString());
+  const linked=change.action==='confirm'&&change.workId===57&&change.projectId==='norte';
+  res.writeHead(200,{'content-type':'application/json'});
+  res.end(JSON.stringify({epoch:'qa',projects:[{id:'norte',name:'Norte',source:'qa',workId:linked?57:null}],works:[{id:57,name:'Norte',created:'qa'}]}));return;
+ }
  const portal={'GET /api/v1/web-premium/settings':{role:'admin',company:{name:'Construtora Horizonte QA'},project:{id:'qa-project',name:'Residencial Primavera QA'},employees:[{id:'e1',name:'Maria Silva QA'}],devices:[{id:'d1',name:'PC escritório QA',email:'admin@qa.local',status:'active'}]},'GET /api/v1/web-premium/health':{provisioned:true,backup:{lastSuccessAt:'2026-12-21T10:00:00.000Z'}},'POST /api/v1/web-premium/backup':{backup:{id:'qa'}},'GET /api/v1/web-premium/backups':{backups:[{id:'qa-copia-1',createdAt:'2026-12-20T10:00:00.000Z'}]},'POST /api/v1/web-premium/restore':{changed:3,removed:1,safetyBackupId:'qa-2'},'POST /api/v1/web-premium/open-editing':{mode:'bidirectional'},'GET /api/members':{projects:[{id:'qa-project',name:'Norte',primary:true},{id:'sul',name:'Sul'},{id:'centro',name:'Centro'}],members:[{id:'m1',email:'admin@qa.local',name:'Administradora QA',role:'admin',userId:'u1',status:'active',modules:['obra360','rh','finance'],channels:['mobile','desktop']}],companyAccess:{modules:['obra360','rh','finance'],channels:['mobile','desktop']},storageTopology:{mode:'local-single'}}}[req.method+' '+path];
  if(portal){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(portal));return}
  const file=resolve(dist,'.'+decodeURIComponent(path));
@@ -166,6 +173,13 @@ try{
  for(const [index,link] of (await page.locator('nav[aria-label="Módulos Web"] a').all()).entries()){await link.click();await page.waitForTimeout(250);await page.waitForFunction(()=>!/Carregando|Calculando|Preparando|Consultando|Buscando/.test(document.querySelector('.premium-content')?.innerText||''));await page.waitForTimeout(400);
   const text=await page.locator('.premium-content').innerText();assert.ok(text.trim().length>20,'tela vazia: '+index);assert.ok(!/is not a function|Cannot read|undefined is not|Algo saiu do esperado|Não foi possível carregar|HTTP \d{3}/.test(text),'falha na tela '+index+': '+text.slice(0,300));await page.screenshot({path:'qa-artifacts/premium-browser/tela-'+String(index).padStart(2,'0')+'.png'})}
  await page.getByRole('link',{name:'Configurações',exact:true}).click();await page.getByText('Administradora QA').waitFor();
+ await page.getByRole('button',{name:'Conferir obras'}).click();
+ const selector=page.getByLabel('Obra do sistema para Norte');
+ assert.equal(await selector.inputValue(),'');
+ await selector.selectOption('57');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Confirmar vínculo'}).click();
+ await page.getByText('Vinculada a Norte (nº 57)').waitFor();
  await page.getByRole('button',{name:'Adicionar colaborador'}).click();
  await page.getByText('Obras que pode ver',{exact:true}).waitFor();
  const profile=page.locator('select').filter({has:page.locator('option[value="foreman"]')});
