@@ -35,6 +35,8 @@ try{
   assert.equal(a.operational.hash,b.operational.hash);
   assert.deepEqual(await call('/initialize/company-a'),a);
   assert.deepEqual(await call('/transport/company-a'),[]);
+  for(const suffix of ['missing','restricted'])assert.equal((await fetch(base+'/transport/company-a/'+suffix)).status,403);
+  assert.equal((await fetch(base+'/transport/company-a/unknown')).status,404);
   const p2=await call('/p2');
   for(const key of ['crud','revision','idempotency','finance','procurement','contracts','measurement','payroll','time','rdo','bank','nfe','documents','registryImport'])assert.equal(p2[key],true,'P2 '+key);
   assert.ok(p2.receipts>=20);

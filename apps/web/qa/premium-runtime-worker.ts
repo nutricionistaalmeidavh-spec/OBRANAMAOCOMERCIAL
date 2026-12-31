@@ -131,18 +131,22 @@ export default {async fetch(request:Request,env:any){
   if(path==='/sync-desktop'&&request.method==='POST'){
     const input=await request.json() as any;
     if(input.op==='hello'){const ready=await premiumTenantOperation(env,target,'initialize');if(!ready.ok)return ready}
-    return premiumSyncOperation(env,target,input);
+    return premiumSyncOperation(env,target,input,'qa-device');
   }
   if(path==='/sync-web'&&request.method==='POST'){
     const actions=['view','create','edit','delete','approve'];
-    return premiumReadOperation(env,target,await request.json(),{role:'admin',principal:true,actorId:'web:qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,actions]))});
+    return premiumReadOperation(env,target,await request.json(),{role:'admin',principal:true,workScope:{mode:'company'},actorId:'web:qa',permissions:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(key=>[key,actions]))});
   }
   if(path==='/license-check')try{return await licenseCheck(env)}catch(error){return json({error:String(error)},500)}
   if(path==='/revoke/company-a'){
     await mutateWebAccess('license-company-a','company-a',{enabled:false,expiresAt:null},{source:'manual',userId:'general-panel',email:'qa@example.test'},{DB:env.DB});
     return json({revoked:true});
   }
-  if(path==='/transport/company-a')return premiumReadOperation(env,'company-a',{method:'GET',path:'/api/v1/empresas'},{role:'admin',principal:true,permissions:{core:['view']}});
+  if(path.startsWith('/transport/company-a')){
+    const workScope=path.endsWith('/missing')?undefined:path.endsWith('/restricted')?{mode:'works',workIds:[1]}:{mode:'company'};
+    const input={method:'GET',path:path.endsWith('/unknown')?'/api/v1/unknown':'/api/v1/empresas'};
+    return premiumReadOperation(env,'company-a',input,{role:'admin',principal:true,workScope,permissions:{core:['view']}});
+  }
   if(path==='/p2'){
     const stub=env.QA_TENANTS.get(env.QA_TENANTS.idFromName('p2-fixture'));
     return stub.fetch(new Request('https://qa.internal/p2',{method:'POST',body:JSON.stringify({companyId:'company-p2'})}));
