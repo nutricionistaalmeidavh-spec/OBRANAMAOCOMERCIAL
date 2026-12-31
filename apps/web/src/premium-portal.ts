@@ -9,6 +9,7 @@ export function premiumPortal(projectId:string,fetchImpl:typeof fetch=(...args)=
  const settings=()=>call('GET','/api/v1/web-premium/settings');
  return {
   settings,
+  workLinks:(selection?:Record<string,unknown>)=>call('POST','/api/v1/web-premium/work-links',selection??{action:'list'}),
   start:(edition:string)=>call('POST','/api/v1/web-premium/start',{edition}),
   openEditing:()=>call('POST','/api/v1/web-premium/open-editing',{}),
   health:()=>call('GET','/api/v1/web-premium/health'),

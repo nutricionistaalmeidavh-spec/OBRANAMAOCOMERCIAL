@@ -275,6 +275,7 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
     return executeIdempotentReceipt(db,op,scope,()=>op.universalImport?runUniversalImport(repo,db,op.body,op.universalImport,services(repo,db),op.requestId):op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo,scope));
   });
 }
+export function premiumCrudCatalog(){return [...safeGeneric,...compound]}
 export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}
 
 export function readIdempotentReceipt(db,op,scope){
