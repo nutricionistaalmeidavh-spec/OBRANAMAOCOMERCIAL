@@ -1,3 +1,4 @@
+import {authorizeDocument,scopedDocumentRows} from './premium-document-access.mjs';
 import {commitSheet} from './premium-sheet-service.mjs';
 import {ConcurrencyService} from '../../lan-server/src/concurrency-service.mjs';
 import {OperationalP1Core} from '../../desktop/electron/services/operational-p1-core.mjs';
@@ -230,9 +231,15 @@ function executeService(op,scope,repo,db){
   if(s.actor)return method(body,actor);
   return method(op.method==='GET'?op.query:body);
 }
-function executeGeneric(op,repo){
+function executeGeneric(op,repo,scope){
   const v=new VersionedRepository({repository:repo});
   if(op.method==='GET'){
+    const rows=scopedDocumentRows(repo.connection(),op,scope);
+    if(rows){
+      if(op.id===null)return rows.map(row=>v.decorate(op.table,row));
+      if(!rows.length)fail('Registro não encontrado',404);
+      return v.decorate(op.table,rows[0]);
+    }
     if(op.id===null)return repo.list(op.table,op.filters,op.options).map(row=>v.decorate(op.table,row));
     const row=repo.get(op.table,op.id);
     if(!row||row.deleted_at)fail('Registro não encontrado',404);
@@ -262,9 +269,10 @@ export function executePremiumOperation(storage,input,scope,{allowWrites=false}=
   const op=parsePremiumOperation(input);assertPremiumPermission(op,scope,allowWrites);
   return withDurableRepositoryTransaction(storage,db=>{
     const repo=new LanRepositoryCore(db);
+    authorizeDocument(db,op,scope,fail);
     // Consulta da folha vem por POST, mas só lê: não deixa recibo nem nada no banco.
-    if(op.method==='GET'||op.service?.readOnly)return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo);
-    return executeIdempotentReceipt(db,op,scope,()=>op.universalImport?runUniversalImport(repo,db,op.body,op.universalImport,services(repo,db),op.requestId):op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo));
+    if(op.method==='GET'||op.service?.readOnly)return op.service?executeService(op,scope,repo,db):executeGeneric(op,repo,scope);
+    return executeIdempotentReceipt(db,op,scope,()=>op.universalImport?runUniversalImport(repo,db,op.body,op.universalImport,services(repo,db),op.requestId):op.receiveMany?receiveMany(repo,op):op.registryImport?importRegistry(repo,op.body):op.service?executeService(op,scope,repo,db):executeGeneric(op,repo,scope));
   });
 }
 export function premiumOperationCatalog(){return [...serviceRoutes.keys()].sort()}

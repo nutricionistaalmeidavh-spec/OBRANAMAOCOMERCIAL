@@ -33,6 +33,38 @@ const company={plan:'manual',lifetime:true,modules:['finance','rh','obra360'],ma
 async function claim(user:any){const done=await call('POST /api/bootstrap/claim',user,{companyName:'Cliente',projectName:'Obra 1'});expect(done.status,JSON.stringify(done.data)).toBeLessThan(300);const boot=await call('GET /api/bootstrap',user);expect(boot.status,JSON.stringify(boot.data)).toBe(200);return boot.data.project.id as string}
 describe('web liberada pelo painel de licenças',()=>{
   beforeEach(()=>h.open());
+  it('equipe web em Norte, Sul e Centro com alteração e revogação em lote',async()=>{
+    h.state.sql.exec('CREATE TABLE auth_sessions(email TEXT)');
+    const principal={userId:'pa',email:'principal@a.test'},admin={userId:'aa',email:'admin@a.test'};
+    const made=await call('POST /api/owner/companies',owner,{...company,name:'Empresa A',adminEmail:principal.email,channels:['desktop','mobile'],webAccess:{enabled:true,expiresAt:null}});
+    const companyId=made.data.company.id,north=await claim(principal);
+    const [grant]=(await h.db.list(accessTable(principal.email))).items;
+    const platform=(await h.db.list('platform_accesses')).items.find((m:any)=>m.email===principal.email);
+    const ids=[north,'sul','centro'];
+    h.put('platform_accesses',platform.id,{...platform,projectIds:ids});
+    for(const [index,id] of ids.entries()){
+      h.put('projects',id,{companyId,name:['Norte','Sul','Centro'][index],workSource:{sourceDeviceId:'ficticio',localWorkId:71+index}});
+      if(index){
+        h.put(accessTable(principal.email),id,{...grant,projectId:id,projectMemberId:id});
+        h.put('members_'+id,id,{...grant,projectId:id});
+      }
+    }
+    h.put('projects','outra',{companyId:'b',name:'Norte'});
+    const save=(role:string,projectIds:string[])=>call('POST /api/members',principal,{email:admin.email,role,projectIds,modules:['obra360'],channels:['mobile']},north);
+    const links=async()=> (await h.db.list(accessTable(admin.email))).items.filter((m:any)=>m.status==='active');
+    expect((await save('admin',['outra'])).status).toBe(409);
+    h.state.sql.exec("CREATE TRIGGER interromper BEFORE INSERT ON kv_records WHEN new.collection='members_centro' BEGIN SELECT RAISE(ABORT,'teste'); END");
+    expect((await save('admin',[north])).status).toBe(409);
+    expect(await links()).toEqual([]);
+    h.state.sql.exec('DROP TRIGGER interromper');
+    const saved=await save('admin',[north]);
+    expect(saved.status,JSON.stringify(saved.data)).toBe(200);
+    expect((await links()).map((m:any)=>m.projectId).sort()).toEqual(ids.slice().sort());
+    expect((await save('foreman',[north,'sul'])).status).toBe(200);
+    expect((await links()).map((m:any)=>m.role)).toEqual(['foreman','foreman']);
+    expect((await call('PUT /api/members/:id/status',principal,{status:'revoked'},north,{id:saved.data.member.id})).status).toBe(200);
+    expect(await links()).toEqual([]);
+  });
   it('cliente novo: nasce com a web, ativa sem canal de celular e começa pela web',async()=>{
     const made=await call('POST /api/owner/companies',owner,{...company,name:'Nova',adminEmail:'nova@c.test',channels:['desktop'],webAccess:{enabled:true,expiresAt:null}});
     expect(made.status,JSON.stringify(made.data)).toBe(201);expect(made.data.company.license.webAccessEffective).toBe(true);

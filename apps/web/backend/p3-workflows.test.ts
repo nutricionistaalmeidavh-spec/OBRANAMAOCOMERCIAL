@@ -23,7 +23,7 @@ const memory=vi.hoisted(()=>{
   };
   return{bucket,
     db,
-    reset(){sequence=0;collections.clear()},
+    collections, reset(){sequence=0;collections.clear()},
     env:{
       OWNER_EMAIL:'owner@example.com',
       OWNER_COMPANY:'Obra na Mão',
@@ -206,3 +206,6 @@ describe('P3 automated product workflows',()=>{
     expect(task.sourceDeviceId).toBe(deviceId);
   });
 });
+
+import {memberSqlFixture} from './member-sql-fixture';
+memberSqlFixture(memory.env,memory.collections);

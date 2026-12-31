@@ -135,7 +135,133 @@ async function createDesktopProject(session:DeviceSession,name:string,localWorkI
 async function administeredWorks(session:DeviceSession){
   return (await deviceProjectGrants(session)).filter(({member})=>member.role==='admin').map(({project})=>({id:project.id,name:project.name,primary:project.id===session.device.projectId})).sort((a,b)=>Number(b.primary)-Number(a.primary)||a.name.localeCompare(b.name,'pt-BR'));
 }
-function memberView(m:Member&{id?:string},session:DeviceSession){
+type ManagedWork={id:string;name:string;primary:boolean};
+async function portalWorks(user:SessionUser,member:Member){
+  const ids=await companyProjectIds(member.companyId);
+  const platform=await getPlatformAccess(user.email||'');
+  const grants=await accessOf(user);
+  const works:ManagedWork[]=[];
+  for(const id of ids){
+    const grant=grants.find(m=>m.companyId===member.companyId&&m.projectId===id&&(!m.userId||m.userId===user.userId)&&m.status!=='revoked'&&m.role==='admin');
+    if(!grant||platform&&platform.platformRole!=='superadmin'&&!platform.projectIds?.includes(id))continue;
+    const access=await memberEntitlements(grant);
+    if(!access.modules.includes('obra360')||!await webChannelAllowed(member.companyId,access.channels))continue;
+    const project=await getProject(id);
+    if(project?.companyId===member.companyId)works.push({id,name:project.name,primary:id===member.projectId});
+  }
+  return works.sort((a,b)=>Number(b.primary)-Number(a.primary)||a.name.localeCompare(b.name,'pt-BR'));
+}
+
+type MemberProfile=Pick<Member,'role'|'employeeId'|'modules'|'channels'|'permissions'|'desktopStorage'>;
+type WorkChange={companyId:string;works:ManagedWork[];email:string;requested?:string[];profile?:MemberProfile;status?:'active'|'revoked';source?:string;actor?:SessionUser};
+async function changeMemberWorks({companyId,works,email,requested,profile,status,source,actor}:WorkChange){
+  const sql=runtimeEnv().DB,stamp=now(),changes:D1PreparedStatement[]=[];
+  const guard=(query:string,...params:(string|number)[])=>{
+    // D1 rolls back the batch if a membership changed after validation.
+    changes.push(sql.prepare("SELECT CASE WHEN ("+query+") THEN 1 ELSE json('conflito') END").bind(...params));
+  };
+  const put=(collection:string,id:string,value:object)=>{
+    const record={...value} as Record<string,unknown>;delete record.id;
+    changes.push(sql.prepare('INSERT INTO kv_records(collection,id,record_json,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET record_json=excluded.record_json,updated_at=excluded.updated_at').bind(collection,id,JSON.stringify(record),stamp,stamp));
+  };
+  const snapshot=async(collection:string)=>{
+    const rows=await sql.prepare('SELECT id,record_json FROM kv_records WHERE collection=? ORDER BY id').bind(collection).all<{id:string;record_json:string}>();
+    guard('SELECT json_group_array(json_array(id,record_json))=? FROM (SELECT id,record_json FROM kv_records WHERE collection=? ORDER BY id)',JSON.stringify(rows.results.map(row=>[row.id,row.record_json])),collection);
+    return rows.results.map(row=>({...JSON.parse(row.record_json),id:row.id}) as Member&{id:string});
+  };
+  const current=new Map<string,Member&{id:string}>(),limits=await limitsForCompany(companyId);
+  if(actor){
+    const grants=await snapshot(accessTable(actor.email||''));
+    for(const work of works){
+      if(!grants.some(g=>g.companyId===companyId&&g.projectId===work.id&&g.role==='admin'&&g.status!=='revoked'&&norm(g.email)===norm(actor.email||'')&&(!g.userId||g.userId===actor.userId)))throw Error('Obra não autorizada.');
+      guard("EXISTS(SELECT 1 FROM kv_records WHERE collection='projects' AND id=? AND json_extract(record_json,'$.companyId')=?)",work.id,companyId);
+    }
+  }
+  const groups=new Map<string,Array<Member&{id:string}>>();
+  for(const work of works){
+    const rows=await snapshot(membersTable(work.id));
+    groups.set(work.id,rows);
+    const found=rows.filter(m=>norm(m.email)===email);
+    if(found.length>1||found.some(m=>m.companyId!==companyId||m.projectId!==work.id))throw Error('Vínculo inconsistente.');
+    if(found[0])current.set(work.id,found[0]);
+  }
+  const entries=[...current.values()],active=entries.filter(m=>m.status!=='revoked');
+  const base=current.get(source||'')||active[0]||entries[0];
+  if(!profile&&!base)throw Error('Colaborador não encontrado nesta empresa.');
+  const all=works.map(work=>work.id);
+  const wanted=new Set(requested??(active.length?active.map(m=>m.projectId):[source||'']));
+  if(status==='revoked')wanted.clear();
+  if(status==='active'&&base)for(const m of entries)if(m===base||base.revokedAt&&m.revokedAt===base.revokedAt)wanted.add(m.projectId);
+  if([...wanted].some(id=>!groups.has(id)))throw Error('Obra não autorizada.');
+  if(actor&&(profile?.role==='admin'||status==='active'&&base?.role==='admin')){
+    const ids=await companyProjectIds(companyId);
+    if(!ids.length||ids.some(id=>!groups.has(id)))throw Error('Somente quem administra todas as obras pode conceder este perfil.');
+    guard("SELECT count(*)=? FROM kv_records WHERE collection='projects' AND json_extract(record_json,'$.companyId')=?",ids.length,companyId);
+    for(const id of all)wanted.add(id);
+  }
+  if(!wanted.size&&status!=='revoked')throw Error('Marque ao menos uma obra. Para tirar todo o acesso, use Revogar acesso.');
+  const accesses=await snapshot(accessTable(email)),identity=entries.find(m=>m.userId);
+  if(identity&&entries.some(m=>m.userId&&m.userId!==identity.userId))throw Error('Os vínculos pertencem a contas diferentes.');
+  const result=new Map<string,Member&{id:string}>();
+  for(const [id,rows] of groups){
+    const old=current.get(id),keep=wanted.has(id);
+    if(!keep&&(!old||old.status==='revoked'))continue;
+    if(status==='active'&&old?.status==='active')continue;
+    if(actor&&keep&&profile?.role==='employee'&&old?.employeeId!==profile.employeeId&&id!==source){
+      const meta=await getMeta(id);
+      if(!asArray(meta?.state.employees).some(e=>String(asRecord(e).id)===profile.employeeId))throw Error('Funcionário não encontrado em uma das obras selecionadas.');
+    }
+    const fields=!keep?old!:profile||((status&&old)?old:base)!;
+    if(old?.canonicalOwner&&(!keep||profile||!status))throw Error('O proprietário canônico não pode ser alterado.');
+    if(old&&old.status!=='revoked')assertAdministrativeTransition({target:old,nextRole:keep?fields.role:'employee',activeAdminCount:rows.filter(m=>m.role==='admin'&&m.status!=='revoked').length});
+    if(keep&&(!old||old.status==='revoked')&&rows.filter(m=>m.status!=='revoked').length>=limits.maxUsers)throw Error('Limite de usuários atingido nesta obra.');
+    const userId=old?.userId||identity?.userId;
+    const next:Member&{id:string}={
+      ...old,id:old?.id||crypto.randomUUID(),companyId,projectId:id,email,userId,
+      role:fields.role,employeeId:fields.employeeId,modules:fields.modules,channels:fields.channels,
+      permissions:fields.permissions,desktopStorage:fields.desktopStorage,
+      status:keep?'active':'revoked',revokedAt:keep?undefined:stamp,
+      createdAt:old?.createdAt||stamp,updatedAt:stamp,joinCode:userId?undefined:old?.joinCode||newJoinCode()
+    };
+    put(membersTable(id),next.id,next);
+    const refs=accesses.filter(a=>a.companyId===companyId&&a.projectId===id&&norm(a.email)===email);
+    if(refs.length>1)throw Error('Acesso duplicado.');
+    put(accessTable(email),refs[0]?.id||crypto.randomUUID(),{...refs[0],...next,projectMemberId:next.id});
+    if(old?.joinCode||next.joinCode){
+      const table=inviteTable((old?.joinCode||next.joinCode)!);
+      guard("NOT EXISTS(SELECT 1 FROM kv_records WHERE collection=? AND json_extract(record_json,'$.projectMemberId') IS NOT ?)",table,next.id);
+      changes.push(sql.prepare('DELETE FROM kv_records WHERE collection=?').bind(table));
+      if(keep&&next.joinCode)put(table,crypto.randomUUID(),{projectId:id,companyId,projectMemberId:next.id,code:next.joinCode});
+    }
+    result.set(id,next);
+  }
+  for(const item of active.filter(m=>!wanted.has(m.projectId))){
+    const patch=wanted.size?{projectId:[...wanted][0]}:{status:'revoked'};
+    changes.push(sql.prepare("UPDATE kv_records SET record_json=json_patch(record_json,?),updated_at=? WHERE collection='devices' AND json_extract(record_json,'$.companyId')=? AND json_extract(record_json,'$.projectId')=? AND lower(json_extract(record_json,'$.email'))=? AND json_extract(record_json,'$.status')='active'").bind(JSON.stringify({...patch,updatedAt:stamp}),stamp,companyId,item.projectId,email));
+  }
+  if(!wanted.size&&!accesses.some(a=>a.status!=='revoked'&&(a.companyId!==companyId||!groups.has(a.projectId))))changes.push(sql.prepare('DELETE FROM auth_sessions WHERE lower(email)=?').bind(email));
+  const platform=await getPlatformAccess(email);
+  if(platform?.id&&wanted.size){
+    const projectIds=[...new Set([...(platform.projectIds||[]),...wanted])],companyIds=[...new Set([...(platform.companyIds||[]),companyId])];
+    changes.push(sql.prepare("UPDATE kv_records SET record_json=json_patch(record_json,?),updated_at=? WHERE collection='platform_accesses' AND id=?").bind(JSON.stringify({projectIds,companyIds,updatedAt:stamp}),stamp,platform.id));
+  }
+  try{await sql.batch(changes)}catch{throw Error('Não foi possível salvar os acessos. Atualize a equipe e tente novamente.')}
+  return {member:result.get(source||'')||result.get([...wanted][0])||base!,projectIds:[...wanted]};
+}
+
+async function workPeople(works:ManagedWork[],access:DeviceSession['access']){
+    const people=new Map<string,Record<string,unknown>&{projects:string[];links:Array<{projectId:string;id:string}>}>();
+    for(const work of works){
+      const {items}=await db.list<Member>(membersTable(work.id),{limit:1000});
+      for(const m of items){
+        const key=norm(m.email),active=m.status!=='revoked',known=people.get(key);
+        const links=[...(known?.links||[]),...(active?[{projectId:work.id,id:String(m.id)}]:[])],projects=links.map(link=>link.projectId);
+        people.set(key,!known||(active&&!known.projects.length)?{...memberView(m,{access}),projectId:work.id,projects,links}:{...known,projects,links});
+      }
+    }
+    return people;
+}
+function memberView(m:Member&{id?:string},session:Pick<DeviceSession,'access'>){
   const modules=m.modules||defaultModules(m.role),channels=m.channels||defaultChannels(m.role);
   const effective=effectivePermissions({role:m.role,customPermissions:m.permissions,modules,channels,companyModules:session.access.modules,companyChannels:session.access.channels});
   return{id:m.id,email:m.email,name:m.name,role:m.role,employeeId:m.employeeId,userId:m.userId,joinCode:m.joinCode,status:m.status||'active',modules,channels,desktopStorage:m.desktopStorage??null,permissions:m.permissions??null,effectivePermissions:effective,permissionsRevision:permissionsRevision(effective)};
@@ -582,15 +708,7 @@ export const handler=router({
   'POST /api/desktop/members/company':[async(ctx)=>{
     const session=await deviceContext(String(asRecord(ctx.body).deviceToken||''));
     if(!session||session.member?.role!=='admin'||!session.device.projectId||!session.device.companyId)return error('Apenas Admin pode gerenciar usuários.',403);
-    const works=await administeredWorks(session),people=new Map<string,Record<string,unknown>&{projects:string[];links:Array<{projectId:string;id:string}>}>();
-    for(const work of works){
-      const {items}=await db.list<Member>(membersTable(work.id),{limit:100});
-      for(const m of items){
-        const key=norm(m.email),active=m.status!=='revoked',known=people.get(key);
-        const links=[...(known?.links||[]),...(active?[{projectId:work.id,id:String(m.id)}]:[])],projects=links.map(link=>link.projectId);
-        people.set(key,!known||(active&&!known.projects.length)?{...memberView(m,session),projectId:work.id,projects,links}:{...known,projects,links});
-      }
-    }
+    const works=await administeredWorks(session),people=await workPeople(works,session.access);
     return json({members:[...people.values()],projects:works,companyAccess:session.access,storageTopology:await getCompanyStorageTopology(session.device.companyId)});
   }],
   'POST /api/desktop/members/works':[async(ctx)=>{
@@ -599,26 +717,9 @@ export const handler=router({
     const email=norm(String(body.email||'')),works=await administeredWorks(session),wanted=new Set(asArray(body.projectIds).map(String));
     if([...wanted].some(id=>!works.some(work=>work.id===id)))return error('Obra não encontrada nesta empresa.',404);
     if(!wanted.size)return error('Marque ao menos uma obra. Para tirar todo o acesso, use Revogar acesso.',400);
-    const current=new Map<string,Member>();
-    for(const work of works){const found=(await db.list<Member>(membersTable(work.id),{limit:100})).items.find(m=>norm(m.email)===email);if(found)current.set(work.id,found)}
-    const base=current.get(String(body.fromProjectId||''))||[...current.values()].find(m=>m.status!=='revoked')||[...current.values()][0];
-    if(!base)return error('Colaborador não encontrado nesta empresa.',404);
     const actor={userId:session.device.userId,email:session.device.email},companyId=session.device.companyId;
     try{
-      for(const work of works.filter(item=>wanted.has(item.id))){
-        const existing=current.get(work.id);
-        if(existing?.status==='revoked')await setCanonicalMemberStatus(work.id,companyId,String(existing.id),'active');
-        await upsertMember(work.id,companyId,{email,role:base.role,employeeId:base.employeeId,modules:base.modules,channels:base.channels,permissions:base.permissions,desktopStorage:base.desktopStorage??null});
-      }
-      const removed=works.filter(work=>!wanted.has(work.id)&&current.has(work.id)&&current.get(work.id)!.status!=='revoked');
-      if(removed.length){
-        // Perder uma obra não bloqueia o computador da pessoa: ele passa a abrir em outra obra liberada.
-        const target=[...wanted][0],{items}=await db.list<Device>('devices',{limit:100}),stamp=now();
-        const move=items.filter(d=>d.companyId===companyId&&norm(d.email)===email&&d.status==='active'&&removed.some(work=>work.id===d.projectId));
-        if(move.length)await db.update('devices',move.map(d=>({id:String(d.id),record:{...d,projectId:target,updatedAt:stamp} as unknown as Record<string,unknown>})));
-        for(const work of removed)await setCanonicalMemberStatus(work.id,companyId,String(current.get(work.id)!.id),'revoked');
-      }
-      await refreshPlatformGrants(email);
+      await changeMemberWorks({companyId,email,works,requested:[...wanted],source:String(body.fromProjectId||'')});
       await audit(session.member,actor,'desktop_member_works_updated',{targetEmail:email,projectIds:[...wanted]});
       return json({ok:true,projectIds:[...wanted]});
     }catch(e){return error((e as Error).message,409)}
@@ -839,14 +940,34 @@ export const handler=router({
     const day=await getDay(gate.member!.projectId,date);
     return json({date,day:day||null,exists:!!day})
   }],
-  'GET /api/members':[...secured,async(ctx)=>{const gate=await requirePortalAdmin(ctx.user!,'obra360');if(gate.response)return gate.response;const topology=await getCompanyStorageTopology(gate.member!.companyId),{items}=await db.list<Member>(membersTable(gate.member!.projectId),{limit:100});const members=items.map(m=>{const modules=m.modules||defaultModules(m.role),channels=m.channels||defaultChannels(m.role),effective=effectivePermissions({role:m.role,customPermissions:m.permissions,modules,channels,companyModules:gate.access!.modules,companyChannels:gate.access!.channels});return{id:m.id,email:m.email,name:m.name,role:m.role,employeeId:m.employeeId,userId:m.userId,joinCode:m.joinCode,status:m.status||'active',modules,channels,desktopStorage:m.desktopStorage??null,permissions:m.permissions??null,effectivePermissions:effective,permissionsRevision:permissionsRevision(effective)}});return json({members,companyAccess:gate.access,storageTopology:topology})}],
-  'POST /api/members':[...secured,async(ctx)=>{const gate=await requirePortalAdmin(ctx.user!,'obra360');if(gate.response)return gate.response;const body=asRecord(ctx.body),email=norm(String(body.email||'')),role=String(body.role||'') as Role,employeeId=body.employeeId?String(body.employeeId):undefined,requestedModules=asArray(body.modules).map(String).filter(x=>MODULES.includes(x)),requestedChannels=asArray(body.channels).map(String).filter(x=>CHANNELS.includes(x));if(!/^\S+@\S+\.\S+$/.test(email))return error('Email inválido.',400);if(!ROLES.includes(role))return error('Papel inválido.',400);if(role==='employee'&&!employeeId)return error('Funcionário precisa estar vinculado a um cadastro da equipe.',400);const {items:currentMembers}=await db.list<Member>(membersTable(gate.member!.projectId),{limit:100}),existing=currentMembers.find(m=>norm(m.email)===email);if(employeeId&&existing?.employeeId!==employeeId){const meta=await getMeta(gate.member!.projectId),employees=asArray(meta?.state.employees);if(!employees.some(e=>String(asRecord(e).id)===employeeId))return error('Funcionário não pertence a esta obra.',400)}try{if(existing)assertAdministrativeTransition({target:existing,nextRole:role,activeAdminCount:currentMembers.filter(m=>m.role==='admin'&&m.status!=='revoked').length})}catch(e){return error((e as Error).message,409)}const topology=await getCompanyStorageTopology(gate.member!.companyId),modules=requestedModules.length?requestedModules:intersect(gate.access!.modules,defaultModules(role));let channels=requestedChannels.length?requestedChannels:intersect(gate.access!.channels,defaultChannels(role));if(topology.mode==='local-single'){if(requestedChannels.includes('desktop'))return error('Esta empresa usa somente este computador. Configure “Vários computadores” antes de liberar Desktop para colaboradores.',409);channels=channels.filter(channel=>channel!=='desktop')}const hasPermissions=Object.prototype.hasOwnProperty.call(body,'permissions'),permissionInput=hasPermissions?body.permissions:existing?.permissions;let validated;try{validated=validatePermissionAdministration({role,modules,channels,permissions:permissionInput??roleTemplate(role),companyModules:gate.access!.modules,companyChannels:gate.access!.channels})}catch(e){return error((e as Error).message,400)}if(!validated.channels.length)return error('Selecione ao menos um canal permitido pela licença.',400);let desktopStorage:DesktopStorageBinding|null=null;try{desktopStorage=desktopBindingForMember(topology,validated.channels)}catch(e){return error((e as Error).message,409)}const before=existing?{role:existing.role,modules:existing.modules||defaultModules(existing.role),channels:existing.channels||defaultChannels(existing.role),permissions:existing.permissions}:null,permissions=hasPermissions?validated.storedPermissions:existing?.permissions,member=await upsertMember(gate.member!.projectId,gate.member!.companyId,{email,role,employeeId,modules:validated.modules,channels:validated.channels,permissions,desktopStorage}),effective=effectivePermissions({role:member.role,customPermissions:member.permissions,modules:member.modules||defaultModules(member.role),channels:member.channels||defaultChannels(member.role),companyModules:gate.access!.modules,companyChannels:gate.access!.channels}),revision=permissionsRevision(effective),diff=permissionChangeSummary(before||{role:member.role,modules:[],channels:[],permissions:undefined},member);await audit(gate.member!,ctx.user!,'member_permissions_updated',{targetMemberId:member.id,targetEmail:email,diff,storageTopology:topology,desktopStorage});return json({member:{id:member.id,email:member.email,role:member.role,employeeId:member.employeeId,userId:member.userId,joinCode:member.joinCode,status:member.status||'active',modules:member.modules,channels:member.channels,desktopStorage:member.desktopStorage??null,permissions:member.permissions??null,effectivePermissions:effective,permissionsRevision:revision},storageTopology:topology})}],
+  'GET /api/members':[...secured,async(ctx)=>{
+    const gate=await requirePortalAdmin(ctx.user!,'obra360');if(gate.response)return gate.response;
+    const works=await portalWorks(ctx.user!,gate.member!);
+    const projects=ctx.query?.company==='1'?works:works.filter(work=>work.primary);
+    const people=await workPeople(projects,gate.access!);
+    return json({members:[...people.values()],projects,companyAccess:gate.access,storageTopology:await getCompanyStorageTopology(gate.member!.companyId)});
+  }],
+  'POST /api/members':[...secured,async(ctx)=>{const gate=await requirePortalAdmin(ctx.user!,'obra360');if(gate.response)return gate.response;const body=asRecord(ctx.body),email=norm(String(body.email||'')),role=String(body.role||'') as Role,employeeId=body.employeeId?String(body.employeeId):undefined,requestedModules=asArray(body.modules).map(String).filter(x=>MODULES.includes(x)),requestedChannels=asArray(body.channels).map(String).filter(x=>CHANNELS.includes(x));if(!/^\S+@\S+\.\S+$/.test(email))return error('Email inválido.',400);if(!ROLES.includes(role))return error('Papel inválido.',400);if(role==='employee'&&!employeeId)return error('Funcionário precisa estar vinculado a um cadastro da equipe.',400);const {items:currentMembers}=await db.list<Member>(membersTable(gate.member!.projectId),{limit:100}),existing=currentMembers.find(m=>norm(m.email)===email);if(employeeId&&existing?.employeeId!==employeeId){const meta=await getMeta(gate.member!.projectId),employees=asArray(meta?.state.employees);if(!employees.some(e=>String(asRecord(e).id)===employeeId))return error('Funcionário não pertence a esta obra.',400)}try{if(existing)assertAdministrativeTransition({target:existing,nextRole:role,activeAdminCount:currentMembers.filter(m=>m.role==='admin'&&m.status!=='revoked').length})}catch(e){return error((e as Error).message,409)}const topology=await getCompanyStorageTopology(gate.member!.companyId),modules=requestedModules.length?requestedModules:intersect(gate.access!.modules,defaultModules(role));let channels=requestedChannels.length?requestedChannels:intersect(gate.access!.channels,defaultChannels(role));if(topology.mode==='local-single'){if(requestedChannels.includes('desktop'))return error('Esta empresa usa somente este computador. Configure “Vários computadores” antes de liberar Desktop para colaboradores.',409);channels=channels.filter(channel=>channel!=='desktop')}const hasPermissions=Object.prototype.hasOwnProperty.call(body,'permissions'),permissionInput=hasPermissions?body.permissions:existing?.permissions;let validated;try{validated=validatePermissionAdministration({role,modules,channels,permissions:permissionInput??roleTemplate(role),companyModules:gate.access!.modules,companyChannels:gate.access!.channels})}catch(e){return error((e as Error).message,400)}if(!validated.channels.length)return error('Selecione ao menos um canal permitido pela licença.',400);let desktopStorage:DesktopStorageBinding|null=null;try{desktopStorage=desktopBindingForMember(topology,validated.channels)}catch(e){return error((e as Error).message,409)}const before=existing?{role:existing.role,modules:existing.modules||defaultModules(existing.role),channels:existing.channels||defaultChannels(existing.role),permissions:existing.permissions}:null,permissions=hasPermissions?validated.storedPermissions:existing?.permissions;
+    let member;
+    try{
+      const works=await portalWorks(ctx.user!,gate.member!);
+      if(!works.some(work=>work.primary))return error('Obra não autorizada.',403);
+      if(body.projectIds!==undefined&&!Array.isArray(body.projectIds))return error('Obras inválidas.',400);
+      const requested=body.projectIds===undefined?undefined:asArray(body.projectIds).map(String);
+      member=(await changeMemberWorks({actor:ctx.user!,companyId:gate.member!.companyId,email,works,requested,source:gate.member!.projectId,
+        profile:{role,employeeId,modules:validated.modules,channels:validated.channels,permissions,desktopStorage:desktopStorage??undefined}})).member;
+    }catch(e){return error((e as Error).message,409)}
+    const effective=effectivePermissions({role:member.role,customPermissions:member.permissions,modules:member.modules||defaultModules(member.role),channels:member.channels||defaultChannels(member.role),companyModules:gate.access!.modules,companyChannels:gate.access!.channels}),revision=permissionsRevision(effective),diff=permissionChangeSummary(before||{role:member.role,modules:[],channels:[],permissions:undefined},member);await audit(gate.member!,ctx.user!,'member_permissions_updated',{targetMemberId:member.id,targetEmail:email,diff,storageTopology:topology,desktopStorage});return json({member:{id:member.id,email:member.email,role:member.role,employeeId:member.employeeId,userId:member.userId,joinCode:member.joinCode,status:member.status||'active',modules:member.modules,channels:member.channels,desktopStorage:member.desktopStorage??null,permissions:member.permissions??null,effectivePermissions:effective,permissionsRevision:revision},storageTopology:topology})}],
   'PUT /api/members/:id/status':[...secured,async(ctx)=>{
     const gate=await requirePortalAdmin(ctx.user!,'obra360');if(gate.response)return gate.response;
-    const status=String(asRecord(ctx.body).status)==='revoked'?'revoked':'active';
+    const status=asRecord(ctx.body).status;
+    if(status!=='active'&&status!=='revoked')return error('Situação inválida.',400);
     try{
-      const member=await setCanonicalMemberStatus(gate.member!.projectId,gate.member!.companyId,String(ctx.params.id||''),status);
-      if(!member)return error('Colaborador não encontrado nesta empresa.',404);
+      const [target]=await db.get<Member>(membersTable(gate.member!.projectId),[String(ctx.params.id||'')]);
+      if(!target||target.companyId!==gate.member!.companyId)return error('Colaborador não encontrado nesta empresa.',404);
+      const works=await portalWorks(ctx.user!,gate.member!);
+      if(!works.some(w=>w.id===gate.member!.projectId))return error('Acesso não autorizado.',403);
+      const {member}=await changeMemberWorks({actor:ctx.user!,companyId:target.companyId,works,email:norm(target.email),source:gate.member!.projectId,status});
       await audit(gate.member!,ctx.user!,'member_status_updated',{targetMemberId:member.id,targetEmail:member.email,status});
       return json({member:{id:member.id,email:member.email,role:member.role,status:member.status}});
     }catch(e){return error((e as Error).message,409)}

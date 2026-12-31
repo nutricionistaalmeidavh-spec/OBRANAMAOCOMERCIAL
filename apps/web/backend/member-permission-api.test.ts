@@ -11,7 +11,7 @@ const memory=vi.hoisted(()=>{
     async update(collection:string,changes:Array<{id:string;record:Record<string,unknown>}>){for(const change of changes){const clean=structuredClone(change.record);delete clean.id;bucket(collection).set(String(change.id),clean)}return changes.map(change=>change.id)},
     async delete(collection:string,ids:string[]){for(const id of ids)bucket(collection).delete(String(id));return true}
   };
-  return{db,reset(){sequence=0;collections.clear()},env:{OWNER_EMAIL:'owner@example.com',OWNER_COMPANY:'Obra na Mão',OWNER_PROJECT:'Operação Comercial',OWNER_CUSTOMER:'Obra na Mão',DB:{prepare(){return{bind(){return this},async run(){return{success:true}},async first(){return null},async all(){return{results:[]}}}}}}};
+  return{db,collections, reset(){sequence=0;collections.clear()},env:{OWNER_EMAIL:'owner@example.com',OWNER_COMPANY:'Obra na Mão',OWNER_PROJECT:'Operação Comercial',OWNER_CUSTOMER:'Obra na Mão',DB:{prepare(){return{bind(){return this},async run(){return{success:true}},async first(){return null},async all(){return{results:[]}}}}}}};
 });
 
 vi.mock('../cloudflare/sdk',()=>({
@@ -127,3 +127,6 @@ describe('granular member governance API',()=>{
     expect(response.status).toBe(409);
   });
 });
+
+import {memberSqlFixture} from './member-sql-fixture';
+memberSqlFixture(memory.env,memory.collections);
