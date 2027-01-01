@@ -85,7 +85,10 @@
       }
     ],
     "mac": {
-      "icon": "electron/assets/icon.icns"
+      "icon": "electron/assets/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "win": {
       "icon": "electron/assets/icon.ico",
