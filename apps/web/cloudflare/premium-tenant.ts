@@ -1,4 +1,4 @@
-import {scopedWrite} from './premium-scoped-write.mjs';
+import {scopedWrite,rejectionMessage} from './premium-scoped-write.mjs';
 import {scopedRead} from './premium-scoped-read.mjs';
 import {companyAccess,dispatchClass} from './premium-work-scope.mjs';
 import {onlineProjects,reconcileWorks,refreshVerifiedLinks} from './premium-work-links.mjs';
@@ -128,6 +128,7 @@ export class PremiumTenant {
       if(path==='/work-map'||(path==='/data'&&(body.scope as any)?.workScope?.mode==='works')){
         const scope=body.scope as any;
         let executing=false;
+        const context={financeVisible:false};
         try{
           if(!this.env.DB||premiumSyncInfo(this.port()).mode==='desktop')return json({error:'Indisponível.'},403);
           const map=reconcileWorks(this.port(),await onlineProjects(this.env.DB,companyId),null,false);
@@ -136,14 +137,14 @@ export class PremiumTenant {
           executing=true;
           if((body.input as any)?.method!=='GET'){
             if(premiumSyncInfo(this.port()).mode!=='bidirectional')return json({error:'Somente leitura.'},403);
-            return json(await scopedWrite(this.state.storage,this.env.FILES,body.input,scope,companyId));
+            return json(await scopedWrite(this.state.storage,this.env.FILES,body.input,scope,companyId,context));
           }
           return json(await scopedRead(this.state.storage,this.env.FILES,body.input,scope,companyId));
         }catch(e){
           if((e as any)?.code==='revision_conflict')return json({error:'Registro alterado. Atualize a tela.',code:'revision_conflict'},409);
           if((e as any)?.code==='idempotency_conflict')return json({error:'Identificador já usado em outra operação.',code:'idempotency_conflict'},409);
           if(executing&&e instanceof Error&&e.constructor===Error&&e.message&&!/SQLITE|constraint|no such|syntax|database|binding|column|table|internal|D1_ERROR/i.test(e.message)){
-            const safe=/R\$|centavos|orçado:|saldo:|já medido:|acumulado:|[0-9]+[.,][0-9]{2}/i.test(e.message)?'Confira os dados da operação.':e.message;
+            const safe=rejectionMessage(e.message,context.financeVisible);
             return json({error:safe.slice(0,500),code:'rejected'},400);
           }
           if(e instanceof PremiumOperationError){

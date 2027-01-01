@@ -156,7 +156,7 @@ test('recibos ficam reservados mesmo com RH e documentos',async()=>{
  }
 });
 
-import {scopedWrite} from '../cloudflare/premium-scoped-write.mjs';
+import {scopedWrite,rejectionMessage} from '../cloudflare/premium-scoped-write.mjs';
 test('gravação por obra, referências, lote e repetição',async()=>{
  const tx={...storage,transactionSync(fn){
    db.exec('SAVEPOINT scoped');
@@ -247,6 +247,63 @@ test('gravação por obra, referências, lote e repetição',async()=>{
  assert.equal(db.prepare("SELECT count(*) n FROM frentes_obra WHERE nome='Cancelar'").get().n,0);
  assert.equal(send('operation/sheet',{area:'etapas',obraId:11,rows:[{nome:'Permitida'}]}).updated,1);
  assert.equal(update({titulo:'Editada'}).titulo,'Editada');
+ const basic=['view','create','edit','delete'];
+ const approve=enabled=>group.permissions.finance=enabled?[...basic,'approve']:basic;
+ const bill={tipo:'pagar',empresa_id:1,obra_id:11,descricao:'Teste de conta',competencia:'2026-01',vencimento:'2026-01-31',valor_centavos:10000};
+ const create=status=>send('contas',{...bill,status});
+ const editBill=(id,data,expectedRevision=1)=>send('contas/'+id,{expectedRevision,data},'PUT');
+ const removeBill=(id,expectedRevision=1)=>send('contas/'+id,{},'DELETE',undefined,{expectedRevision});
+ const sheet=(id,data)=>send('finance/sheet',{area:'financeiro',rows:[{id,valor_centavos:12000,...data}]});
+ approve(false);
+ const pending=create('pendente');
+ for(const status of ['pago','recebido','parcialmente_pago','quitado','cancelado','parcial','paga','baixado','liquidado','inexistente']){
+   approve(false);
+   forbidden(()=>create(status));
+   forbidden(()=>editBill(pending.id,{status}));
+   forbidden(()=>sheet(pending.id,{status}));
+   approve(true);
+   if(['pago','recebido','parcialmente_pago','quitado','cancelado'].includes(status))assert.equal(create(status).status,status);
+   else{
+     const before=snapshot();
+     assert.throws(()=>create(status),/Situação da conta inválida/);
+     assert.throws(()=>sheet(pending.id,{status}),/Situação da conta inválida/);
+     assert.deepEqual(snapshot(),before);
+   }
+ }
+ approve(false);
+ assert.equal(editBill(pending.id,{status:'vencido'}).status,'vencido');
+ assert.equal(removeBill(pending.id,2).ok,true);
+ for(const scenario of ['total','parcial','apenas baixa','cancelado','data']){
+   approve(true);
+   const {id}=create(scenario==='cancelado'?'cancelado':'pendente');
+   const route='finance/accounts/'+id+'/payment';
+   if(scenario==='data')db.prepare("UPDATE contas SET data_efetiva='2026-01-05' WHERE id=?").run(id);
+   else if(scenario!=='cancelado'){
+     const payment={data:'2026-01-05',valor_centavos:scenario==='total'?10000:4000};
+     send(route,{payment});
+     assert.equal(db.prepare('SELECT valor_centavos FROM pagamentos_conta WHERE conta_id=?').get(id).valor_centavos,payment.valor_centavos);
+     if(scenario==='apenas baixa')db.prepare("UPDATE contas SET status='pendente',data_efetiva=NULL WHERE id=?").run(id);
+     if(scenario==='parcial'){
+       const context={},before=snapshot();
+       assert.throws(()=>scopedWrite(tx,null,{path:'/api/v1/'+route,method:'POST',body:{payment:{...payment,valor_centavos:7000}},requestId:'excesso'},actor,'a',context),err=>{
+         assert.match(rejectionMessage(err.message,context.financeVisible),/R\$ 70,00.*R\$ 60,00/);
+         assert.equal(rejectionMessage(err.message,false),'O valor informado é maior que o saldo da conta.');
+         return true;
+       });
+       assert.deepEqual(snapshot(),before);
+     }
+   }
+   const rev=(await call('contas/'+id)).revision;
+   for(const act of [()=>editBill(id,{status:'pendente'},rev),()=>editBill(id,{valor_centavos:12000},rev),()=>removeBill(id,rev)]){
+     approve(false);
+     forbidden(act);
+     approve(true);
+     db.exec('SAVEPOINT approved');
+     try{assert.ok(act())}finally{db.exec('ROLLBACK TO approved; RELEASE approved')}
+   }
+   approve(false);
+   forbidden(()=>sheet(id,{}));
+ }
  group.permissions.finance=['view','create','edit'];
  const accountRevision=(await call('contas/1')).revision;
  for(const data of [{status:'pago'},{status:'parcial'},{status:'cancelado'},{data_efetiva:'2026-01-15'}]){

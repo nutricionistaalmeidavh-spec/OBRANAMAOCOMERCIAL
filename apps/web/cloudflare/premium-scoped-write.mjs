@@ -23,7 +23,18 @@ const refs={
  fornecedor_id:'fornecedores',cliente_id:'clientes',categoria_id:'categorias_financeiras',material_id:'materiais_estoque'
 };
 const parents={rdo_ocorrencias:['rdos','rdo_id'],pedido_compra_itens:['pedidos_compra','pedido_compra_id'],cotacoes_compra:['solicitacoes_compra','solicitacao_id'],contrato_aditivos:['contratos_obra','contrato_id']};
-function authorize(storage,scope,op){
+const openStatuses=new Set(['pendente','vencido']);
+const accountStatuses=new Set([...openStatuses,'pago','recebido','parcialmente_pago','quitado','cancelado']);
+
+export function rejectionMessage(message,financeVisible=false){
+ if(financeVisible||!/R\$|centavos|orçado:|saldo:|já medido:|acumulado:|[0-9]+[.,][0-9]{2}/i.test(message))return message;
+ if(message.startsWith('A baixa de '))return 'O valor informado é maior que o saldo da conta.';
+ if(message.startsWith('O que falta pagar'))return 'O saldo da conta mudou. Atualize a lista.';
+ if(/estornar/i.test(message))return 'O estorno ultrapassa o valor permitido.';
+ return 'Confira os valores informados para esta operação.';
+}
+
+function authorize(storage,scope,op,checked=new Set()){
  const raw=durableRepositoryConnection(storage),repo=new LanRepositoryCore(raw);
  accessFor(scope,op);
  const row=(table,key)=>{
@@ -39,11 +50,21 @@ function authorize(storage,scope,op){
    const g=scope.groups.find(g=>g.workScope.workIds.includes(work));
    const actions=g?.permissions?.[domain];
    if(!actions?.includes('view')||!actions.includes(action)||row('obras',work).status!=='ativa')deny();
+   checked.add(g);
    return g;
  };
+ function accountInput(data,work){
+   if(Object.hasOwn(data,'status')){
+     if(!openStatuses.has(data.status))group(work,'finance','approve');
+     if(!accountStatuses.has(data.status))throw Error('Situação da conta inválida.');
+   }
+   if(data.data_efetiva)group(work,'finance','approve');
+ }
  function existing(table,key,action){
    const r=row(table,key),work=owner(table,r),domain=domainForTable(table);
    group(work,domain,action);
+   if(table==='contas'&&action!=='view'&&(!openStatuses.has(r.status)||r.data_efetiva||
+      raw.prepare('SELECT 1 FROM pagamentos_conta WHERE conta_id=? LIMIT 1').get(r.id)))group(work,'finance','approve');
    if(table==='notas_recebidas'||table==='contas'){
      const notes=table==='notas_recebidas'?[{nota_id:r.id}]:raw.prepare('SELECT nota_id FROM nota_recebida_contas WHERE conta_id=? UNION SELECT nota_id FROM nota_recebida_rateios WHERE conta_id=?').all(r.id,r.id);
      for(const {nota_id} of notes){
@@ -98,13 +119,17 @@ function authorize(storage,scope,op){
    }
    if(Object.hasOwn(data,'obra_id')&&id(data.obra_id)!==work)deny();
    if(table==='tarefas_obra'&&action!=='delete'&&(!key||Object.hasOwn(data,'titulo'))&&!String(data.titulo??'').trim())throw Error('Informe o título da tarefa.');
-   if(table==='contas'&&(['pago','parcial','cancelado'].includes(String(data.status).trim().toLowerCase())||data.data_efetiva))group(work,'finance','approve');
+   if(table==='contas')accountInput(data,work);
    if(table==='contas'&&key&&![null,'','manual'].includes(row(table,key).origem_tipo))deny();
    if(['cronograma_etapas','itens_orcamentarios','medicoes'].includes(table))group(work,'finance',action);
    validate(data,work,action);
    return work;
  }
  const b=op.body;
+ if(b.conta&&['/api/v1/measurements/save','/api/v1/contracts/create','/api/v1/procurement/order'].includes(op.path)){
+   const work=b.id?existing(op.path.endsWith('/save')?'medicoes':'contratos_obra',b.id,'edit'):id(b.obra_id);
+   accountInput(b.conta,work);
+ }
  if(op.table){
    if(op.table==='documentos_editaveis'){
      const data=op.method==='PUT'?b.data:b;
@@ -303,7 +328,7 @@ function authorize(storage,scope,op){
  }else deny();
 }
 
-export function scopedWrite(storage,bucket,input,scope,companyId){
+export function scopedWrite(storage,bucket,input,scope,companyId,context={}){
  const kind=operationClass(input);
  if(!scope?.actorId||!scope?.map?.epoch||!kind||['company-only','shared-read'].includes(kind)||!['POST','PUT','DELETE'].includes(input.method))deny();
  const doc=isPremiumDocumentOperation(input);
@@ -314,7 +339,9 @@ export function scopedWrite(storage,bucket,input,scope,companyId){
    return executePremiumDocumentOperation(storage,bucket,companyId,input,{...actor,permissions:check()},{allowWrites:true,check});
  }
  return withDurableRepositoryTransaction(storage,db=>{
-   authorize(storage,scope,op);
+   const checked=new Set();
+   authorize(storage,scope,op,checked);
+   context.financeVisible=checked.size>0&&[...checked].every(g=>g.permissions.finance?.includes('view'));
    const repo=new LanRepositoryCore(db);
    if(op.service?.fn==='nfeRecognize'||op.service?.fn==='nfeDetails'){
      const scoped=readConnection(storage,op,accessFor(scope,op));
