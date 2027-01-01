@@ -13,7 +13,8 @@ describe('propriedade da sincronizacao central', () => {
   })
 
   it('explica que o PWA mantém acesso Cloud, mas o modo remote exige Desktop coordenador online', () => {
-    expect(settings).toContain('Web/PWA continua incluído')
+    expect(settings).toContain('O acesso pela web e pelo celular é contratado à parte.')
+    expect(settings).not.toMatch(/Web\/PWA continua inclu/)
     expect(settings).toContain("state?.source === 'remote'")
     expect(settings).toContain('Somente o Desktop autorizado para esta obra')
     expect(settings).toContain('Enquanto estiver desligado, o PWA conserva sua operação Cloudflare/D1')

@@ -449,7 +449,7 @@ export default function StorageServerSettings({onMessage}:Props){
 
           {isServerMode&&connectionState==='unavailable'&&<div className="storage-error-summary" role="status"><strong>Servidor temporariamente indisponível</strong><p>Seus dados continuam no computador principal. Nenhum dado foi movido para este computador e o Obra na Mão não troca para uma cópia local.</p><Button variant="secondary" icon={<RefreshCw size={15}/>} disabled={busy||discovering} onClick={reconnect}>Tentar reconectar</Button></div>}
           {isServerMode&&connectionState==='connected'&&<div className="storage-ready-note" role="status"><CheckCircle2 size={17}/><span><strong>Conexão restabelecida.</strong> Este computador voltou a usar a fonte compartilhada autorizada.</span></div>}
-          <p className="storage-cloud-note"><strong>Acesso Web/PWA continua disponível.</strong> Esta escolha define apenas onde ficam os dados operacionais do Desktop.</p>
+          <p className="storage-cloud-note"><strong>O acesso pela web e pelo celular, quando contratado, não muda.</strong> Esta escolha define apenas onde ficam os dados operacionais do Desktop.</p>
           {isServerMode&&<p className="storage-cloud-note"><strong>Se a conexão falhar, seus dados ficam protegidos.</strong> O Desktop preserva a configuração atual e não troca de fonte de dados sozinho.</p>}
         </div>
 
