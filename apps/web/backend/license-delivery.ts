@@ -41,6 +41,8 @@ export function buildLicenseWelcome(license:License){
   const subject='Seu acesso ao Obra na Mão — código e instalação';
   const limit=Number.isFinite(Number(license.maxDevices))?String(license.maxDevices):'conforme licença';
   const validity=license.expiresAt?String(license.expiresAt).slice(0,10).split('-').reverse().join('/'):'sem vencimento';
+  // Web e celular são contratados à parte: só quem tem recebe o link do portal.
+  const web=license.channels.includes('mobile')||license.webAccess?.enabled===true;
   const lines=[
     'Olá! Seu acesso ao Obra na Mão foi liberado.',
     '',
@@ -55,10 +57,10 @@ export function buildLicenseWelcome(license:License){
     'Mac Apple Silicon: '+MAC_ARM,
     'Mac Intel: '+MAC_INTEL,
     '',
-    'ACESSO WEB — COMPLEMENTO DO DESKTOP',
+    ...(web?['ACESSO WEB — COMPLEMENTO DO DESKTOP',
     'Portal Web: '+WEB_PORTAL,
     'A parte Web complementa o aplicativo Desktop com os módulos e funcionalidades disponíveis online para sua licença e perfil, inclusive pelo celular.',
-    '',
+    '']:[]),
     'Manual PDF: '+MANUAL,
     'Pasta de materiais: '+DRIVE,
     'Também enviamos anexo um guia de instalação e ativação em PDF.',
@@ -83,9 +85,9 @@ export function buildLicenseWelcome(license:License){
     '<h3>Downloads diretos</h3><ul>'+
     '<li><a href="'+WIN+'">Windows</a></li><li><a href="'+MAC_ARM+'">Mac Apple Silicon</a></li>'+
     '<li><a href="'+MAC_INTEL+'">Mac Intel</a></li></ul>'+
-    '<h3>Acesso Web — complemento do Desktop</h3>'+
+    (web?'<h3>Acesso Web — complemento do Desktop</h3>'+
     '<p>Utilize também os módulos e funcionalidades disponíveis online para sua licença e perfil, inclusive pelo celular. O portal Web integra a solução Obra na Mão e complementa o aplicativo instalado no computador.</p>'+
-    '<p><a href="'+WEB_PORTAL+'">Acessar o Obra na Mão pela Web</a><br><small>'+WEB_PORTAL+'</small></p>'+
+    '<p><a href="'+WEB_PORTAL+'">Acessar o Obra na Mão pela Web</a><br><small>'+WEB_PORTAL+'</small></p>':'')+
     '<p><a href="'+MANUAL+'">Manual em PDF</a> · <a href="'+DRIVE+'">Pasta de materiais</a></p>'+
     '<p><strong>Primeiro acesso:</strong> instale, abra o aplicativo, informe seu código quando solicitado e siga a configuração. Um guia de instalação está anexado em PDF.</p>'+
     '<p>As atualizações do Windows são oferecidas automaticamente ao abrir o aplicativo com internet.</p>'+

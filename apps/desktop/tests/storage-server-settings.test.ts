@@ -97,7 +97,7 @@ describe('configuração de dados e servidor',()=>{
   })
 
   it('mantém Web/PWA independente da fonte operacional',()=>{
-    expect(source).toContain('Acesso Web/PWA continua disponível')
+    expect(source).toContain('O acesso pela web e pelo celular, quando contratado, não muda.')
     expect(source).toContain('onde ficam os dados operacionais do Desktop')
   })
 })
