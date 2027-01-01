@@ -1,4 +1,4 @@
-export type WebAccess={workRead?:boolean;enabled:boolean;expiresAt:string|null};
+export type WebAccess={workWrite?:boolean;workRead?:boolean;enabled:boolean;expiresAt:string|null};
 type LicenseLike={status?:unknown;companyId?:unknown;expiresAt?:unknown;webAccess?:unknown};
 const record=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
 export function normalizeWebAccess(value:unknown,now=Date.now()):WebAccess{

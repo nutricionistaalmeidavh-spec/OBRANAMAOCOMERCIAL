@@ -16,14 +16,14 @@ type Env={WEB_PREMIUM_PILOT_ENABLED?:unknown;PREMIUM_TENANTS?:Namespace;DB?:D1Da
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const validCompany=(id:unknown):id is string=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id);
 const day=86400000, retry=3600000;
-async function currentlyAuthorized(env:Env,companyId:string,restricted=false){
+async function currentlyAuthorized(env:Env,companyId:string,restricted=false,write=false){
   if(env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!env.DB)return false;
   const row=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='companies' AND id=?").bind(companyId).first<{record_json:string}>();
   const company=row?JSON.parse(row.record_json):null;
   if(!company)return false;
-  if(isOwnCompany(company))return (!restricted||company.webAccess?.workRead===true)&&companyWebAccess(company,null,companyId);
+  if(isOwnCompany(company))return (!restricted||company.webAccess?.workRead===true&&(!write||company.webAccess?.workWrite===true))&&companyWebAccess(company,null,companyId);
   const record=await env.DB.prepare("SELECT record_json FROM kv_records WHERE collection='licenses' AND id=?").bind(company.licenseId).first<{record_json:string}>();
-  if(restricted&&(!record||JSON.parse(record.record_json).webAccess?.workRead!==true))return false;
+  if(restricted&&(!record||JSON.parse(record.record_json).webAccess?.workRead!==true||write&&JSON.parse(record.record_json).webAccess?.workWrite!==true))return false;
   return companyWebAccess(company,record?{...JSON.parse(record.record_json),id:company.licenseId}:null,companyId);
 }
 /** Internal-only namespace. Only the authenticated Worker may obtain a stub. */
@@ -82,7 +82,7 @@ export class PremiumTenant {
         if(this.env.FILES&&await this.state.storage.getAlarm()===null)await this.state.storage.setAlarm(Date.now()+day);
         return json({provisioned:true,...tenant,operational});
       }
-      if(this.env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!await currentlyAuthorized(this.env,companyId,path==="/work-map"||(body.scope as any)?.workScope?.mode==="works"))return json({error:'premium_pilot_disabled_or_unauthorized'},403);
+      if(this.env.WEB_PREMIUM_PILOT_ENABLED!=='true'||!await currentlyAuthorized(this.env,companyId,path==="/work-map"||(body.scope as any)?.workScope?.mode==="works",path==='/data'&&(body.input as any)?.method!=='GET'))return json({error:'premium_pilot_disabled_or_unauthorized'},403);
       if(path==='/restore-check'){
         if(!this.env.FILES||typeof body.backupId!=='string')return json({error:'invalid_backup'},400);
         // This path must use a fresh, disposable object. Never delete a provisioned tenant.
@@ -127,11 +127,13 @@ export class PremiumTenant {
       }
       if(path==='/work-map'||(path==='/data'&&(body.scope as any)?.workScope?.mode==='works')){
         const scope=body.scope as any;
+        let executing=false;
         try{
           if(!this.env.DB||premiumSyncInfo(this.port()).mode==='desktop')return json({error:'Indisponível.'},403);
           const map=reconcileWorks(this.port(),await onlineProjects(this.env.DB,companyId),null,false);
           if(path==='/work-map')return json(map);
-          if(JSON.stringify(scope.map)!==JSON.stringify(map))return json({error:'Atualize as obras.'},409);
+          if(JSON.stringify(scope.map)!==JSON.stringify(map))return json({error:'Atualize as obras.',code:'work_map_changed'},409);
+          executing=true;
           if((body.input as any)?.method!=='GET'){
             if(premiumSyncInfo(this.port()).mode!=='bidirectional')return json({error:'Somente leitura.'},403);
             return json(await scopedWrite(this.state.storage,this.env.FILES,body.input,scope,companyId));
@@ -139,6 +141,11 @@ export class PremiumTenant {
           return json(await scopedRead(this.state.storage,this.env.FILES,body.input,scope,companyId));
         }catch(e){
           if((e as any)?.code==='revision_conflict')return json({error:'Registro alterado. Atualize a tela.',code:'revision_conflict'},409);
+          if((e as any)?.code==='idempotency_conflict')return json({error:'Identificador já usado em outra operação.',code:'idempotency_conflict'},409);
+          if(executing&&e instanceof Error&&e.constructor===Error&&e.message&&!/SQLITE|constraint|no such|syntax|database|binding|column|table|internal|D1_ERROR/i.test(e.message)){
+            const safe=/R\$|centavos|orçado:|saldo:|já medido:|acumulado:|[0-9]+[.,][0-9]{2}/i.test(e.message)?'Confira os dados da operação.':e.message;
+            return json({error:safe.slice(0,500),code:'rejected'},400);
+          }
           if(e instanceof PremiumOperationError){
             const status=[400,403,404].includes(e.status)?e.status:403;
             return json({error:status===404?'Registro não encontrado.':status===400?'Consulta inválida.':'Acesso não autorizado.'},status);

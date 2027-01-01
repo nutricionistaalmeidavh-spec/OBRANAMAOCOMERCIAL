@@ -97,6 +97,8 @@ function authorize(storage,scope,op){
      for(const field of ['frente_id','local_id'])if(merged[field])validate({[field]:merged[field]},work,action);
    }
    if(Object.hasOwn(data,'obra_id')&&id(data.obra_id)!==work)deny();
+   if(table==='tarefas_obra'&&action!=='delete'&&(!key||Object.hasOwn(data,'titulo'))&&!String(data.titulo??'').trim())throw Error('Informe o título da tarefa.');
+   if(table==='contas'&&(['pago','parcial','cancelado'].includes(String(data.status).trim().toLowerCase())||data.data_efetiva))group(work,'finance','approve');
    if(table==='contas'&&key&&![null,'','manual'].includes(row(table,key).origem_tipo))deny();
    if(['cronograma_etapas','itens_orcamentarios','medicoes'].includes(table))group(work,'finance',action);
    validate(data,work,action);
@@ -263,6 +265,13 @@ function authorize(storage,scope,op){
      });
    }
    const work=change('rdos',b.id,data,null,op.action);
+   if(b.id){
+     const permissions=group(work,'operation',op.action).permissions;
+     const crew=raw.prepare('SELECT 1 FROM rdo_equipe WHERE rdo_id=? AND coalesce(custo_centavos,0)<>0').get(b.id);
+     const equipment=raw.prepare('SELECT 1 FROM rdo_equipamentos WHERE rdo_id=? AND coalesce(custo_centavos,0)<>0').get(b.id);
+     if(crew&&!permissions.rh?.includes('view')||(crew||equipment)&&!permissions.finance?.includes('view'))
+       throw Error('Este diário tem custos lançados. Peça a um administrador para editar.');
+   }
    if(b.id){
      for(const task of raw.prepare('SELECT id FROM tarefas_obra WHERE deleted_at IS NULL AND rdo_ocorrencia_id IN (SELECT id FROM rdo_ocorrencias WHERE rdo_id=?)').all(b.id))
        if(existing('tarefas_obra',task.id,'edit')!==work)deny();

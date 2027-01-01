@@ -22,6 +22,15 @@ export function accessFor(scope,op){
     if(Array.isArray(g.permissions?.[op.domain])&&g.permissions[op.domain].includes('view'))allowed.push(g);
   }
   if(seen.size!==scope.workScope.workIds.length||!allowed.length)deny();
+  if(['/api/v1/planning/measurement-map','/api/v1/finance/works','/api/v1/procurement/material-aliases'].includes(op.path)){
+    const q=op.query??{};
+    for(const field of ['obra_id','obraId','workId','empresa_id','empresaId','material_id']){
+      const value=q[field];
+      if(value!=null&&value!==''&&(!/^[1-9]\d*$/.test(String(value))||!Number.isSafeInteger(Number(value))))
+        throw new PremiumOperationError('Filtro inválido.',400);
+    }
+    if(q.competencia&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(q.competencia))throw new PremiumOperationError('Competência inválida.',400);
+  }
   const selected=[op.query?.obra_id,op.query?.workId,op.query?.obraId].filter(x=>x!=null&&x!=='').map(Number);
   const ids=(domain,all=false)=>allowed.filter(g=>Array.isArray(g.permissions[domain])&&g.permissions[domain].includes('view'))
     .flatMap(g=>g.workScope.workIds).filter(id=>all||selected.every(x=>x===id));

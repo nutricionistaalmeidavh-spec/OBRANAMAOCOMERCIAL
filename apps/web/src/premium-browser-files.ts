@@ -1,3 +1,4 @@
+import {canAct,teamAccess} from '../../desktop/src/utils/teamAccess';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {registryFields,type RegistryKind} from '../../desktop/src/components/RegistryFields';
 
@@ -96,6 +97,12 @@ function fit(text:string,font:any,size:number,max:number){
  let result=cleanText(text);while(result.length&&font.widthOfTextAtSize(result,size)>max)result=result.slice(0,-1);
  return result;
 }
+// Export adapters also receive computed values from the shared renderer.
+export function reportCell(value:unknown,column:string,work?:unknown){
+ if(!teamAccess()||!/(?:_centavos|R\$|\b(?:valor|unitário|custo|preço|orçado|contratado|bruto|líquido|descontos|retenções)\b)/i.test(column))return value;
+ if(value==null||!canAct('finance','view',work)||/custo.*(?:equipe|pessoal)/i.test(column)&&!canAct('rh','view',work))return 'Sem acesso';
+ return value;
+}
 export async function buildReportPdf(title:string,headers:string[],rows:unknown[][]){
  if(!headers.length||headers.length>12||rows.length>5000)throw Error('Relatório excede os limites.');
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -106,7 +113,7 @@ export async function buildReportPdf(title:string,headers:string[],rows:unknown[
  header();
  for(const row of rows){if(y<margin+18){page=doc.addPage([width,height]);header()}
   const cells=headers.map((_,i)=>{
-    let remaining=cleanText(row[i]),lines:string[]=[];
+    let remaining=cleanText(reportCell(row[i],headers[i])),lines:string[]=[];
     while(remaining.length){const line=fit(remaining,font,9,col-8);if(!line)throw Error('Coluna estreita demais.');lines.push(line);remaining=remaining.slice(line.length)}
     return lines.length?lines:[''];
   });
@@ -138,7 +145,7 @@ export async function exportBrowserSpreadsheet(payload:{format?:string;filename?
  if(!['csv','xlsx'].includes(format)||!Array.isArray(columns)||!columns.length||columns.length>35||!Array.isArray(rows)||rows.length>10000)throw Error('Exportação excede os limites.');
  if(columns.some(column=>typeof column.key!=='string'||!/^[\w.]+$/.test(column.key)||typeof column.label!=='string'||column.label.length>100))throw Error('Coluna inválida.');
  const safe=(value:unknown)=>{if(typeof value==='number'&&Number.isFinite(value))return value;const s=String(value??'');return /^[\t\r\n]/.test(s)||/^[=+@]/.test(s.trimStart())||(/^\s*-/.test(s)&&!/^\s*-\d+(?:[.,]\d+)?\s*$/.test(s))?"'"+s:s};
- const data=[columns.map(column=>column.label),...rows.map(row=>columns.map(column=>safe(row[column.key])))];
+ const data=[columns.map(column=>column.label),...rows.map(row=>columns.map(column=>safe(reportCell(row[column.key],column.label+' '+column.key,row.obra_id))))];
  const filename=safeDownloadName((payload.filename||'planilha')+'.'+format);
  if(format==='csv'){const csv='\ufeff'+data.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(';')).join('\r\n');downloadBytes(csv,filename,'text/csv;charset=utf-8')}
  else{
