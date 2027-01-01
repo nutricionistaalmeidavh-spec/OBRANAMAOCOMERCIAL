@@ -12,7 +12,7 @@ const GRAFICO = `<div class="grafico" data-mov="grafico" role="img" aria-label="
 
 const showcase = [
   ['rdo', 'Diário de obra', 'O RDO de cada dia, sem caderno.', 'Data, etapa, clima, atividades e status de cada dia de obra, em uma lista que você filtra por obra e etapa.', ['Equipe, equipamentos, ocorrências e anexos', 'Materiais usados ligados ao dia', 'PDF pronto para mandar ao cliente']],
-  ['celular', 'No celular', 'A equipe registra direto do canteiro.', 'O encarregado abre o dia, marca a presença e fecha o RDO pelo celular. O escritório recebe na mesma obra.', ['Presença e etapa de cada pessoa', 'Tarefas e pendências da obra', 'RDO revisado e fechado no fim do dia']],
+  ['celular', 'No celular', 'A equipe registra direto do canteiro.', 'O encarregado abre o dia, marca a presença e fecha o RDO pelo celular. O escritório recebe na mesma obra. O acesso web e celular é uma assinatura à parte.', ['Presença e etapa de cada pessoa', 'Tarefas e pendências da obra', 'RDO revisado e fechado no fim do dia']],
   ['estoque', 'Estoque por obra', 'Quanto entrou, quanto saiu e quanto sobrou.', 'Cada material tem entradas, saídas e saldo por obra e etapa. A entrega parcial do fornecedor fica registrada.', ['Pedidos de compra e notas recebidas', 'Histórico de movimentações', 'Importação por planilha, Excel ou CSV']],
   ['painel', 'Painel de comando', 'A empresa inteira em uma tela.', 'Receitas, despesas, resultado, contas vencidas e a evolução mês a mês, com o status de todas as obras ao lado.', ['Margem calculada automaticamente', 'Volume contratado e saldo a medir', 'Filtro por empresa e período']],
   ['obras', 'Obras', 'Todas as obras, cada uma com seus números.', 'Contrato, início, previsão e avanço físico de cada obra. Você troca de obra sem perder o contexto.', ['Várias obras e empresas', 'Etapas, subetapas e planejamento', 'Medições ligadas ao contas a receber']],
@@ -23,8 +23,9 @@ const showcase = [
 ];
 
 const faq = [
-  ['Como funciona o pagamento?', 'É uma licença anual: você paga uma vez por ano, sem mensalidade. Dá menos de R$ 25 por mês.'],
-  ['Em que computador ele roda?', 'O sistema principal é um aplicativo para Windows. Ele vem com um complemento web para acompanhar e registrar pelo celular.'],
+  ['Como funciona o pagamento?', 'O programa para Windows tem licença anual: você paga uma vez por ano, sem mensalidade. Dá menos de R$ 25 por mês. O acesso web e celular é uma assinatura à parte.'],
+  ['Em que computador ele roda?', 'O sistema principal é um aplicativo para Windows. Ele também funciona em outros computadores da mesma rede.'],
+  ['Dá para usar pelo navegador ou celular?', 'Sim, com o acesso web, contratado à parte: R$ 170 por mês ou R$ 1.499 por ano, em até 6x. Para contratar, chame no WhatsApp.'],
   ['Funciona para mais de uma obra e mais de uma empresa?', 'Sim. Você cadastra várias obras e empresas, e cada tela filtra por empresa, obra e período.'],
   ['Consigo trazer o que eu já tenho em planilha?', 'Sim. Obras, materiais e outros cadastros podem ser importados por planilha.'],
   ['Como recebo depois de comprar?', COMPRA_PELO_WHATSAPP
@@ -69,7 +70,7 @@ export function renderObraNaMaoPage(product, { headTags }) {
           <h1 id="product-title">O RDO de hoje, o material que chegou e <em>quanto a obra já deu de lucro.</em></h1>
           <p class="lead">Tudo na mesma tela. O Obra na Mão foi feito dentro de uma empresa de instalações hidráulicas, para resolver a bagunça de caderno, WhatsApp e planilha que toda obra tem.</p>
           <div class="hero-actions">${buy('Comprar por ' + product.priceLabel + '/ano', 'topo')}${renderSalesLinks(product, 'topo', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}${access}</div>
-          <ul class="hero-points"><li>Licença anual, sem mensalidade</li><li>Windows + acesso pelo celular</li><li>Várias obras e empresas</li></ul>
+          <ul class="hero-points"><li>Licença anual, sem mensalidade</li><li>Programa para Windows</li><li>Várias obras e empresas</li></ul>
         </div>
         <figure class="hero-shot">
           <a href="#telas"><img src="${MEDIA}/painel.webp" width="1440" height="900" alt="Painel do Obra na Mão com o que precisa de atenção, o caixa dos próximos 30 dias e o resultado do mês." fetchpriority="high" decoding="async"></a>
@@ -135,7 +136,8 @@ export function renderObraNaMaoPage(product, { headTags }) {
         <div>
           <p class="kicker">Preço</p>
           <h2 id="preco-title">${esc(product.priceLabel)} <small>por ano · menos de R$ 25 por mês</small></h2>
-          <ul class="checks"><li>RDO, estoque, compras e medições</li><li>Financeiro, fluxo de caixa e DRE por obra</li><li>Várias obras e empresas</li><li>Complemento web para o celular</li><li>Importação de planilhas e relatórios em PDF</li></ul>
+          <ul class="checks"><li>RDO, estoque, compras e medições</li><li>Financeiro, fluxo de caixa e DRE por obra</li><li>Várias obras e empresas</li><li>Importação de planilhas e relatórios em PDF</li></ul>
+          <p>Acesso web e celular à parte: R$ 170 por mês ou R$ 1.499 por ano, em até 6x.</p>
         </div>
         <div class="price-actions">${buy('Comprar Obra na Mão', 'final')}${renderSalesLinks(product, 'final', { button: 'btn btn-ghost', text: 'btn btn-whatsapp' })}</div>
       </div>
