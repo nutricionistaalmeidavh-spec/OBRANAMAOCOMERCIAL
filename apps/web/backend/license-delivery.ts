@@ -18,9 +18,8 @@ const COLLECTION='license_email_delivery';
 const CODE_RE=/^[A-Z0-9-]{8,16}$/;
 const EMAIL_RE=/^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/;
 const RELEASE='https://github.com/nutricionistaalmeidavh-spec/OBRANAMAOCOMERCIAL/releases/download/';
-const WIN=RELEASE+'desktop-commercial-v3.0.0/Obra-na-Mao-Desktop-Setup-3.0.0.exe';
-const MAC_ARM=RELEASE+'desktop-commercial-macos-v2.1.11/Obra-na-Mao-Desktop-v2.1.11-macOS-Apple-Silicon.dmg';
-const MAC_INTEL=RELEASE+'desktop-commercial-macos-v2.1.11/Obra-na-Mao-Desktop-v2.1.11-macOS-Intel.dmg';
+const WIN=RELEASE+'desktop-commercial-v3.0.1/Obra-na-Mao-Desktop-Setup-3.0.1.exe';
+const MAC_ARM=RELEASE+'desktop-commercial-v3.0.1/Obra-na-Mao-Desktop-v3.0.1-macOS-Apple-Silicon.dmg';
 const DRIVE='https://drive.google.com/drive/folders/1CzvNIJNEGavXAzwH5hVfMHCaofq6HatW';
 const MANUAL='https://drive.google.com/file/d/1V1m7gGMbLN4Z9SY0UkCT5hF549ZeL0I9/view';
 const WEB_PORTAL='https://artisys.dev/sistema.html#portal';
@@ -54,8 +53,8 @@ export function buildLicenseWelcome(license:License){
     '',
     'DOWNLOADS DIRETOS',
     'Windows: '+WIN,
-    'Mac Apple Silicon: '+MAC_ARM,
-    'Mac Intel: '+MAC_INTEL,
+    'Mac com chip M1 ou mais novo: '+MAC_ARM,
+    'No Mac, se aparecer um aviso ao abrir: Ajustes do Sistema > Privacidade e Segurança > Abrir Mesmo Assim.',
     '',
     ...(web?['ACESSO WEB — COMPLEMENTO DO DESKTOP',
     'Portal Web: '+WEB_PORTAL,
@@ -83,8 +82,8 @@ export function buildLicenseWelcome(license:License){
     '<p><strong>Código de ativação:</strong> <code style="font-size:18px">'+escaped(license.code)+'</code></p>'+
     '<p><strong>Plano:</strong> '+escaped(license.plan||'comercial')+' · <strong>Computadores:</strong> '+escaped(limit)+' · <strong>Validade:</strong> '+escaped(validity)+'</p>'+
     '<h3>Downloads diretos</h3><ul>'+
-    '<li><a href="'+WIN+'">Windows</a></li><li><a href="'+MAC_ARM+'">Mac Apple Silicon</a></li>'+
-    '<li><a href="'+MAC_INTEL+'">Mac Intel</a></li></ul>'+
+    '<li><a href="'+WIN+'">Windows</a></li><li><a href="'+MAC_ARM+'">Mac com chip M1 ou mais novo</a></li></ul>'+
+    '<p><small>No Mac, se aparecer um aviso ao abrir: Ajustes do Sistema &gt; Privacidade e Segurança &gt; Abrir Mesmo Assim.</small></p>'+
     (web?'<h3>Acesso Web — complemento do Desktop</h3>'+
     '<p>Utilize também os módulos e funcionalidades disponíveis online para sua licença e perfil, inclusive pelo celular. O portal Web integra a solução Obra na Mão e complementa o aplicativo instalado no computador.</p>'+
     '<p><a href="'+WEB_PORTAL+'">Acessar o Obra na Mão pela Web</a><br><small>'+WEB_PORTAL+'</small></p>':'')+

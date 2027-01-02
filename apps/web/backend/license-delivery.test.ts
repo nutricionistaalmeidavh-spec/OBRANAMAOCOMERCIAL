@@ -9,13 +9,11 @@ describe('Obra na Mão automatic licensing email',()=>{
     expect(message.to).toBe('cliente@example.com');
     expect(message.text).toContain('ABCD1234EFGH');
     for(const body of [message.text,message.html]){
-      expect(body).toContain('desktop-commercial-v3.0.0/Obra-na-Mao-Desktop-Setup-3.0.0.exe');
-      expect(body).toContain('Obra-na-Mao-Desktop-v2.1.11-macOS-Apple-Silicon.dmg');
-      expect(body).toContain('Obra-na-Mao-Desktop-v2.1.11-macOS-Intel.dmg');
-      expect(body).not.toContain('2.1.6');
+      expect(body).toContain('desktop-commercial-v3.0.1/Obra-na-Mao-Desktop-Setup-3.0.1.exe');
+      expect(body).toContain('desktop-commercial-v3.0.1/Obra-na-Mao-Desktop-v3.0.1-macOS-Apple-Silicon.dmg');
+      expect(body).not.toMatch(/Intel|2\.1\./);
     }
     expect(message.text).toContain('macOS-Apple-Silicon.dmg');
-    expect(message.text).toContain('macOS-Intel.dmg');
     expect(message.text).toContain('drive.google.com/file/d/');
     expect(message.text).toMatch(/instal|ativ/i);
     expect(message.subject).toContain('Obra na Mão');
@@ -38,7 +36,7 @@ describe('Obra na Mão automatic licensing email',()=>{
     for(const body of [message.text,message.html]){
       expect(body).not.toContain('sistema.html');
       expect(body).not.toMatch(/acesso web|celular/i);
-      expect(body).toContain('Obra-na-Mao-Desktop-Setup-3.0.0.exe');
+      expect(body).toContain('Obra-na-Mao-Desktop-Setup-3.0.1.exe');
     }
     expect(buildLicenseWelcome({...license,channels:['desktop'],webAccess:{enabled:true,expiresAt:null}}).text).toContain('sistema.html#portal');
   });
