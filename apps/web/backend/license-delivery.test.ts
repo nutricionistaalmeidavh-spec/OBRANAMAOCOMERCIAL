@@ -33,6 +33,16 @@ describe('Obra na Mão automatic licensing email',()=>{
     expect(message.html).not.toMatch(/alternativa (?:ao|à|para o) Desktop/i);
   });
 
+  it('sem web contratada, o e-mail não oferece o portal',()=>{
+    const message=buildLicenseWelcome({...license,channels:['desktop']});
+    for(const body of [message.text,message.html]){
+      expect(body).not.toContain('sistema.html');
+      expect(body).not.toMatch(/acesso web|celular/i);
+      expect(body).toContain('Obra-na-Mao-Desktop-Setup-3.0.0.exe');
+    }
+    expect(buildLicenseWelcome({...license,channels:['desktop'],webAccess:{enabled:true,expiresAt:null}}).text).toContain('sistema.html#portal');
+  });
+
   it('generates a valid PDF quick start with per-license activation steps',()=>{
     const bytes=makeQuickStartPdf(license);
     expect(new TextDecoder().decode(bytes.slice(0,8))).toBe('%PDF-1.4');

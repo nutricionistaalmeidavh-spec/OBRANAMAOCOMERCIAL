@@ -362,6 +362,26 @@ describe('Central Artisys owner navigation',()=>{
     expect(document.getElementById('createResult')?.textContent).toContain('Código de contingência');
   });
 
+  it('libera só o Desktop por padrão e marca o celular junto com a web',async()=>{
+    await mount();
+    clickView('obra');
+    const form=document.getElementById('companyForm') as HTMLFormElement,web=form.elements.namedItem('webEnabled') as HTMLInputElement;
+    const channels=()=>[...form.querySelectorAll<HTMLInputElement>('input[name="channels"]:checked')].map(x=>x.value);
+    expect([web.checked,channels()]).toEqual([false,['desktop']]);
+    (form.elements.namedItem('name') as HTMLInputElement).value='Empresa';
+    (form.elements.namedItem('adminEmail') as HTMLInputElement).value='d@example.test';
+    (form.elements.namedItem('expiresAt') as HTMLInputElement).value='2027-12-31';
+    client.post.mockResolvedValue({data:{license:{code:'ABC123'}}});
+    const send=()=>form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    const sent=()=>client.post.mock.calls.filter(([path]:any[])=>path==='/api/owner/companies').map(([,body]:any[])=>body);
+    send();await vi.waitFor(()=>expect(sent()).toHaveLength(1));
+    expect(sent()[0].channels).toEqual(['desktop']);expect(sent()[0].webAccess).toBeUndefined();
+    web.checked=true;web.dispatchEvent(new Event('change'));
+    expect(channels()).toEqual(['desktop','mobile']);
+    web.checked=false;web.dispatchEvent(new Event('change'));
+    expect(channels()).toEqual(['desktop']);
+  });
+
   it('só libera com o período escolhido por quem ativa',async()=>{
     await mount();
     clickView('obra');

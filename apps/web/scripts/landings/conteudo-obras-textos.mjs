@@ -57,7 +57,7 @@ export const PAGINAS = [
       ['Precisa fazer RDO em dia sem trabalho?', 'Vale registrar, principalmente se o dia estava previsto no cronograma. Anote que não houve atividade e o motivo.'],
       ['Posso fazer o RDO pelo WhatsApp?', 'Serve para avisar rápido, mas as mensagens se misturam e ficam difíceis de achar por data, local ou serviço. Passe a informação para um relatório numerado no mesmo dia.'],
     ],
-    produto: 'No Obra na Mão, o encarregado abre o RDO pelo celular. Equipe, material e ocorrências ficam ligados à obra e à etapa, e o relatório sai em PDF.',
+    produto: 'No Obra na Mão, com o acesso web, o encarregado abre o RDO pelo celular. Equipe, material e ocorrências ficam ligados à obra e à etapa, e o relatório sai em PDF.',
     fontes: ['dnit', 'lei14133'],
   },
   {
@@ -96,7 +96,7 @@ export const PAGINAS = [
       ['Posso colocar o logotipo da minha empresa?', 'Sim, na planilha. Insira a imagem na primeira linha, ao lado do título.'],
       ['O modelo serve para o Google Planilhas?', 'Sim. Envie o arquivo Excel para o Google Drive e abra com o Planilhas. Confira a página antes de imprimir.'],
     ],
-    produto: 'No Obra na Mão, o RDO já sabe a obra, as etapas e a equipe. Você lança pelo celular e as quantidades não ficam presas em abas.',
+    produto: 'No Obra na Mão, o RDO já sabe a obra, as etapas e a equipe. Com o acesso web, você lança pelo celular. As quantidades não ficam presas em abas.',
     fontes: ['dnit'],
   },
   {
