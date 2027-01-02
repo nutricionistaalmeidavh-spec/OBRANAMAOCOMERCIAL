@@ -108,7 +108,8 @@ jobs:
           npm test
           npm run build
           npx electron-builder install-app-deps
-          npx electron-builder --mac dmg --arm64 --publish never
+          # Com "ã" no nome do pacote o Electron fecha ao abrir no Mac; o nome exibido continua com acento.
+          npx electron-builder --mac dmg --arm64 --publish never "-c.productName=Obra na Mao Desktop" "-c.mac.extendInfo.CFBundleDisplayName=Obra na Mão Desktop"
       - name: Open the app from the DMG
         run: |
           set -euo pipefail
@@ -116,9 +117,9 @@ jobs:
           hdiutil verify "$DMG"
           mkdir -p "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/app"
           hdiutil attach "$DMG" -nobrowse -mountpoint "$RUNNER_TEMP/mnt"
-          ditto "$RUNNER_TEMP/mnt/Obra na Mão Desktop.app" "$RUNNER_TEMP/app/Obra na Mão Desktop.app"
+          ditto "$RUNNER_TEMP/mnt/Obra na Mao Desktop.app" "$RUNNER_TEMP/app/Obra na Mao Desktop.app"
           hdiutil detach "$RUNNER_TEMP/mnt"
-          APP="$RUNNER_TEMP/app/Obra na Mão Desktop.app"
+          APP="$RUNNER_TEMP/app/Obra na Mao Desktop.app"
           codesign --verify --deep --strict --verbose=2 "$APP"
           BIN="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")"
           file "$BIN" | grep arm64
