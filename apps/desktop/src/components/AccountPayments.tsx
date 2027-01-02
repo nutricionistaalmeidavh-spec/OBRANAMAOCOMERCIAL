@@ -1,3 +1,4 @@
+import {canAct} from '../utils/teamAccess'
 import './account-payments.css'
 import { FormEvent, useMemo, useState } from 'react'
 import { Button, ErrorState, Field, FormActions, Loading, Modal, Segmented } from './ui'
@@ -89,13 +90,13 @@ export function PaymentsDialog({ account, onClose, onChanged }: { account: any; 
       <p className="payments-lead field-wide"><strong>{data.conta.descricao}</strong><span>Valor {brl(data.conta.valor_centavos)} · baixado {brl(data.conta.pago_centavos)}</span></p>
       {data.conta.excedente_centavos > 0 && <p className="notice field-wide">As baixas passam {brl(data.conta.excedente_centavos)} do valor da conta.</p>}
       {data.baixas.length ? <ul className="payments-list field-wide" aria-label="Baixas">{data.baixas.map(row => <li key={row.id}><label>
-        <input type="checkbox" aria-label={`Estornar baixa de ${brl(row.valor_centavos)} em ${brDate(row.data)}`} disabled={!!row.impedimento || saving} checked={selected.includes(row.id)} onChange={event => setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id))}/>
+        {canAct("finance","approve",account.obra_id) && <input type="checkbox" aria-label={`Estornar baixa de ${brl(row.valor_centavos)} em ${brDate(row.data)}`} disabled={!!row.impedimento || saving} checked={selected.includes(row.id)} onChange={event => setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id))}/>}
         <span><strong>{brDate(row.data)}</strong><small>{line(row)}</small>{row.observacoes && row.origem !== 'folha' && <small>{row.observacoes}</small>}{row.impedimento && <small>{row.impedimento}</small>}</span></label><b>{brl(row.valor_centavos)}</b></li>)}</ul>
         : <p className="payments-empty field-wide">Esta conta não tem baixas.</p>}
       {selected.length > 0 && <Field label="Motivo do estorno" required wide><textarea required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="Ex.: baixa lançada duas vezes"/></Field>}
       {error && <Alert>{error}</Alert>}
       {data.estornos.length > 0 && <><h3 className="payments-title field-wide">Estornadas</h3><ul className="payments-list field-wide" aria-label="Baixas estornadas">{data.estornos.map(row => <li key={row.id}><span><strong>{brDate(row.data)}</strong><small>{row.motivo}</small><small>{row.operador} · {recordedAt(row.created_at)}</small></span><b><s>{brl(row.valor_centavos)}</s></b></li>)}</ul></>}
-    </div><div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Fechar</Button>{data.baixas.length > 0 && <Button type="submit" variant="danger" disabled={!selected.length || saving}>{selected.length ? `Estornar ${brl(total)}` : 'Selecione o que estornar'}</Button>}</div></form>}
+    </div><div className="form-actions"><Button type="button" variant="secondary" onClick={onClose}>Fechar</Button>{data.baixas.length > 0 && canAct("finance","approve",account.obra_id) && <Button type="submit" variant="danger" disabled={!selected.length || saving}>{selected.length ? `Estornar ${brl(total)}` : 'Selecione o que estornar'}</Button>}</div></form>}
   </Modal>
 }
 

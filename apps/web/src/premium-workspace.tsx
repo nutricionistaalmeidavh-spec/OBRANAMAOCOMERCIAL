@@ -3,7 +3,7 @@ import {MemoryRouter,NavLink,Routes,Route,Navigate,useLocation,useSearchParams} 
 import {WorkContextProvider} from '../../desktop/src/hooks/useWorkContext';
 import {WorkContextBar} from '../../desktop/src/components/WorkContextBar';
 import {ErrorBoundary} from '../../desktop/src/components/ErrorBoundary';
-import type {PremiumContractClient} from './premium-contract-client';
+import {PremiumContractClient} from './premium-contract-client';
 import {createPremiumRendererBridge} from './premium-renderer-bridge';
 import {PremiumDocuments} from './premium-documents';
 import {PremiumRegistryImport} from './premium-registry-import';
@@ -72,11 +72,11 @@ function ImportEntry({client}:{client:PremiumContractClient}){
  return Object.hasOwn(AREAS,area)?<PremiumUniversalImport client={client} initialArea={area} initialCompany={params.get('empresa')||''}/>:<PremiumRegistryImport client={client}/>;
 }
 // No celular o menu fica recolhido e mostra a tela atual; no computador continua na lateral.
-function ModulesNav({onClose,permissions}:{onClose:()=>void;permissions?:Record<string,string[]>}){
+function ModulesNav({onClose,permissions,restricted,workQuery}:{workQuery:string;restricted?:boolean;onClose:()=>void;permissions?:Record<string,string[]>}){
  const {pathname}=useLocation(),[open,setOpen]=React.useState(false),[search,setSearch]=React.useState(''),[closed,setClosed]=React.useState<string[]>([]),nav=React.useRef<HTMLElement>(null);
  React.useEffect(()=>{setOpen(false);setSearch('');window.scrollTo?.(0,0)},[pathname]);
  React.useEffect(()=>{nav.current?.querySelector('a.active')?.scrollIntoView?.({block:'nearest'})},[open]);
- const groups=menu.map(([group,paths])=>[group,paths.filter(path=>canOpenScreen(path,permissions)&&matchesNavigation(group+' '+labels[path],search))] as const).filter(([,paths])=>paths.length);
+ const groups=menu.map(([group,paths])=>[group,paths.filter(path=>canOpenScreen(path,permissions,restricted)&&matchesNavigation(group+' '+labels[path],search))] as const).filter(([,paths])=>paths.length);
  return <aside className={'premium-modules sidebar command-sidebar'+(open?' is-open':'')} onKeyDown={event=>{if(event.key==='Escape')setOpen(false)}}>
   <div className="brand artisys-brand"><img src={artisysLogo} alt="ArtiSys"/><span className="artisys-edition">WEB</span>
    <button type="button" className="premium-menu-toggle" aria-expanded={open} aria-controls="premium-modules-nav" onClick={()=>setOpen(value=>!value)}><span>Menu</span> <strong>{place(pathname).label||'Escolher tela'}</strong>{open?<X size={20} aria-hidden="true"/>:<Menu size={20} aria-hidden="true"/>}</button></div>
@@ -84,7 +84,7 @@ function ModulesNav({onClose,permissions}:{onClose:()=>void;permissions?:Record<
    <input className="nav-search" type="search" aria-label="Buscar página no menu" placeholder="Buscar página…" value={search} onChange={event=>setSearch(event.target.value)}/>
    <nav ref={nav} id="premium-modules-nav" aria-label="Módulos Web">{groups.map(([group,paths])=>{const expanded=!!search||!closed.includes(group);return <div className="nav-group" key={group} role="group" aria-label={group}>
     <button type="button" className="nav-group-toggle" aria-expanded={expanded} onClick={()=>setClosed(old=>old.includes(group)?old.filter(item=>item!==group):[...old,group])}><span>{group}</span><ChevronDown size={14} aria-hidden="true"/></button>
-    {expanded&&paths.map(path=>{const Icon=icons[path];return <NavLink key={path} end to={path} onClick={()=>setOpen(false)}>{Icon&&<Icon size={17} aria-hidden="true"/>}<span>{labels[path]}</span></NavLink>})}</div>})}
+    {expanded&&paths.map(path=>{const Icon=icons[path];return <NavLink key={path} end to={path+workQuery} onClick={()=>setOpen(false)}>{Icon&&<Icon size={17} aria-hidden="true"/>}<span>{labels[path]}</span></NavLink>})}</div>})}
     {!groups.length&&<p role="status">Nenhuma página encontrada.</p>}</nav>
    <button type="button" className="premium-portal-link" onClick={onClose}><ArrowLeft size={16} aria-hidden="true"/>Voltar ao portal</button>
   </div>
@@ -140,7 +140,7 @@ function workspaceBridge(client:PremiumContractClient,status:any,scopeKey:string
  const importAttachment=async(data:any)=>{const selected=await pickFile();if(!selected)return null;const item=await client.get('medicoes',Number(data.medicao_id));return importForWork({obra_id:item.obra_id,frente_id:item.frente_id,medicao_id:item.id,categoria:'medicao',title:'Medição '+(item.numero||item.id)},selected)};
  const rh=createRhAdapters(client,base,listAll,pickFile,scopeKey);
  const office=createOfficeAdapters(client,base,pickFile);
- return {...base,...rh,folha:{...base.folha,...office.folha},ponto:{...base.ponto,...office.ponto},online:{...premiumPortal(scopeKey).online,...office.online},locais:{...base.locais,...office.locais},
+ return {...base,...rh,...(status.restricted?{teamAccess:status}:{}),folha:{...base.folha,...office.folha},ponto:{...base.ponto,...office.ponto},online:{...premiumPortal(scopeKey).online,...office.online},locais:{...base.locais,...office.locais},
   obras:{...base.obras,overview:(id:number)=>centralWorkOverview({get:(table:string,record:number)=>client.get(table,record),list:listAll},moduleState,id)},
   product:{getEdition:async()=>{if(!['empreiteira','construtora'].includes(status.edition))throw Error('Edição não homologada.');return {edition:status.edition}}},
   importadorUniversal:{template},
@@ -166,14 +166,58 @@ export function PremiumWorkspace({client,onClose,scopeKey,initialPath=''}:{clien
    if(!active)return;
    if(status.authorized!==true||status.pilotEnabled!==true||status.pilotReadAllowed!==true||status.operationalReady!==true)throw Error('A operação integral ainda não foi autorizada.');
    if(win.fluxoDre)throw Error('O renderer local está ativo; não é permitido trocar a fonte operacional.');
-   current.current=status;installed=workspaceBridge(client,status,scopeKey);Object.defineProperty(win,'fluxoDre',{value:installed,configurable:true});
+   if(status.restricted){
+     const selected=Number(new URLSearchParams(location.search).get('obra'));
+     const work=status.works.find((w:any)=>w.id===selected)??(status.works.length===1?status.works[0]:null);
+     status.selected=work?.id??0;
+     if(selected&&!work){
+       const url=new URL(location.href);
+       url.searchParams.set('obra',String(status.works[0].id));
+       location.replace(url.href);return;
+     }
+     client.selectWork(status.selected,status);
+     if(work)status.permissions=work.permissions;
+   }
+   current.current=status;installed=workspaceBridge(client,status,status.restricted?JSON.stringify([status.scopeKey,status.selected]):scopeKey);Object.defineProperty(win,'fluxoDre',{value:installed,configurable:true});
    setRestricted(status.restricted===true);setWriteEnabled(status.writeEnabled!==false);setReady(true);
   }).catch(e=>{if(active)setError(e.message)});
   return()=>{active=false;if(installed&&win.fluxoDre===installed)delete win.fluxoDre};
  },[client,scopeKey]);
+ React.useEffect(()=>{
+  if(!ready||!restricted)return;
+  let alive=true,busy=false;
+  const refresh=async()=>{
+   if(busy||!alive)return;
+   busy=true;
+   try{
+    const next=await client.status();
+    if(!alive)return;
+    if(next.scopeKey===current.current.scopeKey&&next.writeEnabled===current.current.writeEnabled&&next.pilotReadAllowed)return;
+    setReady(false);
+    location.reload();
+   }catch{
+    if(!alive)return;
+    setReady(false);
+    for(const work of current.current.works){
+      if(!work.projectId||work.projectId===scopeKey)continue;
+      const other=await new PremiumContractClient(work.projectId).status().catch(()=>null);
+      if(other?.pilotReadAllowed){location.replace('./premium.html?project='+encodeURIComponent(work.projectId));return}
+    }
+    onClose();
+   }finally{busy=false}
+  };
+  const timer=setInterval(refresh,15000);
+  window.addEventListener('premium:check-access',refresh);
+  window.addEventListener('focus',refresh);
+  return ()=>{alive=false;clearInterval(timer);window.removeEventListener('premium:check-access',refresh);window.removeEventListener('focus',refresh)};
+ },[ready,restricted,client,onClose,scopeKey]);
  if(error)return <section><p role="alert">{error}</p><button onClick={onClose}>Voltar</button></section>;
  if(!ready)return <p role="status" className="premium-boot">Abrindo o sistema…</p>;
  const permissions=current.current?.permissions,wanted=Object.hasOwn(labels,initialPath)?initialPath:'/';
- const start=canOpenScreen(wanted,permissions)?wanted:menu.flatMap(([,paths])=>paths).find(path=>canOpenScreen(path,permissions))||'/configuracoes';
- return <div className="premium-full-workspace"><MemoryRouter initialEntries={[start]}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav onClose={onClose} permissions={permissions}/><div className="premium-main">{restricted&&<aside>Valores das suas obras · Somente leitura</aside>}<Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. {current.current?.principal===false?'O administrador principal da empresa pode liberar a edição.':'Para alterar dados por aqui, abra Configurações e libere a edição.'}</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/><Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/><Route path="/obras/:id" element={<WorkDetail/>}/><Route path="/documentos" element={<PremiumDocuments client={client}/>}/><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal} onEditingOpened={()=>{if(current.current)current.current.writeEnabled=true;setWriteEnabled(true)}}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/><Route path="*" element={<Navigate to="/tarefas" replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
+ const start=canOpenScreen(wanted,permissions,restricted)?wanted:menu.flatMap(([,paths])=>paths).find(path=>canOpenScreen(path,permissions,restricted))||'/configuracoes';
+ if(restricted&&start==='/configuracoes')return <section><p>Não há telas liberadas para esta obra.</p><button onClick={onClose}>Voltar</button></section>;
+ const workQuery=restricted&&current.current.selected?"?obra="+current.current.selected:"";
+ return <div className="premium-full-workspace"><MemoryRouter initialEntries={[start+workQuery]}><WorkContextProvider persistKey={null}><div className="premium-layout"><ModulesNav workQuery={workQuery} restricted={restricted} onClose={onClose} permissions={permissions}/><div className="premium-main">{restricted&&<aside className="premium-readonly">Valores das suas obras <select aria-label="Obra da equipe" value={current.current.selected} onChange={e=>{const url=new URL(location.href);url.searchParams.set('obra',e.target.value);location.assign(url.href)}}>
+ {current.current.works.length>1&&<option value="0">Todas as obras permitidas</option>}
+ {current.current.works.map((w:any)=><option key={w.id} value={w.id}>{w.name}</option>)}</select></aside>}<Topbar/><ScreenFrame>{!writeEnabled&&<p role="status" className="premium-readonly">A web está liberada só para consulta. {restricted?'A equipe tem acesso somente para consulta.':current.current?.principal===false?'O administrador principal da empresa pode liberar a edição.':'Para alterar dados por aqui, abra Configurações e libere a edição.'}</p>}<WorkContextBar/><ScreenBoundary><React.Suspense fallback={<p role="status">Carregando módulo…</p>}><Routes>{screens.filter(screen=>!restricted||canOpenScreen(screen.path,permissions,true)).map(screen=><Route key={screen.path} path={screen.path} element={<screen.page/>}/>)}{(!restricted||canOpenScreen("/rh/ponto",permissions,true))&&<Route path="/rh/ponto" element={<PremiumTimePage client={client}/>}/>}<Route path="/rh" element={<Navigate to="/rh/funcionarios" replace/>}/>{(!restricted||canOpenScreen("/obras",permissions,true))&&<Route path="/obras/:id" element={<WorkDetail/>}/>}{(!restricted||canOpenScreen("/documentos",permissions,true))&&<Route path="/documentos" element={<PremiumDocuments client={client}/>}/>}{!restricted&&<><Route path="/configuracoes" element={<PremiumSettingsPage client={client} portal={portal} onEditingOpened={()=>{if(current.current)current.current.writeEnabled=true;setWriteEnabled(true)}}/>}/><Route path="/importacao" element={<ImportEntry client={client}/>}/><Route path="/importacao/universal" element={<PremiumUniversalImport client={client}/>}/></>}<Route path="*" element={<Navigate to={restricted?start:"/tarefas"} replace/>}/></Routes></React.Suspense></ScreenBoundary></ScreenFrame></div></div></WorkContextProvider></MemoryRouter></div>
 }

@@ -231,7 +231,7 @@ export function executeService(op,scope,repo,db){
   if(s.actor)return method(body,actor);
   return method(op.method==='GET'?op.query:body);
 }
-function executeGeneric(op,repo,scope){
+export function executeGeneric(op,repo,scope){
   const v=new VersionedRepository({repository:repo});
   if(op.method==='GET'){
     const rows=scopedDocumentRows(repo.connection(),op,scope);
@@ -297,7 +297,7 @@ export function executeIdempotentReceipt(db,op,scope,callback){
     return result??null;
 }
 
-function receiveMany(repo,op){
+export function receiveMany(repo,op){
  const service=new ProcurementService({repository:repo}),seen=new Set(),items=op.body.items;
  return {items:items.map((item,index)=>{
   const id=pos(item?.pedido_item_id);

@@ -409,7 +409,8 @@ async function premiumBrowserContext(user:SessionUser,projectId:string){
   const companyAdmin=principal||(member.role==='admin'&&await webChannelAllowed(member.companyId,access.channels)&&isCompanyWideAdmin(await companyProjectIds(member.companyId),await accessOf(user),member.companyId,user.userId));
   const enabled=companyWebAccess(company as any,license as any,member.companyId);
   const restricted=enabled&&!companyAdmin&&asRecord((isOwnCompany(company as any)?company:license)?.webAccess).workRead===true;
-  return {member,enabled,principal,companyAdmin,permissions,restricted,platform};
+  const workWrite=restricted&&asRecord((isOwnCompany(company as any)?company:license)?.webAccess).workWrite===true;
+  return {member,enabled,principal,companyAdmin,permissions,restricted,platform,workWrite};
 }
 async function readGroups(user:SessionUser,scope:NonNullable<Awaited<ReturnType<typeof premiumBrowserContext>>>){
   if(!scope.restricted)return null;
@@ -458,10 +459,15 @@ export const handler=router({
     if(!scope)return error('Vínculo autenticado não autorizado.',403);
     const pilot=(runtimeEnv() as any).WEB_PREMIUM_PILOT_ENABLED==='true'&&!!(runtimeEnv() as any).PREMIUM_TENANTS;
     let info:Record<string,any>={mode:'desktop'};
-    const restricted=pilot&&!!await readGroups(ctx.user!,scope);
+    const access=pilot?await readGroups(ctx.user!,scope):null;
+    const restricted=!!access;
+    const works=access?.map.works.filter((w:any)=>access.workScope.workIds.includes(w.id)).map((w:any)=>({
+      id:w.id,name:w.name,projectId:access.map.projects.find((p:any)=>p.workId===w.id)?.id,
+      permissions:access.groups.find(g=>g.workScope.workIds.includes(w.id))?.permissions
+    }));
     if(pilot&&scope.enabled&&(scope.companyAdmin||restricted)){const response=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');if(response.ok)info=asRecord(await response.json())}
     const capability=webPremiumCapability(scope.enabled,pilot,info.mode);
-    return json({...capability,...(restricted?{restricted:true,writeEnabled:false}:{}),principal:scope.principal,permissions:scope.permissions,pilotReadAllowed:scope.enabled&&(scope.principal||((scope.companyAdmin||restricted)&&capability.operationalReady)),...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:scope.principal&&info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
+    return json({...capability,...(restricted?{restricted:true,works,writeEnabled:scope.workWrite&&capability.writeEnabled,scopeKey:JSON.stringify([ctx.user!.userId,scope.member.companyId,access?.map.epoch,access?.groups])}:{}),principal:scope.principal,permissions:scope.permissions,pilotReadAllowed:scope.enabled&&(scope.principal||((scope.companyAdmin||restricted)&&capability.operationalReady)),...(scope.enabled&&scope.principal&&capability.pilotEnabled&&!capability.operationalReady?{startFrom:await companyHasDesktop(scope.member.companyId)?'desktop':'web'}:{}),...(capability.operationalReady?{edition:info.edition,canOpenEditing:scope.principal&&info.canOpenEditing===true,verifiedAt:info.verifiedAt,lastSyncAt:info.lastSyncAt,moduleStates:Object.fromEntries(['core','operation','planning','finance','rh','documents'].map(name=>[name,'central-active']))}:{})});
   }],
   'POST /api/v1/web-premium/provision':[...secured,async(ctx)=>{
     const request=runtimeRequest();
@@ -516,12 +522,25 @@ export const handler=router({
     const request=runtimeRequest();
     if(!request||request.headers.get('origin')!==new URL(request.url).origin)return error('Origem inválida.',403);
     const scope=await premiumBrowserContext(ctx.user!,String(request.headers.get('x-obn-project')||'').trim());
-    if(scope?.restricted&&asRecord(ctx.body).method==='GET'){
+    if(scope?.restricted){
+      if(asRecord(ctx.body).method!=='GET'){
+        if(!scope.workWrite)return error('A equipe tem acesso somente para consulta.',403);
+        const info=await premiumTenantOperation(runtimeEnv() as any,scope.member.companyId,'info');
+        if(!info.ok||asRecord(await info.json()).mode!=='bidirectional')return error('Edição indisponível.',403);
+      }
+      const selected=request.headers.get('x-obn-work');
       for(let attempt=0;attempt<2;attempt++){
         const access=await readGroups(ctx.user!,scope);
         if(!access)break;
+        if(selected){
+          const work=Number(selected);
+          const group=access.groups.find(g=>g.workScope.workIds.includes(work));
+          if(!group)return error('Obra indisponível.',403);
+          access.workScope.workIds=[work];
+          access.groups=[{...group,workScope:{mode:'works',workIds:[work]}}];
+        }
         const response=await premiumReadOperation(runtimeEnv() as any,scope.member.companyId,ctx.body,{...access,role:scope.member.role,principal:false,companyAdmin:false,actorId:'web:'+ctx.user!.userId,actorName:ctx.user!.email});
-        if(response.status!==409||attempt===1)return response;
+        if(response.status!==409||attempt===1||asRecord(await response.clone().json()).code!=='work_map_changed')return response;
       }
     }
     if(!scope?.enabled||!scope.companyAdmin)return error('Web premium não autorizada.',403);

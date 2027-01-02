@@ -94,10 +94,12 @@ export async function setManagedDeviceStatus(deviceId:string,status:unknown){
 }
 
 function ownerAccess(value:unknown,actor:ManagedActor){
+  if((value as any)?.workWrite===true&&(value as any)?.workRead!==true)throw new Error('Libere a consulta antes da edição.');
   const access=normalizeWebAccess(value);
   if((value as any)?.workRead===true){
     if(!norm(actor.email)||norm(actor.email)!==norm(runtimeEnv().OWNER_EMAIL))throw new Error('Somente o dono pode liberar a leitura por obra.');
-    access.workRead=true;
+    access.workRead=access.enabled;
+    if(access.enabled&&(value as any).workWrite===true)access.workWrite=true;
   }
   return access;
 }

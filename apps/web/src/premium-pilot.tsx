@@ -1,3 +1,4 @@
+import {canOpenScreen} from './premium-access';
 import * as React from 'react';
 import {createRoot} from 'react-dom/client';
 import {PremiumContractClient} from './premium-contract-client';
@@ -6,6 +7,7 @@ import './premium-pilot.css';
 const shortcuts=[['/','Painel'],['/obras','Obras'],['/medicoes','Medições'],['/estoque','Estoque'],['/compras','Compras'],['/financeiro','Contas'],['/dre','DRE'],['/rh/funcionarios','Funcionários'],['/rh/ponto','Ponto'],['/rh/folha','Folha']] as const;
 const defaultFactory=(id:string)=>new PremiumContractClient(id);
 export function PremiumPilot({projectId,clientFactory=defaultFactory,onReady}:{projectId:string;onReady?:(ready:boolean)=>void;clientFactory?:(id:string)=>PremiumContractClient}){
+  const [access,setAccess]=React.useState<any>(null);
   const [ready,setReady]=React.useState(false),[startFrom,setStartFrom]=React.useState<''|'desktop'|'web'>(''),[edition,setEdition]=React.useState(''),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
   const transport=React.useMemo(()=>clientFactory(projectId),[projectId,clientFactory]);
   React.useEffect(()=>{
@@ -13,6 +15,7 @@ export function PremiumPilot({projectId,clientFactory=defaultFactory,onReady}:{p
     setReady(false);setStartFrom('');
     transport.status(controller.signal).then(status=>{
       if(controller.signal.aborted)return;
+      setAccess(status);
       onReady?.(status.authorized===true&&status.pilotEnabled===true&&status.pilotReadAllowed===true&&status.operationalReady===true);
       if(status.authorized!==true||status.pilotEnabled!==true||status.pilotReadAllowed!==true)return;
       if(status.operationalReady===true)setReady(true);else setStartFrom(status.startFrom==='web'?'web':'desktop');
@@ -35,7 +38,7 @@ export function PremiumPilot({projectId,clientFactory=defaultFactory,onReady}:{p
   if(!ready)return null;
   return <section className="premium-pilot" aria-label="Sistema">
     <a className="premium-pilot-open" href={link()}>Abrir o sistema</a>
-    <nav className="premium-pilot-shortcuts" aria-label="Ir direto para">{shortcuts.map(([path,label])=><a key={path} href={link(path)}>{label}</a>)}</nav>
+    <nav className="premium-pilot-shortcuts" aria-label="Ir direto para">{shortcuts.filter(([path])=>!access?.restricted||canOpenScreen(path,access.permissions,true)).map(([path,label])=><a key={path} href={link(path)}>{label}</a>)}</nav>
   </section>;
 }
 let root:ReturnType<typeof createRoot>|undefined,host:HTMLElement|undefined;

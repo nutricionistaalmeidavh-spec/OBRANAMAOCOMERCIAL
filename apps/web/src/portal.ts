@@ -257,7 +257,7 @@ async function renderCorporatePortal(verifiedUser?:Awaited<ReturnType<typeof aut
     if(b.needsClaim)cards+=card('ativar','Ativar operação','Conclua a configuração da empresa e da primeira obra.','./obra.html#obra','+');
     if(!cards)cards='<article class="mh-empty"><h3>Nenhum sistema liberado</h3><p>Seu login está válido, mas ainda não há módulos liberados para este perfil.</p></article>';
     portalShell(user.name||user.email||'Usuário',`${b.platformRole==='superadmin'?'Superadmin · ':''}${b.company?.name||'Empresa'}`,cards,b,'corporate');if(Number(b.projectCount||0)>1)void hydrateProjectSwitch();
-    if(b.role==='admin'&&b.project?.id){if(webHomeHint()===b.project.id)unifyPortalHome(b.project.id,true);const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected){module.mountPremiumPilot(host,projectId,ready=>unifyPortalHome(projectId,ready));disposePremiumPilot=module.unmountPremiumPilot}}).catch(()=>{})}
+    if(b.project?.id){if(b.role==='admin'&&webHomeHint()===b.project.id)unifyPortalHome(b.project.id,true);const host=document.getElementById('portalPremiumPilot'),projectId=b.project.id;if(host)void import('./premium-pilot').then(module=>{if(host.isConnected){module.mountPremiumPilot(host,projectId,ready=>unifyPortalHome(projectId,ready));disposePremiumPilot=module.unmountPremiumPilot}}).catch(()=>{})}
   }catch(e){publicHome();toast(apiErr(e))}
 }
 async function openPortal(){

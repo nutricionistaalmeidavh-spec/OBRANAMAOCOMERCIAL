@@ -52,6 +52,10 @@ for(const route of [...premiumCrudCatalog(),...premiumOperationCatalog().filter(
    else await assert.rejects(call(route+'/99999'),{status:404});
  });
 }
+test('filtros inválidos não são confundidos com registros ausentes',async()=>{
+ for(const [path,key] of [['planning/measurement-map','obraId'],['finance/works','empresaId'],['procurement/material-aliases','material_id']])
+   await assert.rejects(call(path,{...query,[key]:'abc'}),{status:400});
+});
 test('paginação, rateio, registro pai, arquivos e perfis',async()=>{
  assert.deepEqual((await call('contas',{limit:1})).map(r=>r.id),[1]);
  assert.deepEqual(await call('contas',{limit:1,offset:1}),[]);
@@ -150,4 +154,191 @@ test('recibos ficam reservados mesmo com RH e documentos',async()=>{
    const {lastInsertRowid}=db.prepare("INSERT INTO documentos(obra_id,categoria,titulo) VALUES(11,?,'Teste')").run(category);
    await assert.rejects(call('documentos/'+lastInsertRowid),{status:404});
  }
+});
+
+import {scopedWrite,rejectionMessage} from '../cloudflare/premium-scoped-write.mjs';
+test('gravação por obra, referências, lote e repetição',async()=>{
+ const tx={...storage,transactionSync(fn){
+   db.exec('SAVEPOINT scoped');
+   try{const result=fn();db.exec('RELEASE scoped');return result}
+   catch(error){db.exec('ROLLBACK TO scoped; RELEASE scoped');throw error}
+ }};
+ const group={role:'foreman',workScope,permissions:{operation:['view','create','edit','delete'],core:['view']}};
+ const actor={...scope,groups:[group],actorId:'qa',map:{epoch:'qa'}};
+ let seq=0;
+ const send=(path,body,method='POST',requestId='teste-'+(++seq),query={})=>scopedWrite(tx,null,{path:'/api/v1/'+path,method,body,requestId,query},actor,'a');
+ const snapshot=(tables=db.prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name").all().map(r=>r.name))=>
+   tables.map(name=>[name,db.prepare('SELECT * FROM "'+name+'"').all()]);
+ const forbidden=fn=>{
+   const before=snapshot();
+   assert.throws(fn,e=>e.status===403||e.status===404);
+   assert.deepEqual(snapshot(),before);
+ };
+ const item={obra_id:11,titulo:'Tarefa Norte'};
+ const daily={obra_id:11,data:'2026-02-03',equipe:[{nome:'Equipe QA',horas:2,custo_centavos:0}]};
+ assert.throws(()=>send('tarefas_obra',{...item,titulo:'  '}),/Informe o título/);
+ const full=['view','create','edit','delete','approve'];
+ const profiles=[
+   ['employee',['view','create'],{}],
+   ['foreman',['view','create','edit','approve'],{}],
+   ['admin',full,{finance:full,planning:full}],
+   ['admin',full,{rh:full,planning:full}],
+   ['foreman',['view','create','edit'],{finance:full,planning:full}]
+ ];
+ for(const [i,[role,operation,extra]] of profiles.entries()){
+   const saved=actor.groups;
+   actor.groups=[{role,workScope,permissions:{operation,...extra}}];
+   if(i===4){
+     actor.groups.push({role,workScope:{mode:'works',workIds:[22]},permissions:{operation:['view']}});
+     actor.workScope={mode:'works',workIds:[11,22]};
+   }
+   for(const [path,body] of [['tarefas_obra',item],['frentes_obra',{obra_id:11,nome:'Etapa '+i}],['field/rdo',{...daily,data:'2026-03-1'+i}]]){
+     const created=send(path,body);
+     assert.equal(created.obra_id,11);
+     assert.doesNotMatch(JSON.stringify(created),/"\w+_centavos":\s*[1-9]/);
+     forbidden(()=>send(path,{...body,obra_id:22}));
+     if(path==='tarefas_obra'){
+       const route=path+'/'+created.id;
+       const edit=()=>send(route,{expectedRevision:1,data:{titulo:'Revisada'}},'PUT');
+       if(operation.includes('edit'))assert.equal(edit().titulo,'Revisada');
+       else forbidden(edit);
+       const remove=()=>send(route,{},'DELETE',undefined,{expectedRevision:operation.includes('edit')?2:1});
+       if(operation.includes('delete'))assert.equal(remove().ok,true);
+       else forbidden(remove);
+     }
+   }
+   const conta={empresa_id:1,competencia:'2026-12',vencimento:'2026-12-30'};
+   for(const [path,fields] of [
+     ['contas',{...conta,descricao:'Conta '+i,tipo:'pagar',valor_centavos:87123}],
+     ['contracts/create',{tipo:'principal',descricao:'Contrato '+i,valor_centavos:87123,status:'ativo',conta}],
+     ['procurement/order',{numero:'P'+i,descricao:'Pedido',data:'2026-12-01',valor_centavos:87123,itens:[{descricao:'Tubo',unidade:'m',quantidade_pedida:10,valor_centavos:87123}],conta}],
+     ['itens_orcamentarios',{descricao:'Piso',unidade:'m2',quantidade:10,valor_unitario_centavos:87123,tipo:'material'}]
+   ]){
+     const create=obra_id=>send(path,{...fields,obra_id});
+     forbidden(()=>create(22));
+     if(extra.finance)assert.ok(create(11).id);
+     else forbidden(()=>create(11));
+   }
+   actor.groups=saved;
+   actor.workScope=workScope;
+ }
+ const report=send('field/rdo',daily);
+ assert.equal(report.obra_id,11);
+ forbidden(()=>send('field/rdo',{...daily,obra_id:22}));
+ forbidden(()=>send('field/rdo',{...daily,equipe:[{nome:'Equipe QA',custo_centavos:10}]}));
+ const first=send('tarefas_obra',item,'POST','tarefa-1');
+ assert.equal(first.obra_id,11);
+ assert.equal(send('tarefas_obra',item,'POST','tarefa-1').id,first.id);
+ db.prepare('UPDATE tarefas_obra SET obra_id=22 WHERE id=?').run(first.id);
+ forbidden(()=>send('tarefas_obra',item,'POST','tarefa-1'));
+ db.prepare('UPDATE tarefas_obra SET obra_id=11 WHERE id=?').run(first.id);
+ const path='tarefas_obra/'+first.id;
+ const revision=(await call(path)).revision;
+ const update=data=>send(path,{expectedRevision:revision,data},'PUT');
+ forbidden(()=>update({obra_id:22}));
+ forbidden(()=>update({obra_id:null}));
+ forbidden(()=>send('tarefas_obra',{...item,obra_id:22}));
+ forbidden(()=>send('tarefas_obra',{titulo:'Empresa'}));
+ forbidden(()=>send('empresas',{razao_social:'Outra'}));
+ forbidden(()=>send('finance/accounts/2/payment',{payment:{valor_centavos:10}}));
+ db.exec("INSERT INTO frentes_obra(id,obra_id,nome) VALUES(500,22,'Sul')");
+ forbidden(()=>update({frente_id:500}));
+ forbidden(()=>send('operation/sheet',{area:'etapas',obraId:11,rows:[{nome:'Cancelar'},{id:500,nome:'Teste'}]}));
+ assert.equal(db.prepare("SELECT count(*) n FROM frentes_obra WHERE nome='Cancelar'").get().n,0);
+ assert.equal(send('operation/sheet',{area:'etapas',obraId:11,rows:[{nome:'Permitida'}]}).updated,1);
+ assert.equal(update({titulo:'Editada'}).titulo,'Editada');
+ const basic=['view','create','edit','delete'];
+ const approve=enabled=>group.permissions.finance=enabled?[...basic,'approve']:basic;
+ const bill={tipo:'pagar',empresa_id:1,obra_id:11,descricao:'Teste de conta',competencia:'2026-01',vencimento:'2026-01-31',valor_centavos:10000};
+ const create=status=>send('contas',{...bill,status});
+ const editBill=(id,data,expectedRevision=1)=>send('contas/'+id,{expectedRevision,data},'PUT');
+ const removeBill=(id,expectedRevision=1)=>send('contas/'+id,{},'DELETE',undefined,{expectedRevision});
+ const sheet=(id,data)=>send('finance/sheet',{area:'financeiro',rows:[{id,valor_centavos:12000,...data}]});
+ approve(false);
+ const pending=create('pendente');
+ for(const status of ['pago','recebido','parcialmente_pago','quitado','cancelado','parcial','paga','baixado','liquidado','inexistente']){
+   approve(false);
+   forbidden(()=>create(status));
+   forbidden(()=>editBill(pending.id,{status}));
+   forbidden(()=>sheet(pending.id,{status}));
+   approve(true);
+   if(['pago','recebido','parcialmente_pago','quitado','cancelado'].includes(status))assert.equal(create(status).status,status);
+   else{
+     const before=snapshot();
+     assert.throws(()=>create(status),/Situação da conta inválida/);
+     assert.throws(()=>sheet(pending.id,{status}),/Situação da conta inválida/);
+     assert.deepEqual(snapshot(),before);
+   }
+ }
+ approve(false);
+ assert.equal(editBill(pending.id,{status:'vencido'}).status,'vencido');
+ assert.equal(removeBill(pending.id,2).ok,true);
+ for(const scenario of ['total','parcial','apenas baixa','cancelado','data']){
+   approve(true);
+   const {id}=create(scenario==='cancelado'?'cancelado':'pendente');
+   const route='finance/accounts/'+id+'/payment';
+   if(scenario==='data')db.prepare("UPDATE contas SET data_efetiva='2026-01-05' WHERE id=?").run(id);
+   else if(scenario!=='cancelado'){
+     const payment={data:'2026-01-05',valor_centavos:scenario==='total'?10000:4000};
+     send(route,{payment});
+     assert.equal(db.prepare('SELECT valor_centavos FROM pagamentos_conta WHERE conta_id=?').get(id).valor_centavos,payment.valor_centavos);
+     if(scenario==='apenas baixa')db.prepare("UPDATE contas SET status='pendente',data_efetiva=NULL WHERE id=?").run(id);
+     if(scenario==='parcial'){
+       const context={},before=snapshot();
+       assert.throws(()=>scopedWrite(tx,null,{path:'/api/v1/'+route,method:'POST',body:{payment:{...payment,valor_centavos:7000}},requestId:'excesso'},actor,'a',context),err=>{
+         assert.match(rejectionMessage(err.message,context.financeVisible),/R\$ 70,00.*R\$ 60,00/);
+         assert.equal(rejectionMessage(err.message,false),'O valor informado é maior que o saldo da conta.');
+         return true;
+       });
+       assert.deepEqual(snapshot(),before);
+     }
+   }
+   const rev=(await call('contas/'+id)).revision;
+   for(const act of [()=>editBill(id,{status:'pendente'},rev),()=>editBill(id,{valor_centavos:12000},rev),()=>removeBill(id,rev)]){
+     approve(false);
+     forbidden(act);
+     approve(true);
+     db.exec('SAVEPOINT approved');
+     try{assert.ok(act())}finally{db.exec('ROLLBACK TO approved; RELEASE approved')}
+   }
+   approve(false);
+   forbidden(()=>sheet(id,{}));
+ }
+ group.permissions.finance=['view','create','edit'];
+ const accountRevision=(await call('contas/1')).revision;
+ for(const data of [{status:'pago'},{status:'parcial'},{status:'cancelado'},{data_efetiva:'2026-01-15'}]){
+   forbidden(()=>send('contas/1',{expectedRevision:accountRevision,data},'PUT'));
+   forbidden(()=>send('finance/sheet',{area:'financeiro',obraId:11,rows:[{id:1,...data}]}));
+ }
+ group.permissions.finance.push('approve');
+ forbidden(()=>send('finance/accounts/settle',{contas:[{id:1},{id:2}],data:'2026-01-15'}));
+ forbidden(()=>send('procurement/stock',{obra_id:11,obra_destino_id:22,tipo:'transferencia'}));
+ forbidden(()=>send('received-notes/3',{obra_id:11},'PUT'));
+ actor.groups.push({workScope:{mode:'works',workIds:[22]},role:'admin',permissions:{finance:['view']}});
+ actor.workScope={mode:'works',workIds:[11,22]};
+ forbidden(()=>send('received-notes/3',{obra_id:11},'PUT'));
+ actor.groups.pop();actor.workScope=workScope;
+ db.exec("INSERT INTO categorias_financeiras(id,nome,natureza) VALUES(901,'Materiais QA','despesa')");
+ const manual={obra_id:11,empresa_id:1,fornecedor_id:1,categoria_id:901,manual:{numero:'420',emissao:'2026-02-01',itens:[
+   {numero:'1',descricao:'Areia',material_id:1,unidade:'kg',quantidade:'1',valor_unitario:'25.00',valor_produto:'25.00'}]},
+   destinos:[{nfe_item_numero:'1',obra_id:11,quantidade:'1',valor_alocado:'25.00'}],
+   parcelas:[{valor:'25.00',vencimento:'2026-02-28'}]};
+ forbidden(()=>send('procurement/nfe-commit',{...manual,destinos:[{...manual.destinos[0],obra_id:22}]}));
+ assert.equal(send('procurement/nfe-recognize',manual).elegivel_compra,true);
+ const catalogs=()=>snapshot(['fornecedores','materiais_estoque','material_fornecedor_equivalencias']);
+ const beforeInvoice=catalogs();
+ const fiscal=send('procurement/nfe-commit',manual);
+ assert.ok(fiscal.nota_id);
+ assert.deepEqual(catalogs(),beforeInvoice);
+ assert.equal(send('procurement/nfe-details',{empresa_id:1,nota_id:fiscal.nota_id}).numero,'420');
+ forbidden(()=>send('finance/accounts/101/payment',{payment:{valor_centavos:10}}));
+ forbidden(()=>send('field/rdo',{obra_id:11,equipe:[{funcionario_id:2}]}));
+ forbidden(()=>send('documents/upload',{document:{obra_id:22}}));
+ forbidden(()=>send('rh/time/matrix',{rows:[{funcionario_id:2}]}));
+ assert.equal(db.prepare('SELECT count(*) n FROM pagamentos_conta WHERE conta_id=1').get().n,0);
+ group.permissions.operation=['view'];
+ forbidden(()=>send('tarefas_obra',item,'POST','tarefa-1'));
+ forbidden(()=>send(path,{},'DELETE','delete-1',{expectedRevision:2}));
+ group.permissions.operation.push('delete');
+ assert.equal(send(path,{},'DELETE','delete-2',{expectedRevision:2}).ok,true);
 });

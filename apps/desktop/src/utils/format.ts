@@ -1,4 +1,5 @@
-export const brl = (value = 0) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0) / 100)
+import {teamAccess,canAct} from './teamAccess'
+export const brl = (value: number|null = 0, work?:unknown) => teamAccess()&&(value===null||Number.isNaN(value)||!canAct("finance","view",work))?"Sem acesso":new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0) / 100)
 
 const normalizeDateInput = (value?: string | number | Date) => {
   if (!value) return ''

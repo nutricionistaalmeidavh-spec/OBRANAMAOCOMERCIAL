@@ -1,3 +1,4 @@
+import {teamAccess} from '../utils/teamAccess'
 import { ArrowRight, BriefcaseBusiness, CalendarClock, ChevronRight, Coins, Edit3, HardHat, MapPin, NotebookPen, Plus, Trash2, Upload } from 'lucide-react'
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -137,7 +138,7 @@ export default function WorksPage() {
   const overviewAvailable = (area: 'operation'|'planning'|'finance'|'medicoes'|'contratos') => isWorkAreaAvailable(overviewPartial, selectedOverview?.availability, area)
 
   return <>
-    <PageHeader title="Obras" description="Escolha uma obra para ver o resumo e abrir etapas, planejamento e diário." actions={<div className="row-actions">{!serverMode && <Button variant="secondary" icon={<Upload size={16}/>} onClick={importSpreadsheets} disabled={importing||serverMode}>Importar planilhas</Button>}<Button icon={<Plus size={16}/>} onClick={() => open()}>Nova obra</Button></div>}/>
+    <PageHeader title="Obras" description="Escolha uma obra para ver o resumo e abrir etapas, planejamento e diário." actions={<div className="row-actions">{!serverMode && (!teamAccess() ? <Button variant="secondary" icon={<Upload size={16}/>} onClick={importSpreadsheets} disabled={importing||serverMode}>Importar planilhas</Button> : null)}{!teamAccess() && <Button icon={<Plus size={16}/>} onClick={() => open()}>Nova obra</Button>}</div>}/>
     {works.loading ? <Card><Loading/></Card> : works.data?.length ? <>
       {totals && <Card className="works-totals"><dl>
         <div><dt>Obras em andamento</dt><dd>{totals.contratos_ativos}</dd></div>
@@ -158,11 +159,11 @@ export default function WorksPage() {
                   <span className="works-row-title"><span className="works-row-name">{work.nome}</span><Status value={work.status}/></span>
                   <span className="works-row-sub">{[work.codigo, companyName(work.empresa_id)].filter(Boolean).join(' · ')}</span>
                   <span className="works-row-progress"><span className="progress"><div style={{ width: `${progress}%` }}/></span><span>{progress.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% executado</span></span>
-                  <span className="works-row-facts"><span>Contratado <b>{brl(work.valor_contratado_centavos)}</b></span>{work.data_inicio && <span>Início <b>{brDate(work.data_inicio)}</b></span>}{work.previsao_termino && <span>Previsão <b>{brDate(work.previsao_termino)}</b></span>}</span>
+                  <span className="works-row-facts"><span>Contratado <b>{brl(work.valor_contratado_centavos,work.id)}</b></span>{work.data_inicio && <span>Início <b>{brDate(work.data_inicio)}</b></span>}{work.previsao_termino && <span>Previsão <b>{brDate(work.previsao_termino)}</b></span>}</span>
                 </button>
                 <div className="row-actions">
-                  <button className="icon-button" onClick={() => open(work)} title="Editar" aria-label={'Editar ' + work.nome}><Edit3 size={16}/></button>
-                  <button className="icon-button danger-icon" onClick={() => setRemove(work)} title="Excluir" aria-label={'Excluir ' + work.nome}><Trash2 size={16}/></button>
+                  {!teamAccess() && <button className="icon-button" onClick={() => open(work)} title="Editar" aria-label={'Editar ' + work.nome}><Edit3 size={16}/></button>}
+                  {!teamAccess() && <button className="icon-button danger-icon" onClick={() => setRemove(work)} title="Excluir" aria-label={'Excluir ' + work.nome}><Trash2 size={16}/></button>}
                 </div>
               </div>
             })}
@@ -189,7 +190,7 @@ export default function WorksPage() {
           </div>
         </Card>
       </div>
-    </> : <Card><Empty title="Nenhuma obra cadastrada" description="Cadastre a primeira obra para organizar orçamento, medições e resultado." action={<Button onClick={() => open()}>Cadastrar obra</Button>}/></Card>}
+    </> : <Card><Empty title="Nenhuma obra cadastrada" description="Cadastre a primeira obra para organizar orçamento, medições e resultado." action={(!teamAccess() ? <Button onClick={() => open()}>Cadastrar obra</Button> : null)}/></Card>}
     {notice && <div className="success-box" style={{ marginTop: 14 }}>{notice}</div>}
     <Modal open={modal} title={form.id ? 'Editar obra' : 'Nova obra'} onClose={() => setModal(false)} size="lg">
       <form onSubmit={submit}>
@@ -199,13 +200,13 @@ export default function WorksPage() {
           <Field label="Empresa" required>
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8 }}>
               <select required value={form.empresa_id} onChange={(event) => setForm({ ...form, empresa_id: event.target.value })}><option value="">Selecione</option>{companies.data?.map((item: any) => <option value={item.id} key={item.id}>{item.nome_fantasia || item.razao_social}</option>)}</select>
-              <button type="button" className="icon-button" onClick={() => openQuickRegistry('empresa')} title="Cadastrar nova empresa" aria-label="Cadastrar nova empresa"><Plus size={16}/></button>
+              {!teamAccess() && <button type="button" className="icon-button" onClick={() => openQuickRegistry('empresa')} title="Cadastrar nova empresa" aria-label="Cadastrar nova empresa"><Plus size={16}/></button>}
             </div>
           </Field>
           <Field label="Cliente">
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: 8 }}>
               <select value={form.cliente_id || ''} onChange={(event) => setForm({ ...form, cliente_id: event.target.value })}><option value="">Sem cliente</option>{clients.data?.map((item: any) => <option value={item.id} key={item.id}>{item.nome}</option>)}</select>
-              <button type="button" className="icon-button" onClick={() => openQuickRegistry('cliente')} title="Cadastrar novo cliente" aria-label="Cadastrar novo cliente"><Plus size={16}/></button>
+              {!teamAccess() && <button type="button" className="icon-button" onClick={() => openQuickRegistry('cliente')} title="Cadastrar novo cliente" aria-label="Cadastrar novo cliente"><Plus size={16}/></button>}
             </div>
           </Field>
           <Field label="Responsável"><input value={form.responsavel || ''} onChange={(event) => setForm({ ...form, responsavel: event.target.value })}/></Field>

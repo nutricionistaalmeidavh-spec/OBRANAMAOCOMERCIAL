@@ -45,8 +45,8 @@ export function isPremiumDocumentOperation(input){
   const path=input?.path;
   return typeof path==='string'&&(path==='/api/v1/documents/admission-batch'||path==='/api/v1/documents/upload'||path==='/api/v1/documents/pending-files'||/^\/api\/v1\/documents\/\d+\/signed$/.test(path)||/^\/api\/v1\/files\/\d+\/(content|recover)$/.test(path)||(input.method==='DELETE'&&/^\/api\/v1\/documents\/\d+$/.test(path)));
 }
-export async function executePremiumDocumentOperation(storage,bucket,companyId,input,scope,{allowWrites=false}={}){
-  const op=parsePremiumDocumentOperation(input);assertPremiumPermission(op,scope,allowWrites);tenant(storage,companyId);
+export async function executePremiumDocumentOperation(storage,bucket,companyId,input,scope,{allowWrites=false,check}={}){
+  const op=parsePremiumDocumentOperation(input);if(check)check();else assertPremiumPermission(op,scope,allowWrites);tenant(storage,companyId);
   const repo=new LanRepositoryCore(durableRepositoryConnection(storage));
   authorizeDocument(repo.connection(),op,scope,fail);
   if(op.kind==='pending')return repo.connection().prepare("SELECT id,nome_original,tamanho,hash FROM arquivos WHERE caminho LIKE 'missing://file/%' AND "+filePredicate(scope,op.action)+" ORDER BY id LIMIT 200").all();
@@ -110,6 +110,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     return withDurableRepositoryTransaction(storage,db=>{
       const current=new LanRepositoryCore(db);
       const replay=readIdempotentReceipt(db,op,scope);if(replay.found)return replay.result;
+      check?.();
       const originalNow=current.get('documentos',op.id);
       if(!originalNow||originalNow.deleted_at||originalNow.arquivo_id!==original.arquivo_id||originalNow.funcionario_id!==original.funcionario_id)fail('Documento original alterado',409);
       const active=latest(current);
@@ -130,6 +131,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
     const name=safeName(file.name),extension=(name.match(/\.[a-zA-Z0-9]{1,18}$/)?.[0]||'').toLowerCase();
     return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
       const current=new LanRepositoryCore(db);
+      check?.();
       assertDocumentWork(current,doc);
       const savedFile=current.save('arquivos',{...metadata,nome_original:name,nome_armazenado:randomUUID()+extension,extensao:extension||null,mime_type:typeof file.mimeType==='string'?file.mimeType.slice(0,120):null,origem:'importado'});
       const savedDocument=saveDocumentWithLinks(current,savedFile,doc);
@@ -140,6 +142,7 @@ export async function executePremiumDocumentOperation(storage,bucket,companyId,i
   if(!file||!String(file.caminho).startsWith('missing://file/')||hash(data)!==String(file.hash||'').toLowerCase())fail('Arquivo histórico não corresponde ao checksum',409);
   const metadata=await stagePremiumFile(bucket,companyId,data,hash(Buffer.from(scope.actorId+':'+op.requestId)));
   return withDurableRepositoryTransaction(storage,db=>executeIdempotentReceipt(db,op,scope,()=>{
+    check?.();
     authorizeDocument(db,op,scope,fail);
     const current=new LanRepositoryCore(db),latest=current.get('arquivos',op.id);
     if(!latest||!String(latest.caminho).startsWith('missing://file/')||String(latest.hash).toLowerCase()!==metadata.hash)fail('Arquivo histórico mudou',409);

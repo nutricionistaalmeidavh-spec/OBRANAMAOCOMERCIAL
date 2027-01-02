@@ -50,6 +50,7 @@ try{
  await page.goto(base+'/premium.html?project=qa-project&tela=/tarefas');
  await page.getByRole('heading',{name:'Tarefas e pendências'}).waitFor();
  await page.getByLabel('Obra',{exact:true}).selectOption({label:'Residencial Primavera QA'});
+ const teamWorkId=Number(await page.getByLabel('Obra',{exact:true}).inputValue());
  await page.getByText('Conferir tubulação QA',{exact:true}).waitFor();
  await page.screenshot({path:'qa-artifacts/premium-browser/tarefas.png',fullPage:true});
  await page.getByRole('link',{name:'Contas',exact:true}).click();
@@ -205,6 +206,87 @@ try{
  await page.getByLabel('Cópia de segurança',{exact:true}).selectOption('qa-copia-1');assert.equal(await page.getByRole('button',{name:'Restaurar dados'}).isDisabled(),true);await page.getByLabel('Digite RESTAURAR para confirmar').fill('RESTAURAR');await shot('restaurar');await page.getByRole('button',{name:'Restaurar dados'}).click();await page.getByText(/Dados restaurados: 3/).waitFor();
  await page.getByRole('button',{name:'Adicionar colaborador'}).click();await page.getByRole('option',{name:'Maria Silva QA'}).waitFor({state:'attached'});await page.keyboard.press('Escape');const cancel=page.getByRole('button',{name:'Cancelar'});if(await cancel.count())await cancel.first().click();await shot('configuracoes');
  // Empresa em consulta: o aviso aponta para Configurações e a liberação some com ele, sem recarregar.
+ const team=await browser.newPage();
+ let works=[{id:1,name:'Norte'},{id:2,name:'Sul'}];
+ await team.route('**/api/v1/web-premium/status',async route=>{
+   const response=await route.fetch(),permissions={operation:['view'],core:['view']};
+   await route.fulfill({response,json:{...await response.json(),restricted:true,permissions,scopeKey:JSON.stringify(works),works:works.map(w=>({...w,permissions}))}});
+ });
+ await team.goto(base+'/premium.html?project=qa-project&tela=/tarefas');
+ const teamSelector=team.getByLabel('Obra da equipe');
+ await teamSelector.waitFor();
+ assert.equal(await teamSelector.locator('option').count(),3);
+ assert.equal(await team.locator('nav[aria-label="Módulos Web"]').getByText('Configurações').count(),0);
+ await teamSelector.selectOption('1');
+ await team.waitForURL(/obra=1/);
+ await teamSelector.waitFor();
+ works=works.slice(1);
+ await team.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await teamSelector.locator('option[value="1"]').waitFor({state:'detached'});
+ await teamSelector.waitFor();
+ assert.equal(await teamSelector.inputValue(),'2');
+ await team.close();
+ // Perfis fictícios no renderer. A autorização do servidor é testada no runtime.
+ for(const [index,profile] of ['encarregado','funcionario','admin-finance','admin-rh','misto','consulta'].entries()){
+   const view=await browser.newPage({viewport:{width:index%2?390:1280,height:844}});
+   view.setDefaultTimeout(8000);
+   view.on('dialog',dialog=>dialog.accept());
+   const operation=['view','create',...(index===1?[]:['edit']),...(index>=2?['delete']:[])];
+   const permissions={core:['view'],planning:['view'],operation,...([2,4].includes(index)?{finance:['view']}:{}),...(index===3?{rh:['view']}:{})};
+   const id=teamWorkId;
+   const choices=[{id,name:'Norte',permissions}];
+   if(index===4)choices.push({id:id+1,name:'Sul',permissions:{core:['view'],operation:['view']}});
+   const status=await view.request.get(base+'/api/v1/web-premium/status',{headers:{'x-obn-project':'qa-project'}});
+   const capabilities=await status.json();
+   await view.route('**/api/v1/web-premium/status',async route=>{
+     await route.fulfill({json:{...capabilities,writeEnabled:index!==5,restricted:true,permissions,scopeKey:profile,works:choices}});
+   });
+   const go=path=>view.goto(base+'/premium.html?project=qa-project&obra='+id+'&tela='+path);
+   await go('/tarefas');
+   await view.getByText('Conferir tubulação QA',{exact:true}).waitFor();
+   const create=view.getByRole('button',{name:'Nova pendência'}).first();
+   if(index===5){
+     await view.getByText(/A equipe tem acesso somente/).waitFor();
+     assert.equal(await create.count(),0);
+   }else{
+     const title='Tarefa QA '+profile;
+     await create.click();
+     const save=async text=>{
+       await view.getByLabel(/^Título/).fill(text);
+       await view.getByRole('button',{name:'Salvar',exact:true}).click();
+       await view.getByText(text,{exact:true}).waitFor();
+     };
+     await save(title);
+     const row=view.locator('tr').filter({hasText:title});
+     if(operation.includes('edit')){
+       await row.getByTitle('Editar').click();
+       await save(title+' atualizada');
+     }else assert.equal(await row.getByTitle('Editar').count(),0);
+     if(operation.includes('delete')){
+       await row.getByTitle('Excluir').click();
+       await row.waitFor({state:'detached'});
+     }else assert.equal(await row.getByTitle('Excluir').count(),0);
+     await go('/rdo');
+     await view.getByRole('button',{name:'Novo RDO'}).first().click();
+     await view.getByLabel(/^Atividades executadas/).fill(title);
+     await view.locator('input[type=date]').last().fill('2026-04-1'+index);
+     await view.getByRole('button',{name:'Salvar RDO'}).click();
+     await view.getByText(title,{exact:true}).first().waitFor();
+   }
+   await go('/obras');
+   if(!permissions.finance)await view.getByText('Sem acesso',{exact:true}).first().waitFor();
+   for(const link of await view.locator('#premium-modules-nav a').all()){
+     const toggle=view.locator('.premium-menu-toggle');
+     if(await toggle.isVisible())await toggle.click();
+     await link.click();
+     await view.waitForLoadState('networkidle');
+     const text=await view.locator('.premium-content').innerText();
+     assert.doesNotMatch(text,/Acesso (negado|não autorizado)|Algo saiu do esperado|Não foi possível carregar|sem permissão/i,profile+' '+await link.innerText());
+   }
+   await view.unrouteAll({behavior:'wait'});
+   await view.close();
+   console.log('PASS perfil',profile);
+ }
  const closed=await browser.newPage({viewport:{width:390,height:844}});let released=false;
  await closed.route('**/api/v1/web-premium/status',async route=>{const response=await route.fetch();await route.fulfill({response,json:{...await response.json(),writeEnabled:released,canOpenEditing:!released}})});
  await closed.route('**/api/v1/web-premium/open-editing',async route=>{released=true;await route.continue()});

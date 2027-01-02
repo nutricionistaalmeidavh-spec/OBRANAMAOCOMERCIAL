@@ -10,7 +10,7 @@ import {protectedRow} from './premium-document-access.mjs';
 const deny=()=>{throw new PremiumOperationError('Acesso não autorizado.',403)};
 const missing=()=>{throw new PremiumOperationError('Registro não encontrado.',404)};
 const works=s=>validScope(s)&&s.mode==='works';
-function accessFor(scope,op){
+export function accessFor(scope,op){
   if(scope?.companyAdmin!==false||scope.principal!==false||!works(scope.workScope)||!Array.isArray(scope.groups))deny();
   const seen=new Set(),allowed=[];
   for(const g of scope.groups){
@@ -22,6 +22,15 @@ function accessFor(scope,op){
     if(Array.isArray(g.permissions?.[op.domain])&&g.permissions[op.domain].includes('view'))allowed.push(g);
   }
   if(seen.size!==scope.workScope.workIds.length||!allowed.length)deny();
+  if(['/api/v1/planning/measurement-map','/api/v1/finance/works','/api/v1/procurement/material-aliases'].includes(op.path)){
+    const q=op.query??{};
+    for(const field of ['obra_id','obraId','workId','empresa_id','empresaId','material_id']){
+      const value=q[field];
+      if(value!=null&&value!==''&&(!/^[1-9]\d*$/.test(String(value))||!Number.isSafeInteger(Number(value))))
+        throw new PremiumOperationError('Filtro inválido.',400);
+    }
+    if(q.competencia&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(q.competencia))throw new PremiumOperationError('Competência inválida.',400);
+  }
   const selected=[op.query?.obra_id,op.query?.workId,op.query?.obraId].filter(x=>x!=null&&x!=='').map(Number);
   const ids=(domain,all=false)=>allowed.filter(g=>Array.isArray(g.permissions[domain])&&g.permissions[domain].includes('view'))
     .flatMap(g=>g.workScope.workIds).filter(id=>all||selected.every(x=>x===id));
@@ -50,7 +59,7 @@ const shared={
 
 // Only application SQL reaches prepare. Shadow physical tables with scoped relations
 // so existing service joins, aggregates, subqueries and LIMIT see the same rows.
-function readConnection(storage,op,ids){
+export function readConnection(storage,op,ids){
   const raw=durableRepositoryConnection(storage);
   const physical=new Set(raw.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all().map(r=>r.name.toLowerCase()));
   if(!physical.has('obras'))deny();
@@ -65,6 +74,10 @@ function readConnection(storage,op,ids){
       define(name,'SELECT '+projection(name,ids)+' FROM main.'+name+' WHERE obra_id'+inWorks(domainForTable(name)??op.domain));
   }
   for(const [name,columns] of Object.entries(shared))define(name,'SELECT '+columns+' FROM main.'+name);
+  if(op.service?.fn==='nfeRecognize'){
+    define('empresas','SELECT id,cnpj,status,deleted_at FROM main.empresas');
+    define('fornecedores','SELECT id,empresa_id,nome,documento,deleted_at FROM main.fornecedores');
+  }
   define('empresas',relations.get('empresas')+' WHERE deleted_at IS NULL AND id IN (SELECT empresa_id FROM obras)');
   for(const [name,[parent,fk]] of Object.entries(parents))
     define(name,'SELECT '+projection(name,ids,[parent,fk])+' FROM main.'+name+' WHERE '+fk+' IN (SELECT id FROM '+parent+')');
@@ -162,8 +175,14 @@ export async function scopedRead(storage,bucket,input,scope,companyId){
     const where=filters.length?' WHERE '+filters.join(' AND '):'';
     return db.prepare('SELECT * FROM '+op.table+where+' ORDER BY id DESC LIMIT ? OFFSET ?').all(...Object.values(op.filters),op.options.limit,op.options.offset);
   }
-  if(op.id===null)return repo.list(op.table,op.filters,op.options);
-  const row=repo.get(op.table,op.id);
-  if(!row||row.deleted_at)missing();
-  return row;
+  const rows=op.id===null?repo.list(op.table,op.filters,op.options):[repo.get(op.table,op.id)];
+  if(op.id!==null&&(!rows[0]||rows[0].deleted_at))missing();
+  const revisions=new Map();
+  for(let i=0;i<rows.length;i+=99){
+    const ids=rows.slice(i,i+99).map(r=>String(r.id));
+    const statement='SELECT resource_id,revision FROM record_revisions WHERE resource_type=? AND resource_id IN ('+ids.map(()=>'?').join(',')+')';
+    for(const r of durableRepositoryConnection(storage).prepare(statement).all(op.table,...ids))revisions.set(String(r.resource_id),r.revision);
+  }
+  const result=rows.map(row=>({...row,revision:revisions.get(String(row.id))??1}));
+  return op.id===null?result:result[0];
 }

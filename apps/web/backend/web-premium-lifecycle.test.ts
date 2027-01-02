@@ -6,7 +6,7 @@ const h=vi.hoisted(()=>{
   const statement=(sql:string,args:any[]=[]):any=>({bind:(...next:any[])=>statement(sql,next),run:async()=>{const r=state.sql.prepare(sql).run(...args);return{success:true,meta:{changes:Number(r.changes)}}},first:async()=>state.sql.prepare(sql).get(...args)??null,all:async()=>({results:state.sql.prepare(sql).all(...args)})});
   const DB={prepare:(sql:string)=>statement(sql),batch:async(list:any[])=>{state.sql.exec('BEGIN');try{const out=[];for(const item of list)out.push(await item.run());state.sql.exec('COMMIT');return out}catch(e){state.sql.exec('ROLLBACK');throw e}}};
   // Só o modo de cada empresa: o banco dela é testado no workerd (qa:premium:runtime).
-  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/work-map')return Response.json(state.map);if(path==='/data'&&state.conflicts>0){state.conflicts--;return Response.json({},{status:409})}if(path==='/data')state.scope=body.scope;if(path==='/open-editing')state.tenants.set(name,{...state.tenants.get(name),mode:'bidirectional',canOpenEditing:false});if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
+  const PREMIUM_TENANTS={idFromName:(name:string)=>name,get:(name:string)=>({fetch:async(request:Request)=>{const path=new URL(request.url).pathname,body:any=await request.json();if(path==='/work-map')return Response.json(state.map);if(path==='/data'&&state.conflicts>0){state.conflicts--;return Response.json({code:'work_map_changed'},{status:409})}if(path==='/data')state.scope=body.scope;if(path==='/open-editing')state.tenants.set(name,{...state.tenants.get(name),mode:'bidirectional',canOpenEditing:false});if(path==='/start-web')state.tenants.set(name,{mode:'bidirectional',edition:body.edition});return new Response(JSON.stringify(state.tenants.get(name)||{mode:'desktop'}))}})};
   const env:any={OWNER_EMAIL:'dono@artisys.test',OWNER_COMPANY:'Obra na Mão',OWNER_PROJECT:'Operação',OWNER_CUSTOMER:'Obra na Mão',WEB_PREMIUM_PILOT_ENABLED:'true',DB,PREMIUM_TENANTS};
   const row=(id:string,json:string)=>({...JSON.parse(json),id});
   const put=(c:string,id:string,record:any)=>{const clean={...record};delete clean.id;state.sql.prepare('INSERT INTO kv_records VALUES(?,?,?,?,?) ON CONFLICT(collection,id) DO UPDATE SET record_json=excluded.record_json').run(c,id,JSON.stringify(clean),'2026','2026')};
@@ -78,6 +78,7 @@ describe('web liberada pelo painel de licenças',()=>{
     h.state.tenants.set('company:'+id,{mode:'bidirectional'});
     const request=(method='GET')=>call('POST /api/v1/web-premium/transport',admin,{method,path:'/api/v1/obras',workScope:{mode:'company'}},north);
     expect((await request()).status).toBe(403);
+    expect((await grant(id,{enabled:true,expiresAt:null,workWrite:true})).status).toBe(400);
     expect((await grant(id,{enabled:true,expiresAt:null,workRead:true})).status).toBe(200);
     expect((await request()).status).toBe(200);
     h.state.conflicts=1;
@@ -89,6 +90,12 @@ describe('web liberada pelo painel de licenças',()=>{
     expect(h.state.scope.groups[0].permissions.core).toContain('view');
     expect((await status(admin,north)).data).toMatchObject({writeEnabled:false,pilotReadAllowed:true});
     expect((await request('POST')).status).toBe(403);
+    expect((await grant(id,{enabled:true,expiresAt:null,workRead:true,workWrite:true})).status).toBe(200);
+    h.state.tenants.set('company:'+id,{mode:'mirror'});
+    expect((await request('POST')).status).toBe(403);
+    h.state.tenants.set('company:'+id,{mode:'bidirectional'});
+    expect((await status(admin,north)).data).toMatchObject({writeEnabled:true,pilotReadAllowed:true});
+    expect((await request('POST')).status).toBe(200); // A autorização da operação ocorre no banco da empresa.
     h.put(accessTable(admin.email),south.id,{...south,status:'revoked'});
     for(const role of ['admin','employee']){
       h.put(accessTable(admin.email),access.id,{...access,role});

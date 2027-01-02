@@ -8,6 +8,8 @@ const SCREEN_DOMAINS:Record<string,string[]>={
  '/documentos':['documents']
 };
 /** Sem a lista de permissões (servidor anterior), nada é escondido. */
-export function canOpenScreen(path:string,permissions?:Record<string,string[]>|null){
+const companyOnly=new Set(['/financeiro/bancos','/financeiro/fluxo-caixa','/importacao','/importacao/universal','/configuracoes','/rh/folha','/rh/remuneracao','/rh/modelos','/rh/admissoes']);
+export function canOpenScreen(path:string,permissions?:Record<string,string[]>|null,restricted=false){
+ if(restricted&&(companyOnly.has(path)||!Object.hasOwn(SCREEN_DOMAINS,path)))return false;
  return !permissions||(SCREEN_DOMAINS[path]||[]).every(domain=>permissions[domain]?.includes('view'));
 }

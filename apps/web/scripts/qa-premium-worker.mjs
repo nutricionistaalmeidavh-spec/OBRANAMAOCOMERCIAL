@@ -41,7 +41,7 @@ const web={enabled:true,expiresAt:null};
 // Mesmo formato da empresa do dono: sem licença e sem e-mail principal.
 seed('dono',OWNER,{name:'Obra na Mão',principalEmail:undefined,webAccess:web});
 seed('cliente',CLIENT,{licenseId:'l-cliente'});
-record('licenses','l-cliente',{email:CLIENT,code:'X',status:'active',companyId:'c-cliente',claimedBy:'user-cliente',plan:'manual',version:1,modules:['finance','operation','rh','obra360'],channels:['desktop','mobile'],webAccess:{...web,workRead:true}});
+record('licenses','l-cliente',{email:CLIENT,code:'X',status:'active',companyId:'c-cliente',claimedBy:'user-cliente',plan:'manual',version:1,modules:['finance','operation','rh','obra360'],channels:['desktop','mobile'],webAccess:{...web,workRead:true,workWrite:true}});
 seed('obras','obras@qa.test',{licenseId:'l-obras'});
 record('licenses','l-obras',{email:'obras@qa.test',code:'Y',status:'active',companyId:'c-obras',claimedBy:'user-obras',plan:'manual',version:1,modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile'],maxProjects:5,maxUsers:10});
 record('members_p-obras','m-obras',{companyId:'c-obras',projectId:'p-obras',email:'obras@qa.test',role:'admin',userId:'user-obras',status:'active',modules:['finance','operation','rh','obra360','rdo'],channels:['desktop','mobile']});
@@ -92,6 +92,7 @@ async function exercise(key,accounts){
     const result=await service.start();
     assert.equal(result.mode,'bidirectional');assert.equal(result.verification.ok,true,JSON.stringify(result.verification.tables));assert.ok(result.verification.records>=accounts);
     assert.equal((await browser('/api/v1/web-premium/status')).operationalReady,true);
+    const read=async(method,path,body)=>fetch(base+'/api/v1/web-premium/transport',{method:'POST',headers:{cookie:'obn_session=session-leitura',origin:base,'x-obn-project':'p-cliente','content-type':'application/json'},body:JSON.stringify({method,path:'/api/v1/'+path,body,requestId:'qa-'+Math.random().toString(36).slice(2)})});
     const links=body=>browser('/api/v1/web-premium/work-links',body);
     const {projects,works,epoch}=await links({action:'list'});
     assert.equal(projects.length,1);
@@ -100,10 +101,16 @@ async function exercise(key,accounts){
     if(key==='cliente'){
       await links({action:'confirm',projectId:projects[0].id,source:projects[0].source,workId:works[0].id,created:works[0].created,epoch});
       assert.equal((await links({action:'list'})).projects[0].workId,works[0].id);
-      const read=async(method,path)=>fetch(base+'/api/v1/web-premium/transport',{method:'POST',headers:{cookie:'obn_session=session-leitura',origin:base,'x-obn-project':'p-cliente','content-type':'application/json'},body:JSON.stringify({method,path:'/api/v1/'+path})});
+
       const other=await transport('POST','/api/v1/obras',{empresa_id:company.id,nome:'Centro',status:'ativa'});
       assert.ok(other.id);
       assert.equal((await read('GET','obras/'+other.id)).status,404);
+      const invalid=await read('POST','tarefas_obra',{obra_id:work.id,titulo:' '});
+      assert.equal(invalid.status,400);
+      assert.deepEqual(await invalid.json(),{code:'rejected',error:'Informe o título da tarefa.'});
+      const saved=await read('POST','tarefas_obra',{obra_id:work.id,titulo:'Registro de teste'});
+      assert.equal(saved.status,200,await saved.clone().text());
+      assert.equal((await read('POST','tarefas_obra',{obra_id:other.id,titulo:'Teste'})).status,403);
       const res=await read('GET','obras');
       assert.equal(res.status,200,await res.clone().text());
       assert.deepEqual((await res.json()).map(w=>w.id),[work.id]);
@@ -116,6 +123,7 @@ async function exercise(key,accounts){
     assert.equal((await transport('GET','/api/v1/contas')).length>0,true);
     await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Criado na web'});
     await service.run();
+    if(key==='cliente')assert.equal(db.db.prepare("SELECT COUNT(*) n FROM tarefas_obra WHERE titulo='Registro de teste'").get().n,1);
     assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Criado na web'").get().n,1);
     assert.equal((await links({action:'list'})).projects[0].workId,null);
     await links({...choice,action:'confirm'});
@@ -132,6 +140,15 @@ async function exercise(key,accounts){
       await transport('POST','/api/v1/fornecedores',{empresa_id:company.id,nome:'Depois de liberar pela web'});
       assert.equal((await service.run()).mode,'bidirectional');
       assert.equal(db.db.prepare("SELECT COUNT(*) n FROM fornecedores WHERE nome='Depois de liberar pela web'").get().n,1);
+      const task=(await (await read('GET','tarefas_obra')).json()).find(item=>item.titulo==='Registro de teste');
+      db.db.prepare("UPDATE tarefas_obra SET titulo='Edição local' WHERE titulo='Registro de teste'").run();
+      const edited=await read('PUT','tarefas_obra/'+task.id,{expectedRevision:task.revision,data:{titulo:'Edição pela equipe'}});
+      assert.equal(edited.status,200,await edited.clone().text());
+      const stale=await read('PUT','tarefas_obra/'+task.id,{expectedRevision:task.revision,data:{titulo:'Outra edição'}});
+      assert.equal(stale.status,409);
+      assert.equal((await stale.json()).code,'revision_conflict');
+      await service.run();
+      assert.ok(service.state().conflicts.some(item=>item.table==='tarefas_obra'&&item.kind==='edit'));
       const owner=await fetch(base+'/api/v1/web-premium/status',{headers:{cookie:'obn_session=session-dono','x-obn-project':'p-dono'}}).then(res=>res.json());
       assert.deepEqual([owner.mode,owner.writeEnabled],['mirror',false],'a outra empresa continua em consulta');
     }
