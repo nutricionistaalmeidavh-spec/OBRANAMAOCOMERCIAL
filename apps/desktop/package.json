@@ -1,6 +1,6 @@
 {
   "name": "obra-na-mao-desktop-commercial",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Obra na Mão Desktop — edição comercial independente",
   "author": "Fluxo DRE",
   "main": "electron/updater-main.cjs",
@@ -85,7 +85,10 @@
       }
     ],
     "mac": {
-      "icon": "electron/assets/icon.icns"
+      "icon": "electron/assets/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "win": {
       "icon": "electron/assets/icon.ico",

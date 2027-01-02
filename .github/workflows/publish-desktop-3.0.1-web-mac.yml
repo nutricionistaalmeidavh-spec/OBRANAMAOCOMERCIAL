@@ -1,0 +1,215 @@
+name: Publish Obra na Mao Desktop 3.0.1 - Web a parte e Mac linha M
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-desktop-3.0.1-web-mac.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-desktop-3.0.1-web-mac.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-desktop-3.0.1-web-mac-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERSION: '3.0.1'
+
+jobs:
+  package:
+    # One-time opt-in: normal commits and merges must NEVER publish installers.
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[release-web-mac-3.0.1]')
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Validate version and release freeze
+        shell: pwsh
+        run: |
+          if ((node -p "require('./apps/desktop/package.json').version") -ne "$env:VERSION") { throw 'Unexpected package version' }
+          if ((node -p "require('./apps/desktop/package-lock.json').version") -ne "$env:VERSION") { throw 'Unexpected lockfile version' }
+          if (-not (Select-String -Path '.github/workflows/commercial-desktop-ci.yml' -SimpleMatch "DESKTOP_AUTO_RELEASE_ENABLED: 'false'")) { throw 'Automatic release protection must stay disabled' }
+      - name: Install and verify Desktop
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          npm install --workspaces=false --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+          npm run lint
+          if ($LASTEXITCODE -ne 0) { throw 'lint failed' }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw 'test failed' }
+          npm run dist
+          if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
+      - name: Verify LAN and packaging contracts
+        shell: pwsh
+        run: |
+          npm --prefix apps/lan-server ci --workspaces=false --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'LAN dependency install failed' }
+          npm --prefix apps/lan-server test
+          if ($LASTEXITCODE -ne 0) { throw 'LAN tests failed' }
+          npm --prefix apps/lan-server run packaging:test
+          if ($LASTEXITCODE -ne 0) { throw 'LAN packaging tests failed' }
+      - name: Verify installer and updater metadata
+        shell: pwsh
+        run: |
+          $exe = "apps/desktop/release/Obra-na-Mao-Desktop-Setup-$env:VERSION.exe"
+          $blockmap = "$exe.blockmap"
+          $manifest = "apps/desktop/release/latest.yml"
+          foreach ($file in @($exe,$blockmap,$manifest)) {
+            if (-not (Test-Path $file)) { throw "Missing release asset: $file" }
+          }
+          if ((Get-Item $exe).Length -lt 100000000) { throw 'Installer size is unexpectedly small' }
+          $yaml = Get-Content $manifest -Raw
+          $sha512 = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes((Resolve-Path $exe))))
+          if (-not $yaml.Contains("version: $env:VERSION")) { throw 'Wrong latest.yml version' }
+          if (-not $yaml.Contains($sha512)) { throw 'SHA512 mismatch' }
+          if (-not $yaml.Contains("Obra-na-Mao-Desktop-Setup-$env:VERSION.exe")) { throw 'Wrong updater filename' }
+      - name: Preserve installer as CI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-3.0.1-Windows
+          path: |
+            apps/desktop/release/Obra-na-Mao-Desktop-Setup-3.0.1.exe
+            apps/desktop/release/Obra-na-Mao-Desktop-Setup-3.0.1.exe.blockmap
+            apps/desktop/release/latest.yml
+          if-no-files-found: error
+
+  mac:
+    # So Apple Silicon: o Mac Intel deixou de receber versoes.
+    name: Mac Apple Silicon
+    if: github.event_name == 'pull_request' || contains(github.event.head_commit.message, '[release-web-mac-3.0.1]')
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Assinatura ad hoc: sem ela o macOS acusa o aplicativo de danificado.
+      CSC_FOR_PULL_REQUEST: 'true'
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install, test and build
+        run: |
+          test "$(node -p "require('./package.json').version")" = "$VERSION"
+          npm install --workspaces=false --no-audit --no-fund
+          npm test
+          npm run build
+          npx electron-builder install-app-deps
+          # Com "ã" no nome do pacote o Electron fecha ao abrir no Mac; o nome exibido continua com acento.
+          npx electron-builder --mac dmg --arm64 --publish never "-c.productName=Obra na Mao Desktop" "-c.mac.extendInfo.CFBundleDisplayName=Obra na Mão Desktop"
+      - name: Open the app from the DMG
+        run: |
+          set -euo pipefail
+          DMG=$(find release -maxdepth 1 -name '*.dmg' -print -quit)
+          hdiutil verify "$DMG"
+          mkdir -p "$RUNNER_TEMP/mnt" "$RUNNER_TEMP/app"
+          hdiutil attach "$DMG" -nobrowse -mountpoint "$RUNNER_TEMP/mnt"
+          ditto "$RUNNER_TEMP/mnt/Obra na Mao Desktop.app" "$RUNNER_TEMP/app/Obra na Mao Desktop.app"
+          hdiutil detach "$RUNNER_TEMP/mnt"
+          APP="$RUNNER_TEMP/app/Obra na Mao Desktop.app"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          BIN="$APP/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")"
+          file "$BIN" | grep arm64
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")" = "$VERSION"
+          ELECTRON_RUN_AS_NODE=1 "$BIN" -e "const D=require(process.argv[1]);const d=new D(':memory:');if(d.prepare('select 1 n').get().n!==1)process.exit(1);console.log('sqlite ok')" "$APP/Contents/Resources/app.asar/node_modules/better-sqlite3"
+          ELECTRON_ENABLE_LOGGING=1 "$BIN" >"$RUNNER_TEMP/app.log" 2>&1 & PID=$!
+          sleep 30
+          screencapture -x "$RUNNER_TEMP/mac.png" || true
+          cat "$RUNNER_TEMP/app.log"
+          if ! kill -0 "$PID"; then
+            for report in "$HOME"/Library/Logs/DiagnosticReports/*.ips; do python3 -c "import json,sys;t=open(sys.argv[1]).read().split(chr(10),1)[1];d=json.loads(t);i=d['usedImages'];print(d.get('exception'),d.get('termination'),d.get('asi'));[print(i[f['imageIndex']].get('name'),f.get('symbol'),f.get('imageOffset')) for f in d['threads'][d['faultingThread']]['frames'][:25]]" "$report"; done
+            exit 1
+          fi
+          kill "$PID"
+          find "$HOME/Library/Application Support" -maxdepth 4 \( -name '*.db' -o -name '*.sqlite' \) | grep -i obra
+          mv "$DMG" "release/Obra-na-Mao-Desktop-v$VERSION-macOS-Apple-Silicon.dmg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-evidencia
+          path: |
+            ${{ runner.temp }}/mac.png
+            ${{ runner.temp }}/app.log
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-3.0.1-Mac
+          path: apps/desktop/release/Obra-na-Mao-Desktop-v3.0.1-macOS-Apple-Silicon.dmg
+          if-no-files-found: error
+
+  upgrade:
+    # Atualiza uma instalação real pelo mesmo botão do cliente e confere banco e documentos.
+    name: Upgrade ${{ matrix.baseline }} (${{ matrix.scenario }})
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { baseline: '3.0.0', scenario: inside-canonical }
+          - { baseline: '2.1.38', scenario: external-canonical }
+          - { baseline: '2.0.0', scenario: external-canonical }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-3.0.1-Windows
+          path: ${{ runner.temp }}/obra-fixed-release
+      - name: Real in-place upgrade and data preservation
+        shell: pwsh
+        env:
+          CI_UPDATE_VERSION: '3.0.1'
+        run: ./scripts/ci/windows-install-over.ps1 -Scenario '${{ matrix.scenario }}' -Release "$env:RUNNER_TEMP/obra-fixed-release" -TargetVersion '3.0.1' -Baseline '${{ matrix.baseline }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: upgrade-${{ matrix.baseline }}-${{ matrix.scenario }}
+          path: ${{ runner.temp }}/obra-install-over/evidence/
+          if-no-files-found: warn
+
+  publish:
+    needs: [upgrade, mac]
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-web-mac-3.0.1]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-3.0.1-Windows
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: Obra-na-Mao-Desktop-3.0.1-Mac
+          path: release
+      - name: Publish the exact tested installer
+        run: |
+          set -euo pipefail
+          tag="desktop-commercial-v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release $tag already exists; refusing to replace prior files"; exit 1; fi
+          exe="release/Obra-na-Mao-Desktop-Setup-$VERSION.exe"
+          grep -F "$(openssl dgst -sha512 -binary "$exe" | base64 -w0)" release/latest.yml >/dev/null
+          gh release create "$tag" "$exe" "$exe.blockmap" release/latest.yml "release/Obra-na-Mao-Desktop-v$VERSION-macOS-Apple-Silicon.dmg" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Obra na Mão Desktop Comercial v$VERSION" --notes "Textos das Configurações mais claros: o acesso pela web e pelo celular é contratado à parte. Nada muda para quem já usa. Instalador para Mac com chip M1 ou mais novo na mesma versão do Windows."
