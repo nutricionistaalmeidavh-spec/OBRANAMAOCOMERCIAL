@@ -166,7 +166,9 @@ try{
  await page.getByLabel('Funcionário',{exact:true}).selectOption({label:'Maria Silva QA · Encanador QA'});
  await page.getByRole('heading',{name:'Maria Silva QA'}).waitFor();
  const fill=page.getByRole('button',{name:'Completar pela jornada prevista'});
- if(await fill.isEnabled()){await fill.click();assert.ok(await page.locator('input[value="Jornada prevista"]').count()>0);await page.getByRole('button',{name:'Salvar ficha'}).click();await page.getByText('Ficha de ponto salva.').waitFor()}
+ // O dia 1 já foi lançado na matriz. No começo do mês pode só ter passado fim de semana, que não recebe jornada.
+ const today=new Date(),workdayElapsed=Array.from({length:today.getDate()-1},(_,i)=>new Date(today.getFullYear(),today.getMonth(),i+2).getDay()).some(day=>day!==0&&day!==6);
+ if(await fill.isEnabled()){await fill.click();assert.equal(await page.locator('input[value="Jornada prevista"]').count()>0,workdayElapsed);await page.getByRole('button',{name:'Salvar ficha'}).click();await page.getByText('Ficha de ponto salva.').waitFor()}
  await shot('ponto');
  await saveDownload(page.getByRole('button',{name:'Gerar deste funcionário'}));
  await page.getByRole('link',{name:'Documentos',exact:true}).click();
